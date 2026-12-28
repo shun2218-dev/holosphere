@@ -1,0 +1,725 @@
+import { describe, expect, it } from 'vitest';
+
+import { TALENTS } from '@/data/hololive';
+
+import {
+  ALL_NICKNAMES,
+  foldText,
+  lineHintsAtCollab,
+  mentions,
+  NICKNAMES,
+  titleHintsAtCollab,
+} from './_phantom-mate-names';
+import {
+  answerNames,
+  applyVetoes,
+  type ComparedVideo,
+  compareWithNow,
+  type Decision,
+  descriptionSign,
+  isSoundAnswer,
+  type MateRecord,
+  matesOn,
+  newRecord,
+  ownerList,
+  parseMateRecord,
+  parseVetoes,
+  pickExamples,
+  planMateRepairs,
+  type RosterTalent,
+  type SavedStream,
+  titleSign,
+} from './_repair-phantom-mates';
+
+// Every description here is invented. Never put a real one in this repository.
+
+const ROSTER: RosterTalent[] = TALENTS.map(
+  ({ id, name, nameJp, generation, youtubeChannelId }) => ({
+    id,
+    name,
+    nameJp: nameJp ?? null,
+    generation,
+    channelId: youtubeChannelId ?? null,
+  }),
+);
+const person = (id: string): RosterTalent => {
+  const found = ROSTER.find((talent) => talent.id === id);
+  if (!found) throw new Error(`no ${id}`);
+  return found;
+};
+const KOBO = 'kobo-kanaeru';
+const ZETA = 'vestia-zeta';
+const KAELA = 'kaela-kovalskia';
+const SANA = 'tsukumo-sana';
+const KRONII = 'ouro-kronii';
+
+const PROFILES = [
+  '【Vestia Zeta】',
+  'Twitter: https://twitter.com/vestiazeta',
+  'Instagram: https://www.instagram.com/vestiazeta/',
+  '【Kaela Kovalskia】',
+  'Twitter: https://twitter.com/kaelakovalskia',
+  'Instagram: https://www.instagram.com/kaelakovalskia/',
+];
+const FOOTER = [
+  'Be kind in chat and have fun.',
+  '',
+  '↓↓↓ Support holoh3ro ↓↓↓',
+  ...PROFILES,
+  '',
+  'Thanks for reading!',
+];
+
+const day = (n: number) => new Date(Date.UTC(2023, 0, 1 + n)).toISOString();
+const video = (id: string, lines: string[], n = 0): ComparedVideo => ({
+  id,
+  description: lines.join('\n'),
+  startedAt: day(n),
+});
+/** The host's other videos, a few days apart, each with its own first line. */
+const others = (count = 8, footer = FOOTER, step = 5): ComparedVideo[] =>
+  Array.from({ length: count }, (_, i) =>
+    video(`other${i}`, [`Building part ${i} of my house`, '', ...footer], (i + 1) * step),
+  );
+const weekly = (count: number, block: (i: number) => string[]): ComparedVideo[] =>
+  Array.from({ length: count }, (_, i) => video(`w${i}`, [`Week ${i}`, ...block(i)], (i + 1) * 7));
+const sign = (lines: string[], mateId: string, compared = others(), hostId = KOBO): string | null =>
+  descriptionSign(video('target', lines), person(mateId), hostId, ROSTER, compared).reason;
+
+describe('names', () => {
+  it('covers the generations of the plan, and knows everyone in it', () => {
+    const planned = ['en_promise', 'id_gen1', 'id_gen2', 'id_gen3'];
+    for (const { id, generation } of ROSTER) {
+      if (planned.includes(generation)) expect(NICKNAMES[id], id).toBeDefined();
+    }
+    for (const id of Object.keys(NICKNAMES)) expect(person(id).id).toBe(id);
+  });
+
+  it.each([
+    ['青くんとあそぶ', 'hiodoshi-ao'],
+    ['FUWAMOCO visits the archive!', 'mococo-abyssgard'],
+    ['Mococo visits the archive!', 'mococo-abyssgard'],
+    ['もここと散歩', 'mococo-abyssgard'],
+    ['𝗦𝗮𝗻𝗮 is here', SANA],
+    ['#SanaArt #KroniiArt', SANA],
+    ['withSana', SANA],
+    ['https://twitter.com/tsukumosana', SANA],
+    ['T s u k u m o S a n a', SANA],
+    ['九十九佐命', SANA],
+    ['IRyS', 'irys'],
+    ['ベーちゃんと', 'hakos-baelz'],
+    ['🪐', SANA],
+    ['https://www.youtube.com/channel/UCsUj0dszADCGbF3gNrQEuSQ', SANA],
+  ])('finds the person in %s', (text, id) => {
+    expect(mentions(text, person(id))).toBe(true);
+  });
+
+  it('finds every full name, part between dots and nickname in any script or case', () => {
+    // What the names were before they were also cut where the script changes. A stricter
+    // rule for those new parts must never apply to these.
+    for (const talent of ROSTER) {
+      const { id, name, nameJp } = talent;
+      const known = [
+        name,
+        nameJp ?? '',
+        ...(nameJp ?? '').split(/[・･]/),
+        ...(ALL_NICKNAMES[id] ?? []),
+      ];
+      for (const text of known.filter((part) => part !== '')) {
+        for (const spelling of [
+          text,
+          foldText(text),
+          text.toUpperCase(),
+          `「${foldText(text)}」と`,
+        ]) {
+          expect(mentions(spelling, talent), `${id}: ${spelling}`).toBe(true);
+        }
+      }
+    }
+    expect(mentions('あきとマイクラ', person('aki-rosenthal'))).toBe(true);
+    expect(mentions('ここからマイクラ', person('kiryu-coco'))).toBe(false);
+  });
+
+  it('does not find short names inside other words', () => {
+    expect(mentions('hanya banyak bertanya', person('anya-melfissa'))).toBe(false);
+    expect(mentions('this has an audio problem, nice asana', person(SANA))).toBe(false);
+    expect(mentions('a separate strategy', person('hakos-baelz'))).toBe(false);
+  });
+
+  it('tells adventure from Advent', () => {
+    expect(titleHintsAtCollab('A big adventure')).toBe(false);
+    expect(titleHintsAtCollab('holoAdvent game night')).toBe(true);
+    expect(titleHintsAtCollab('Advent!')).toBe(true);
+  });
+
+  it('folds kana and styles, and keeps the text before splitting it', () => {
+    expect(foldText('ＩＲｙＳ')).toContain('irys');
+    expect(foldText('コラボ')).toBe('こらぼ');
+  });
+});
+
+describe('titleSign', () => {
+  const of = (title: string, mate = KAELA, host = KOBO) =>
+    titleSign(title, person(mate), host, ROSTER);
+
+  it.each([
+    ['【Minecraft】Exploring the new world', null],
+    ['【Minecraft】Exploring【Kobo Kanaeru】', null],
+    ['Kobo Kanaeru & hololive ID 3rd Gen', 'title-collab-word'],
+    ['Mabar bareng holoH3ro', 'title-collab-word'],
+    ['Minecraft w/ friends', 'title-collab-word'],
+    ['【コラボ】マイクラ', 'title-collab-word'],
+    ['同期とマイクラ', 'title-collab-word'],
+    ['Kobo × ???', 'title-collab-word'],
+    ['My 3D birthday', 'title-collab-word'],
+    ['Kaela teaches me to mine', 'title-names-them'],
+    ['Zeta teaches me to mine', 'title-names-other'],
+    ['Cooking for Usada Pekora', 'title-names-other'],
+    ['Minecraft: Biboo', 'title-names-other'],
+    ['Minecraft | Matsuri', 'title-names-other'],
+    ['まつりとマイクラ', 'title-names-other'],
+    ['ココとマイクラ', 'title-names-other'],
+    ['ここからマイクラ', null],
+    ['ロボットさん', null],
+    ['Peko peko', 'title-names-other'],
+    ['Minecraft デュエット', 'title-collab-word'],
+    ['Karaoke Duet', 'title-collab-word'],
+    ['2人でマイクラ', 'title-collab-word'],
+    ['ふたりでマイクラ', 'title-collab-word'],
+    ['【逆凸】誰か来て', 'title-collab-word'],
+    ['お泊まり雑談', 'title-collab-word'],
+    ['【It Takes Two】 Part 1', 'title-collab-word'],
+    ['【Among Us】 Who is it', 'title-collab-word'],
+  ])('%s → %s', (title, expected) => {
+    expect(of(title)).toBe(expected);
+  });
+
+  it.each(['KroMei time', 'The Owl is here', 'Kronii+Owl'])('knows who %s means', (title) => {
+    expect(of(title, 'nanashi-mumei', KRONII)).toBe('title-names-them');
+  });
+
+  it('does not take the full name of a host for someone else', () => {
+    for (const id of Object.keys(NICKNAMES)) {
+      const { name, nameJp } = person(id);
+      const others = ROSTER.filter((p) => p.id !== id);
+      const wrong = others.filter((p) => mentions(`${name} ${nameJp}`, p)).map((p) => p.id);
+      // The two sisters share a surname, and their channel isn't handled here.
+      expect(
+        wrong.filter((p) => !p.endsWith('-abyssgard')),
+        id,
+      ).toEqual([]);
+    }
+  });
+
+  it('keeps the people a nickname in the title means', () => {
+    expect(of('青くんのお部屋', 'hiodoshi-ao', 'juufuutei-raden')).toBe('title-names-them');
+    expect(of('FUWAMOCO visits the archive!', 'mococo-abyssgard', 'shiori-novella')).toBe(
+      'title-names-them',
+    );
+  });
+});
+
+describe('descriptionSign', () => {
+  const plain = ['Building a new roof today', '', ...FOOTER];
+
+  it('has no reason to keep someone who is only in the repeated block', () => {
+    expect(sign(plain, ZETA)).toBeNull();
+    expect(sign(plain, KAELA)).toBeNull();
+  });
+
+  it('has no reason to keep someone the description never names', () => {
+    expect(sign(['Building a new roof today'], KAELA, [])).toBeNull();
+    expect(sign([], KAELA, [])).toBeNull();
+  });
+
+  // The cases that broke the filter dropped in #347. Each has the usual block below it.
+  it.each([
+    [
+      'a long heading with guests',
+      ['Guests joining me for this Minecraft stream (their channels are listed below):'],
+    ],
+    ['Japanese views', ['各視点はこちら']],
+    ['mabar bareng holoH3ro', ['Hari ini kita mabar bareng holoH3ro!']],
+    ['Other POVs:', ['Other POVs:']],
+    ['Joining me:', ['Joining me:']],
+    ['Main bareng:', ['Main bareng:']],
+    ['collab text far from the block', ['Collab time with my two sisters!', '', 'Rules', 'Tags']],
+    ['adventure buddies', ['Follow my adventure buddies!']],
+    ['the generation', ['Kobo Kanaeru & hololive ID 3rd Gen']],
+  ])('keeps everyone when it has %s', (_, intro) => {
+    for (const lines of [
+      [...intro, ...PROFILES],
+      [...intro, '', ...PROFILES],
+      [...intro, '', ...FOOTER],
+      [...FOOTER, '', ...intro],
+    ]) {
+      for (const id of [ZETA, KAELA]) expect(sign(lines, id)).not.toBeNull();
+    }
+  });
+
+  it('keeps someone with a youtu.be link to their view, whatever the words are', () => {
+    const lines = [
+      'Watch it from here',
+      '【Vestia Zeta】',
+      'YouTube: https://youtu.be/abcdefghijk',
+      ...PROFILES.slice(1, 3),
+      ...PROFILES.slice(3),
+      'YouTube: https://youtu.be/lmnopqrstuv',
+    ];
+    expect(sign(lines, ZETA)).not.toBeNull();
+    expect(sign(lines, KAELA)).not.toBeNull();
+    // Also below a block that is otherwise the usual one.
+    const usual = [...FOOTER.slice(0, 9), 'https://youtu.be/lmnopqrstuv'];
+    expect(sign(usual, KAELA)).toBe('description-names-them');
+  });
+
+  it('keeps people called by a nickname outside the block', () => {
+    const intro = ['青くんとゲーム'];
+    expect(sign(intro, 'hiodoshi-ao', others(), 'juufuutei-raden')).toBe('description-names-them');
+    expect(
+      sign(['FUWAMOCO visits the archive!'], 'mococo-abyssgard', others(), 'shiori-novella'),
+    ).toBe('description-names-them');
+  });
+
+  it('cannot tell when the heading above the names is a new one, even without a known word', () => {
+    const lines = ['Look who is here', '', ...PROFILES];
+    expect(sign(lines, ZETA)).not.toBeNull();
+    expect(sign(lines, KAELA)).toBe('block-not-links');
+  });
+
+  it('keeps a guest list that the host repeats', () => {
+    const footer = ['Be kind.', 'Guests of this series:', ...PROFILES];
+    expect(sign(['Part 99', ...footer], KAELA, others(8, footer))).toBe('block-is-guest-list');
+  });
+
+  it.each([
+    '本日のお相手',
+    "Tonight's lineup:",
+    'Pemain:',
+    '▼メンバー',
+    'Support them:',
+    'The gang',
+  ])('keeps everyone under the repeated heading %s, which is not clearly about links', (heading) => {
+    const block = ['Be kind.', heading, ...PROFILES];
+    for (const id of [ZETA, KAELA]) {
+      expect(
+        sign(
+          ['Week 99', ...block],
+          id,
+          weekly(10, () => block),
+        ),
+      ).not.toBeNull();
+    }
+  });
+
+  it('keeps everyone when the heading changes and someone of another generation is first', () => {
+    const block = (i: number) => [
+      'Be kind.',
+      `Episode ${i} gang`,
+      '【Usada Pekora】',
+      'Twitter: https://twitter.com/usadapekora',
+      ...PROFILES,
+    ];
+    for (const id of [ZETA, KAELA]) {
+      expect(sign(['Week 99', ...block(99)], id, weekly(10, block))).not.toBeNull();
+    }
+    // Also when only the line above a real heading for links changes.
+    const above = (i: number) => [`Episode ${i} gang`, 'Links', ...PROFILES];
+    expect(sign(['Week 99', ...above(99)], KAELA, weekly(10, above))).toBe('block-heading-changes');
+  });
+
+  it('counts a collab line that is repeated without its neighbours', () => {
+    const lines = (i: number) => [`Intro ${i}`, 'Guests tonight', `Something else ${i}`];
+    expect(sign(lines(99), KAELA, weekly(10, lines))).toBe('description-collab-word');
+    const fixed = () => ['Hello', 'Guests tonight', 'Bye'];
+    expect(sign(['Week 99', ...fixed()], KAELA, weekly(10, fixed))).toBe('block-is-guest-list');
+  });
+
+  it.each([
+    'Playing with Kaela',
+    'Kaela and I play together',
+    'Minecraft, Kaela',
+  ])('does not take "%s" above a link to something else for a profile', (line) => {
+    const block = ['Hello', 'Links', line, 'https://x.com/event_account', 'Bye'];
+    expect(
+      sign(
+        ['Week 99', ...block],
+        KAELA,
+        weekly(10, () => block),
+      ),
+    ).not.toBeNull();
+  });
+
+  it('keeps someone who is played with, even above a link to their own page', () => {
+    const own = ['Hello', 'Links', 'Playing with Kaela', 'https://x.com/kaelakovalskia', 'Bye'];
+    expect(
+      sign(
+        ['Week 99', ...own],
+        KAELA,
+        weekly(10, () => own),
+      ),
+    ).toBe('block-is-guest-list');
+    const oneLine = ['Links', 'Playing with Kaela https://x.com/kaelakovalskia', 'Bye'];
+    expect(
+      sign(
+        ['Week 99', ...oneLine],
+        KAELA,
+        weekly(10, () => oneLine),
+      ),
+    ).toBe('block-is-guest-list');
+    const tonight = ['Hello', 'Links', 'Tonight: Kaela https://twitter.com/kaelakovalskia'];
+    expect(
+      sign(
+        ['Week 99', ...tonight],
+        KAELA,
+        weekly(10, () => tonight),
+      ),
+    ).toBe('block-is-guest-list');
+    // Such a line isn't an entry to look past when looking for the heading, either.
+    for (const line of ['Playing with Zeta', 'Tonight: Zeta']) {
+      const above = ['Hello', 'Links', line, ...PROFILES.slice(3)];
+      expect(
+        sign(
+          ['Week 99', ...above],
+          KAELA,
+          weekly(10, () => above),
+        ),
+      ).toBe('block-is-guest-list');
+    }
+  });
+
+  it.each([
+    ['The gang', '見出しにリンクを表す言葉がない'],
+    ['holoCouncil', '見出しがグループの名前で、リンクを表す言葉がない'],
+    ['Links of today', '見出しにリンクを表す言葉があるが'],
+    ['【Vestia Zeta】', '名前の上に見出しがない'],
+  ])('says what is missing when the heading is %s', (heading, detail) => {
+    const block = [heading, ...PROFILES];
+    const result = descriptionSign(
+      video('target', block),
+      person(KAELA),
+      KOBO,
+      ROSTER,
+      weekly(10, () => block),
+    );
+    expect(result.reason).toBe('block-not-links');
+    expect(result.detail).toContain(detail);
+  });
+
+  it.each([
+    ['https://x.com/kaelakovalskia', true],
+    ['https://www.instagram.com/kaelakovalskia/?hl=en', true],
+    ['twitter.com/kaelakovalskia', true],
+    ['Twitter: @kaelakovalskia', true],
+    ['https://www.youtube.com/@KaelaKovalskia', true],
+    [`https://www.youtube.com/channel/${person(KAELA).channelId}`, true],
+    ['https://x.com/event_account?name=Kaela', false],
+    ['https://x.com/event_account#Kaela', false],
+    ['https://x.com/event_account/Kaela', false],
+    ['https://x.com/?name=Kaela', false],
+    [`https://www.youtube.com/channel/UCother?from=${person(KAELA).channelId}`, false],
+    ['https://event.example/?next=https://x.com/kaelakovalskia', false],
+    ['https://x.com.event.example/kaelakovalskia', false],
+    ['https://x.com/%E0%A4%A/kaela', false],
+  ])('takes %s for a link to their page: %s', (link, isTheirs) => {
+    const block = ['Hello', 'Links', '【Kaela Kovalskia】', link, 'Bye'];
+    const reason = sign(
+      ['Week 99', ...block],
+      KAELA,
+      weekly(10, () => block),
+    );
+    expect(reason).toBe(isTheirs ? null : 'block-not-links');
+  });
+
+  it('needs a link to their page: a bare @name is how guests are called', () => {
+    const block = ['Hello', 'Support:', 'Kaela Kovalskia', '@kaelakovalskia', 'Bye'];
+    expect(
+      sign(
+        ['Week 99', ...block],
+        KAELA,
+        weekly(10, () => block),
+      ),
+    ).toBe('block-not-links');
+  });
+
+  it('reads nicknames outside the block, of every generation', () => {
+    expect(sign(['the owl is here today'], 'nanashi-mumei', others(), KRONII)).toBe(
+      'description-names-them',
+    );
+    expect(sign(['Biboo is here today', '', ...FOOTER], KAELA)).toBe('description-names-other');
+  });
+
+  it('needs enough videos, a large enough share of them, and enough days', () => {
+    expect(sign(plain, KAELA, others(4))).toBe('too-few-to-compare');
+    expect(sign(plain, KAELA, others(5))).toBeNull();
+    const without = Array.from({ length: 6 }, (_, i) =>
+      video(`none${i}`, [`Other text ${i}`], i + 1),
+    );
+    expect(sign(plain, KAELA, [...others(5), ...without])).not.toBeNull();
+    // Eight videos on two days say nothing: it can be one series.
+    expect(sign(plain, KAELA, others(8, FOOTER, 0.2))).not.toBeNull();
+  });
+
+  it('never compares a video with itself, or with an empty description', () => {
+    const self = Array.from({ length: 9 }, (_, i) => ({
+      ...video('target', plain),
+      startedAt: day(i * 9),
+    }));
+    expect(sign(plain, KAELA, self)).toBe('too-few-to-compare');
+    const empty = Array.from({ length: 9 }, (_, i) => video(`e${i}`, [''], i * 9));
+    expect(sign(plain, KAELA, empty)).toBe('too-few-to-compare');
+  });
+
+  it('counts a changed line in the block as new', () => {
+    const lines = plain.map((line) =>
+      line.includes('instagram.com/kaela') ? `${line} (she is live)` : line,
+    );
+    expect(sign(lines, KAELA)).not.toBeNull();
+  });
+});
+
+const stream = (id: string, participantIds: string[], hostId = KRONII): SavedStream => ({
+  id,
+  title: `Video ${id}`,
+  description: null,
+  hostId,
+  kind: 'collab',
+  startedAt: '2023-01-31T20:00:00.000Z',
+  participantIds,
+});
+const decision = (streamId: string, talentId: string, reason: Decision['reason']): Decision => ({
+  streamId,
+  title: `Video ${streamId}`,
+  startedAt: '2023-01-31T20:00:00.000Z',
+  hostId: KRONII,
+  talentId,
+  reason,
+  note: '',
+});
+
+describe('the plan', () => {
+  const FAUNA = 'ceres-fauna';
+  const streams = [
+    stream('v1', [SANA, KRONII]),
+    stream('v2', [FAUNA, KRONII, 'mori-calliope', SANA]),
+    stream('v3', [SANA, KRONII]),
+  ];
+  const repairs = planMateRepairs(streams, [
+    decision('v1', SANA, 'removed'),
+    decision('v2', SANA, 'removed'),
+    decision('v2', FAUNA, 'removed'),
+    decision('v3', SANA, 'gemini-names-them'),
+  ]);
+
+  it('decides only about the generation-mates of the host', () => {
+    expect(
+      matesOn(streams[1], ROSTER)
+        .map(({ id }) => id)
+        .sort(),
+    ).toEqual([FAUNA, SANA]);
+    expect(matesOn(stream('x', [SANA, 'mori-calliope'], 'mori-calliope'), ROSTER)).toEqual([]);
+  });
+
+  it('only takes people out, and makes a video with only the host solo', () => {
+    expect(
+      repairs.map(({ streamId, added, removed, after }) => [streamId, added, removed, after]),
+    ).toEqual([
+      ['v1', [], [SANA], { hostId: KRONII, kind: 'solo', participantIds: [KRONII] }],
+      [
+        'v2',
+        [],
+        [SANA, FAUNA],
+        { hostId: KRONII, kind: 'collab', participantIds: [KRONII, 'mori-calliope'] },
+      ],
+    ]);
+  });
+
+  it('takes vetoes for a video, or for one person on it', () => {
+    const vetoes = parseVetoes(`# from the owner\nv1\n\nv2 ${FAUNA}  # she was there\n`);
+    expect(vetoes).toEqual([
+      { streamId: 'v1', talentId: null },
+      { streamId: 'v2', talentId: FAUNA },
+    ]);
+    const left = applyVetoes(repairs, vetoes);
+    expect(left).toHaveLength(1);
+    expect(left[0].removed).toEqual([SANA]);
+    expect(left[0].after.participantIds).toEqual([FAUNA, KRONII, 'mori-calliope']);
+  });
+
+  it('refuses a veto that matches nothing or cannot be read', () => {
+    expect(() => applyVetoes(repairs, parseVetoes('v9'))).toThrow('v9');
+    expect(() => applyVetoes(repairs, parseVetoes('v1 ceres-fauna'))).toThrow('v1 ceres-fauna');
+    expect(() => parseVetoes('v1 a b')).toThrow('Line 1');
+  });
+
+  it('has only a fingerprint of the saved description', () => {
+    const text = { ...streams[0], description: 'An invented text' };
+    const [repair] = planMateRepairs([text], [decision('v1', SANA, 'removed')]);
+    expect(JSON.stringify(repair)).not.toContain('invented');
+    expect(compareWithNow([repair], [text]).changed).toEqual([]);
+    for (const description of ['Sana joined me', '', null]) {
+      expect(compareWithNow([repair], [{ ...text, description }]).changed).toEqual(['v1']);
+    }
+  });
+
+  it('sees which videos changed and which are done', () => {
+    const rows = streams.slice(0, 2);
+    expect(compareWithNow(repairs, rows)).toEqual({ changed: [], done: [] });
+    expect(compareWithNow(repairs, [{ ...rows[0], title: 'New' }])).toEqual({
+      changed: ['v1', 'v2'],
+      done: [],
+    });
+    expect(compareWithNow(repairs, [{ ...rows[0], ...repairs[0].after }, rows[1]]).done).toEqual([
+      'v1',
+    ]);
+  });
+
+  describe('its file', () => {
+    const decisions = [
+      decision('v1', SANA, 'removed'),
+      decision('v2', SANA, 'removed'),
+      decision('v2', FAUNA, 'removed'),
+      decision('v3', SANA, 'gemini-names-them'),
+    ];
+    const content = {
+      mode: 'preview' as const,
+      complete: true,
+      target: 'target',
+      tables: 'tables',
+      createdAt: '2026-12-28T00:00:00.000Z',
+      transaction: null,
+      source: null,
+      repairs,
+      decisions,
+    };
+    const record: MateRecord = newRecord(content);
+    /** A file that is whole in itself, with this in place of what a run would write. */
+    const read = (change: object, mode: MateRecord['mode'] = 'preview') =>
+      parseMateRecord(JSON.stringify(newRecord({ ...content, ...change })), mode, 'target');
+
+    it('reads back', () => {
+      expect(read({})).toEqual(record);
+    });
+
+    it('is refused when it is partial, or of another run or database', () => {
+      expect(() => read({ complete: false })).toThrow('stopped before the end');
+      expect(() => read({}, 'apply')).toThrow('"preview" mode');
+      expect(() => read({ target: 'other' })).toThrow('another database');
+      for (const text of ['not json', 'null', '{}', JSON.stringify({ ...record, tool: 'other' })]) {
+        expect(() => parseMateRecord(text, 'preview', 'target')).toThrow('not a file of');
+      }
+    });
+
+    it('is refused when a change is not a plain removal', () => {
+      const [first] = repairs;
+      for (const change of [
+        { added: ['irys'] },
+        { removed: [KRONII] },
+        { removed: ['irys'] },
+        { removed: [] },
+        { after: first.before },
+      ]) {
+        expect(() => read({ repairs: [{ ...first, ...change }] })).toThrow('plain removal');
+      }
+      expect(() => read({ repairs: [first, first] })).toThrow('plain removal');
+    });
+
+    it('is refused when its changes are not exactly the reviewed ones', () => {
+      const other = planMateRepairs(streams, [decision('v2', FAUNA, 'removed')]);
+      const wrong = [
+        { decisions: [] },
+        { decisions: undefined },
+        { decisions: decisions.slice(1) },
+        { decisions: [...decisions, decisions[0]] },
+        { decisions: [...decisions, decision('v1', SANA, 'video-missing')] },
+        { decisions: [{ ...decisions[0], title: 'Another video' }, ...decisions.slice(1)] },
+        { repairs: repairs.slice(1) },
+        { repairs: [] },
+        { repairs: other, decisions: [decision('v2', SANA, 'removed')] },
+      ];
+      for (const change of wrong) expect(() => read(change)).toThrow('reviewed list');
+    });
+
+    it('is refused when anything was edited after the run', () => {
+      const edited = JSON.stringify({ ...record, createdAt: '2027-01-01T00:00:00.000Z' });
+      expect(() => parseMateRecord(edited, 'preview', 'target')).toThrow('edited');
+    });
+
+    it('needs the transaction to be reverted', () => {
+      expect(() => read({ mode: 'apply' }, 'apply')).toThrow('transaction');
+      expect(read({ mode: 'apply', transaction: '42' }, 'apply').transaction).toBe('42');
+    });
+
+    it('keeps the kind of a video that still has others', () => {
+      const odd = { ...streams[1], kind: 'solo' as const };
+      expect(planMateRepairs([odd], [decision('v2', SANA, 'removed')])[0].after.kind).toBe('solo');
+    });
+  });
+});
+
+describe('answerNames', () => {
+  it('reads an id, a name or a group as naming the person', () => {
+    expect(answerNames([KRONII, SANA], person(SANA))).toBe(true);
+    expect(answerNames(['Tsukumo Sana'], person(SANA))).toBe(true);
+    expect(answerNames(['hololive EN Council'], person(SANA))).toBe(true);
+    expect(answerNames([KRONII, 'ceres-fauna'], person(SANA))).toBe(false);
+  });
+});
+
+describe('isSoundAnswer', () => {
+  it('needs the host, and only ids that exist', () => {
+    expect(isSoundAnswer([KRONII, 'ceres-fauna'], KRONII, ROSTER)).toBe(true);
+    for (const answer of [[], ['unknown'], ['ceres-fauna'], [KRONII, 'unknown'], ['Ouro Kronii']]) {
+      expect(isSoundAnswer(answer, KRONII, ROSTER)).toBe(false);
+    }
+  });
+});
+
+describe('ownerList', () => {
+  const decisions = [
+    decision('v1', SANA, 'removed'),
+    ...Array.from({ length: 30 }, (_, i) => decision(`t${i}`, SANA, 'title-collab-word')),
+    decision('m1', SANA, 'video-missing'),
+    decision('s1', SANA, 'stopped'),
+  ];
+
+  it('shows some of every reason, up to the limit', () => {
+    const examples = pickExamples(decisions);
+    expect(examples).toHaveLength(20);
+    expect(examples.map(({ streamId }) => streamId)).toContain('m1');
+    expect(examples.map(({ streamId }) => streamId)).not.toContain('s1');
+  });
+
+  it('counts the finer causes under their reason', () => {
+    const detailed = ['a', 'b', 'b'].map((detail, i) => ({
+      ...decision(`d${i}`, SANA, 'block-not-links'),
+      detail,
+    }));
+    const text = ownerList(
+      { id: 'p', complete: true, decisions: detailed, repairs: [] },
+      ROSTER,
+      [],
+    );
+    expect(text).toMatch(/3件: .*\n {4}うち2件: b\n {4}うち1件: a/);
+  });
+
+  it('has the date in Japan, the link, the person and the counts, in plain text', () => {
+    const repairs = planMateRepairs([stream('v1', [SANA, KRONII])], decisions);
+    const text = ownerList({ id: 'plan-1', complete: true, decisions, repairs }, ROSTER, ['about']);
+    expect(text).toContain('計画の番号: plan-1');
+    expect(text).toContain('日付: 2023-02-01');
+    expect(text).toContain('https://www.youtube.com/watch?v=v1');
+    expect(text).toContain('外す人: 九十九佐命（tsukumo-sana）');
+    expect(text).toContain('30件: 題名に、グループやコラボを表す言葉がある');
+    expect(text).toContain('1人の配信になる動画 1本');
+    expect(text).not.toMatch(/途中で止まった結果|^#|\*\*|<\w+>/m);
+    expect(ownerList({ id: 'plan-1', complete: false, decisions, repairs }, ROSTER, [])).toContain(
+      '書き込みに使えません',
+    );
+  });
+});
+
+it('reads repeated words such as collab in any script', () => {
+  expect(lineHintsAtCollab('ゲスト：')).toBe(true);
+  expect(lineHintsAtCollab('メンバーシップはこちら')).toBe(false);
+});

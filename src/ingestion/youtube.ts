@@ -55,8 +55,14 @@ interface VideosListResponse {
 const errMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
-/** Strip an API key from a URL before it ever reaches a log line. */
-const redactKey = (url: string): string => url.replace(/([?&]key=)[^&]+/g, '$1***');
+/** Strip the API key of `url` from it, or from a response body, before it reaches a log line. */
+function redactKey(text: string, url: string): string {
+  const key = new URL(url).searchParams.get('key');
+  return (key ? text.replaceAll(key, '***') : text).replace(
+    /((?:^|[^a-z])key=)[^&\s"'<>]+/gi,
+    '$1***',
+  );
+}
 
 /**
  * Error reasons that mean the project's YouTube quota is spent. It only comes back
@@ -204,7 +210,7 @@ async function fetchJsonOnce<T>(url: string, init?: RequestInit): Promise<T> {
     );
     throw new YouTubeApiError(
       res.status,
-      `HTTP ${res.status} ${res.statusText} — ${redactKey(url)} — ${body.slice(0, 300)}`,
+      `HTTP ${res.status} ${res.statusText} — ${redactKey(url, url)} — ${redactKey(body, url).slice(0, 300)}`,
       retryable,
       limit,
       retryAfterMs,
@@ -213,8 +219,42 @@ async function fetchJsonOnce<T>(url: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+/** Thrown instead of sending a request once a {@link YouTubeCallBudget} is spent. */
+export class YouTubeCallBudgetExceededError extends Error {
+  constructor(readonly limit: number) {
+    super(`The YouTube request limit (${limit}) is reached`);
+    this.name = 'YouTubeCallBudgetExceededError';
+  }
+}
+
+/**
+ * A cap on requests that cost 1 quota unit each, retries included (#336). The same idea
+ * as `GeminiCallBudget`: a request takes its place before it is sent.
+ */
+export class YouTubeCallBudget {
+  #used = 0;
+
+  constructor(readonly limit: number) {
+    if (!Number.isInteger(limit) || limit < 0) {
+      throw new RangeError(`A YouTube request limit must be a whole number ≥ 0, not ${limit}`);
+    }
+  }
+
+  /** Requests sent so far. */
+  get used(): number {
+    return this.#used;
+  }
+
+  /** Count one request, or throw if the limit is already reached. */
+  take(): void {
+    if (this.#used >= this.limit) throw new YouTubeCallBudgetExceededError(this.limit);
+    this.#used += 1;
+  }
+}
+
 /** `withRetry`'s test for the API calls: a YouTube error has already decided. */
 function isRetryableYouTubeError(error: unknown): boolean {
+  if (error instanceof YouTubeCallBudgetExceededError) return false; // stays spent
   if (error instanceof YouTubeApiError) return error.retryable;
   return isRetryableError(error); // network and parsing errors
 }
@@ -233,15 +273,16 @@ function isRetryableYouTubeError(error: unknown): boolean {
  */
 async function fetchJson<T>(
   url: string,
-  { signal, stopRetrying }: { signal?: AbortSignal } & YouTubeCallOptions = {},
+  { signal, stopRetrying, budget }: { signal?: AbortSignal } & YouTubeCallOptions = {},
   label = 'youtube',
 ): Promise<T> {
-  return withRetry(() => fetchJsonOnce<T>(url, signal && { signal }), {
-    label,
-    signal,
-    stopRetrying,
-    isRetryable: isRetryableYouTubeError,
-  });
+  return withRetry(
+    async () => {
+      budget?.take();
+      return fetchJsonOnce<T>(url, signal && { signal });
+    },
+    { label, signal, stopRetrying, isRetryable: isRetryableYouTubeError },
+  );
 }
 
 export interface YouTubeCallOptions {
@@ -252,6 +293,8 @@ export interface YouTubeCallOptions {
    * one finds the quota spent the others stop too (#326).
    */
   stopRetrying?: AbortSignal;
+  /** Counts every request, retries included, and stops at its limit. */
+  budget?: YouTubeCallBudget;
 }
 
 function chunk<T>(items: T[], size: number): T[][] {
@@ -408,6 +451,55 @@ async function withTimeLimit<T>(ms: number, work: (signal: AbortSignal) => Promi
   }
 }
 
+/** One `videos.list` call for up to 50 ids: 1 quota unit. Throws when the call fails. */
+function requestVideoPage(
+  batch: string[],
+  apiKey: string,
+  options: { signal?: AbortSignal } & YouTubeCallOptions,
+): Promise<VideosListResponse> {
+  return fetchJson<VideosListResponse>(
+    youtubeUrl(
+      'videos',
+      {
+        part: 'snippet,contentDetails,liveStreamingDetails',
+        id: batch.join(','),
+      },
+      apiKey,
+    ),
+    options,
+  );
+}
+
+/** The usable videos of one page, and how many came without a channel id. */
+function readVideoPage(page: VideosListResponse): VideoDetailsResult {
+  const videos: VideoDetails[] = [];
+  let failedCount = 0;
+  for (const item of page.items ?? []) {
+    const id = item.id;
+    const title = item.snippet?.title?.trim();
+    if (!id || !title) continue;
+    // YouTube always sends this. Without it nobody knows whose video it is, and a wrong
+    // host would stay: a saved video is never fetched again. So don't guess. Counting
+    // it as failed makes the job fail visibly, and the next run asks again (#583).
+    const channelId = item.snippet?.channelId;
+    if (!channelId) {
+      failedCount += 1;
+      console.warn(`videos.list returned ${id} without a channel id — skipping it`);
+      continue;
+    }
+    videos.push({
+      id,
+      title,
+      description: item.snippet?.description ?? '',
+      channelId,
+      channelTitle: item.snippet?.channelTitle ?? '',
+      startedAt: item.liveStreamingDetails?.actualStartTime ?? item.snippet?.publishedAt ?? '',
+      durationMin: isoDurationToMinutes(item.contentDetails?.duration),
+    });
+  }
+  return { videos, failedCount };
+}
+
 async function fetchVideoBatches(
   videoIds: string[],
   apiKey: string,
@@ -419,17 +511,7 @@ async function fetchVideoBatches(
   for (const batch of chunk(videoIds, YT_PAGE_SIZE)) {
     let page: VideosListResponse;
     try {
-      page = await fetchJson<VideosListResponse>(
-        youtubeUrl(
-          'videos',
-          {
-            part: 'snippet,contentDetails,liveStreamingDetails',
-            id: batch.join(','),
-          },
-          apiKey,
-        ),
-        { signal },
-      );
+      page = await requestVideoPage(batch, apiKey, { signal });
     } catch (error) {
       failedCount += batch.length;
       console.warn(
@@ -437,33 +519,32 @@ async function fetchVideoBatches(
       );
       continue;
     }
-
-    for (const item of page.items ?? []) {
-      const id = item.id;
-      const title = item.snippet?.title?.trim();
-      if (!id || !title) continue;
-      // YouTube always sends this. Without it nobody knows whose video it is, and a wrong
-      // host would stay: a saved video is never fetched again. So don't guess. Counting
-      // it as failed makes the job fail visibly, and the next run asks again (#583).
-      const channelId = item.snippet?.channelId;
-      if (!channelId) {
-        failedCount += 1;
-        console.warn(`videos.list returned ${id} without a channel id — skipping it`);
-        continue;
-      }
-      videos.push({
-        id,
-        title,
-        description: item.snippet?.description ?? '',
-        channelId,
-        channelTitle: item.snippet?.channelTitle ?? '',
-        startedAt: item.liveStreamingDetails?.actualStartTime ?? item.snippet?.publishedAt ?? '',
-        durationMin: isoDurationToMinutes(item.contentDetails?.duration),
-      });
-    }
+    // Outside the `try`: a page we can't read isn't a failed call, so it throws.
+    const result = readVideoPage(page);
+    videos.push(...result.videos);
+    failedCount += result.failedCount;
   }
 
   return { videos, failedCount };
+}
+
+/**
+ * The details of up to 50 videos: one `videos.list` call, 1 quota unit. Unlike
+ * `fetchVideoDetails`, it throws when the call fails, so the caller can stop on a spent
+ * quota or `budget`. Videos that YouTube doesn't return are missing from the result.
+ */
+export async function fetchVideoDetailsBatch(
+  videoIds: string[],
+  apiKey: string,
+  options: YouTubeCallOptions = {},
+): Promise<VideoDetails[]> {
+  if (videoIds.length === 0) return [];
+  if (videoIds.length > YT_PAGE_SIZE) {
+    throw new Error(
+      `fetchVideoDetailsBatch: ${videoIds.length} ids exceeds the ${YT_PAGE_SIZE}-id batch limit — chunk before calling`,
+    );
+  }
+  return readVideoPage(await requestVideoPage(videoIds, apiKey, options)).videos;
 }
 
 /**

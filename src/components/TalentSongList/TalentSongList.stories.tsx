@@ -993,3 +993,31 @@ export const TwoFiltersChosenPhone: Story = {
   ...TwoFiltersChosen,
   globals: { viewport: { value: 'mobile1' } },
 };
+
+/**
+ * With the phone's box open there are two search boxes, but one is `display: none`, so a
+ * screen reader hears the count once (#618).
+ */
+export const CountReadOutOnce: Story = {
+  args: {
+    search: {
+      action: BASE,
+      q: 'みこ',
+      hidden: [],
+      label: l.search,
+      submit: l.searchSubmit,
+      clearText: l.clearText,
+      result: '3本',
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const said = within(canvasElement).getAllByTestId('search-result');
+    await expect(said).toHaveLength(2);
+    await expect(said.filter((it) => it.checkVisibility())).toHaveLength(1);
+  },
+};
+
+export const CountReadOutOnceOnAPhone: Story = {
+  ...CountReadOutOnce,
+  globals: { viewport: { value: 'mobile1' } },
+};

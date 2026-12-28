@@ -1,3 +1,5 @@
+import Form from 'next/form';
+
 import { SearchButton } from '@/components/ui/SearchButton';
 import { SearchField } from '@/components/ui/SearchField';
 import type { MusicFilter } from '@/domain/video/music';
@@ -6,9 +8,11 @@ import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
 
 /**
- * The catalog's free-text search (issue #155) — a plain `GET` form that
- * works without JavaScript (only the × that empties the box needs it): submitting navigates to `/{lang}/music?q=…`, so the URL stays the single
- * source of truth and the browser back button / share links just work.
+ * The catalog's free-text search (issue #155) — a `GET` form that
+ * works without JavaScript (only the × that empties the box needs it): submitting
+ * navigates to `/{lang}/music?q=…`, so the URL stays the single source of truth and the
+ * browser back button / share links just work. `next/form` goes there as a link does, so
+ * the page being left stays until the results are ready (#618).
  *
  * State-preservation rules (pinned by the URL-codec unit tests):
  *   - Every *other* active dimension (type/mode/shorts/karaoke/branch) rides
@@ -31,6 +35,8 @@ export interface MusicSearchFormProps {
   labels?: MusicSearchFormLabels;
   /** `lg` is the home page's main field. */
   size?: 'md' | 'lg';
+  /** What the search found, read out when it changes (`SearchField`). */
+  result?: string;
   className?: string;
 }
 
@@ -47,13 +53,11 @@ export function MusicSearchForm({
   basePath,
   labels = DEFAULT_LABELS,
   size = 'md',
+  result,
   className,
 }: MusicSearchFormProps) {
-  const inputId = 'music-search-q';
-
   return (
-    <form
-      method="GET"
+    <Form
       action={basePath ?? `/${lang}/music`}
       role="search"
       aria-label={labels.label}
@@ -63,17 +67,16 @@ export function MusicSearchForm({
       {musicHiddenFormParams(filter).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      {/* A plain sr-only <label> (not the VisuallyHidden wrapper, whose props
-          don't carry htmlFor) — labels are inline and clip safely. */}
-      <label htmlFor={inputId} className="sr-only">
-        {labels.label}
-      </label>
+      {/* No <label> with an id: Next keeps the page just left in the document, hidden. After
+          a search from the home page two of these forms are there, and a label finds the
+          first box with its id. */}
       <SearchField
-        id={inputId}
         name="q"
+        aria-label={labels.label}
         defaultValue={filter.q ?? ''}
         placeholder={labels.placeholder}
         clearLabel={labels.clearText}
+        result={result}
         className={cn(
           'pt-2 pb-3 font-light text-[30px] text-ink leading-tight tracking-[-0.03em] placeholder:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4',
           size === 'lg' ? 'md:text-[60px]' : 'md:text-[44px]',
@@ -81,6 +84,6 @@ export function MusicSearchForm({
         data-testid="music-search-input"
       />
       <SearchButton label={labels.submit} />
-    </form>
+    </Form>
   );
 }

@@ -263,9 +263,7 @@ than 0.02 MB.
 params is under `<Suspense>`, so the prerendered part has the names of the views, but
 not their links. The links replace the names when they stream in, so a prerendered
 link would lose keyboard focus. The names look the same, can't be focused and are
-hidden from screen readers. The content's placeholder is empty and a full screen tall,
-because the prerendered part is the same for all three views. If the roster is slow
-to load, boxes the size of the search and the first pictures show until it's ready.
+hidden from screen readers. The content waits as on every page (§1.7).
 
 ### 1.3 Official penlight colours
 
@@ -296,7 +294,7 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
 ### 1.4 Controls
 
 - **Anything you press has square corners** (#522): buttons, filters, search boxes and
-  page numbers, and their placeholders while a page loads. Rounded corners are for
+  page numbers. Rounded corners are for
   pictures and panels, circles for アバター. `rounded-label` (4px) is only for labels you
   can't press and the focus ring of the nav's and footer's links.
 - **A filled filter that is chosen has the accent as its background, `on-accent` text and a
@@ -367,6 +365,38 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
   - A song with a 「、」 in its name must be in `TITLES_WITH_JOIN`, or a medley splits it.
 - A live's page and a song's page decide with the same function (`songKeyOfTitle`) which song
   a title is, so a link one way always has one back.
+
+### 1.4.3 The one video at the top of a song's page (#616)
+
+A song's page is about one video. Its picture, the backdrop, the button and the summary all use
+it, and there is only ever one picture, however many videos the song has. `pickSongHero` chooses
+it from every video of the song, so a filter or an order never changes it.
+
+- **A song with an original** (by `songDisplayKindOf`): its music video, never a Short when there
+  is a normal video. Titles with "MV" or "Music Video" come first, but many music videos don't say
+  so, so it isn't required. Teasers, 3D lives, 推しカメラ and clips come last. The earliest wins a
+  tie. With only Shorts, it is the earliest Short.
+- **A song with only covers:** the first video. When that is a Short, the same person's earliest
+  normal video, or the Short when they have none.
+- A karaoke stream has many songs, so an original's Short wins over it. A cover-only song may start
+  with one.
+- The words are looked for in the title and in the format tags (`NON_SONG_FORMAT_TAGS`), as whole
+  words only: not "MVP", "#hololiveclips" or "Eclipse".
+- **The button** says 「最初の動画を見る」 when it is the first video, and otherwise
+  「オリジナル曲を見る」, or 「{name}の動画を見る」 on a cover. The summary then says who posted it
+  and when, instead of who was first.
+- **The picture** is 16:9: 60% of the width beside the text from `lg`, and the full width under the
+  button below it. A Short stays vertical. It loads `maxresdefault` (1280px) straight away and falls
+  back to smaller files in the same box.
+
+**The song a search finds** (`SongMatch`) shows the same video, from the same function, also as one
+whole picture: 46% of the row beside the text from `md`, and the full width under it on a phone. A
+Short stays vertical, 180px wide on a PC and 200px on a phone. Its text names the first post
+(「最初は{name}、{date}」), also when the picture is a later cover by the same person. When the picture is
+an original that isn't the first video, the text names that one: 「オリジナル曲は{name}、{date}」.
+
+**The home page is different, by the owner's decision (2026-12-28):** each song there shows three
+pictures, chosen by `pickSongArt`, Shorts first.
 
 ### 1.5 Japanese wording (#531)
 
@@ -452,13 +482,45 @@ These show nothing, on purpose:
 | `AnniversaryBadges` | Marks that most videos don't have |
 | `TalentToc`, `MusicPagination` | Links to nowhere |
 | `MusicFacetBar` | Nothing to choose from, and the list below says that it is empty |
-| `SongWall`, `Backdrop` | Decoration |
+| `Backdrop`, the picture in `SongHero` | Decoration |
 | `SummaryText` | A text itself. Each page has its own way to say that it has no data |
 
 So do small additions inside a component whose main content or text is on the same screen, such
 as the partners in `TalentSummary` or the guests in `LiveHeader`.
 
 ---
+
+### 1.7 While a page loads (#618)
+
+Decided by the owner on 2026-12-28: no skeletons, and every page loads the same way.
+
+- **Going to another page of the site** (a link, a filter, back or forward): the page being
+  left stays, dimmed, with the bar at the top (`NavProgress`) and the ring where someone
+  pressed (#490). When the new page is ready, all of it takes the old one's place. There is
+  no skeleton and no empty screen in between. The address changes with the page; with back
+  and forward the browser changes it first.
+- **A first visit or a reload:** the site header, then `PageLoading`: empty, a full screen
+  tall so the footer stays below the window, with `aria-busy`. What a page has before its
+  data, such as a title or a talent's song count, shows at once. No bars, boxes or pulsing.
+- Wrap what waits in `PageSuspense`, once per page, after checking the id (an id checked
+  under it can't be a 404). Don't add a `loading.tsx`, a `key` on it, or another boundary
+  inside it. `loading-placeholder.test.ts` checks the first two, and that each fallback is in
+  `OnlyInServerHtml`.
+- **How it works:** in the browser the fallback itself waits. React then looks for a
+  boundary further up, finds none, and a Transition (which Next's router uses) keeps what
+  is on the screen. Both are documented in React's `<Suspense>` reference. After an update
+  of Next or React, `e2e/page-switch.spec.ts` shows whether it still holds.
+- **Two things to avoid,** because the page freezes until the content arrives: an urgent
+  context update above `PageSuspense` while it waits, and a client component inside it that
+  suspends outside a Transition. Use `startTransition` for both.
+- **Searches** use `next/form`, so they go to their results as a link does. The box keeps
+  its text and focus (on a touch screen it lets go, to close the keyboard) and follows the
+  address after back or a cleared search. What was found is read out, also after a filter
+  (`SearchField`'s `result`). Without JavaScript they are plain `GET` forms. The bar and the
+  dimming show the wait; the button has no ring.
+- **When the data doesn't come:** a failed request makes Next load the page from the
+  server, and an error shows `PageError`. If there is no answer at all, the old page
+  stops being dimmed after 20 seconds and can be used.
 
 ## 2. Target audiences
 
@@ -689,7 +751,7 @@ video's picture is the backdrop, as on `/music`.
 - Links to talents are at least 44px high. A host who isn't in the roster is plain
   text. With no known talents, one line says so, without a 0 or the note on the order. The
   heading still counts the hosts.
-- The loading placeholder has no links: the real page would replace them and lose focus.
+- The placeholder of a first visit is empty (§1.7), so no link in it can lose focus.
 
 ### 3.6 Growth & trend charts (rich) — Persona B
 
@@ -1003,8 +1065,8 @@ Constraints (all from `ARCHITECTURE.md` §3–4 and `YOUTUBE_ANALYTICS_SPEC.md`)
   stores the results (§3.3).
 - **`getAnalyticsSnapshots()` reads all of `analytics_snapshots`**, including the rows for
   other boards. Those boards use their own one-row reads.
-- **Separate reads.** Milestones and growth are separate reads, each streamed in its own
-  `<Suspense>`, rather than part of `getTalentPageData`.
+- **Separate reads.** Milestones and growth are separate reads, side by side, rather than
+  part of `getTalentPageData`. The page still appears whole (§1.7).
 - **Cache refresh.** After the nightly job, `POST /api/revalidate-analytics` revalidates only
   `ANALYTICS_TAG`. Growth and the snapshots have that tag. Milestones and terms don't, and
   nothing revalidates `talentTag(id)`, so the job's new values for them appear on their

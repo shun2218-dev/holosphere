@@ -241,20 +241,20 @@ test.describe('Talent Detail — the frame (#385)', () => {
     test(`a link to a section works on a page opened for the first time, from a scrolled page${reload ? ', after a reload' : ''} (#584)`, async ({
       page,
     }) => {
-      // Next has the talent page's skeleton after this, which is where it went wrong.
+      // Next has the talent page's prerendered part after this, which is where it went wrong.
       const prefetched = () =>
         page.waitForResponse(
           (response) =>
             new URL(response.url()).pathname === '/en/talents/pekora' &&
             !!response.request().headers()['next-router-segment-prefetch']?.endsWith('/__PAGE__'),
         );
-      let skeleton = prefetched();
+      let shell = prefetched();
       await page.goto('/en/talents/pekora/music');
-      await (await skeleton).finished();
+      await (await shell).finished();
       if (reload) {
-        skeleton = prefetched();
+        shell = prefetched();
         await page.reload();
-        await (await skeleton).finished();
+        await (await shell).finished();
       }
       const recent = page.locator('a[href="/en/talents/pekora#recent"]:visible');
       await expect(recent).toBeVisible();

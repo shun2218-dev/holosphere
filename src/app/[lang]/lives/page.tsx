@@ -1,6 +1,4 @@
 import type { Metadata } from 'next';
-import { Suspense } from 'react';
-
 import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { LiveCalendar } from '@/components/LiveCalendar/LiveCalendar';
 import { LiveKindTabs } from '@/components/LiveKindTabs/LiveKindTabs';
@@ -10,7 +8,7 @@ import {
 } from '@/components/LivePerformerFilter/LivePerformerFilter';
 import { type LiveRowItem, LiveTimeline } from '@/components/LiveTimeline/LiveTimeline';
 import { LiveViewSwitch } from '@/components/LiveViewSwitch/LiveViewSwitch';
-import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
+import { PageSuspense } from '@/components/PageLoading/PageSuspense';
 import { LIVES } from '@/data/lives';
 import { ROSTER_ORDER } from '@/data/roster-order';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
@@ -91,9 +89,9 @@ export default async function LivesPage({ params, searchParams }: PageProps) {
         {t.title}
       </h1>
       <p className="mt-2.5 text-muted">{t.intro}</p>
-      <Suspense fallback={<div className="min-h-dvh" aria-busy="true" {...loadingPlaceholder} />}>
+      <PageSuspense>
         <FilteredLives locale={locale} dict={dict} searchParams={searchParams} />
-      </Suspense>
+      </PageSuspense>
     </main>
   );
 }

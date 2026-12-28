@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { renderToReadableStream } from 'react-dom/server.edge';
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { TALENTS } from '@/data/hololive';
 import type { MusicVideo } from '@/domain/video/music';
@@ -33,18 +33,65 @@ const video = (id: string, participantIds: string[], day: number): MusicVideo =>
   commentCount: null,
 });
 
-it('names and links both talents on a video of the shared channel (#532)', async () => {
-  VIDEOS.push(video('joint', [FUWAWA, MOCOCO], 1), video('solo', [MOCOCO], 2));
+afterEach(() => {
+  VIDEOS.length = 0;
+});
+
+const htmlFor = async (q: string, lang = 'ja') => {
   const page = await MusicPage({
-    params: Promise.resolve({ lang: 'ja' }),
-    searchParams: Promise.resolve({ q: '怪物' }),
+    params: Promise.resolve({ lang }),
+    searchParams: Promise.resolve({ q }),
   });
   const stream = await renderToReadableStream(page);
   await stream.allReady;
-  const html = (await new Response(stream).text()).replaceAll('<!-- -->', '');
+  return (await new Response(stream).text()).replaceAll('<!-- -->', '');
+};
+
+it('names and links both talents on a video of the shared channel (#532)', async () => {
+  VIDEOS.push(video('joint', [FUWAWA, MOCOCO], 1), video('solo', [MOCOCO], 2));
+  const html = await htmlFor('怪物');
 
   const links = [...html.matchAll(/<a[^>]*data-testid="video-card-co-owner-([^"]*)"[^>]*>/g)];
   expect(links.map(([, id]) => id)).toEqual(['joint']);
   expect(links[0][0]).toContain(`href="/ja/talents/${MOCOCO}/music"`);
   expect(html).toContain('最初はフワワ・アビスガードとモココ・アビスガード、');
+});
+
+/** The song that the search found. */
+const matchOf = (html: string) =>
+  /data-testid="song-match-link"[\s\S]*?<\/a>/.exec(html)?.[0] ?? '';
+
+it('shows the video of the song’s page, and still names the first post (#616)', async () => {
+  // As アイドル: the first is a Short, then someone else's cover, then their own.
+  VIDEOS.push(
+    { ...video('short', ['kanata'], 1), durationMin: 1 },
+    video('other', [FUWAWA], 2),
+    video('full', ['kanata'], 3),
+  );
+  const html = await htmlFor('怪物');
+  const match = matchOf(html);
+  expect([...match.matchAll(/data-testid="video-art-([^"]*)"/g)].map(([, id]) => id)).toEqual([
+    'full',
+  ]);
+  expect(/data-testid="backdrop"[\s\S]*?\/vi\/([^/]+)\//.exec(html)?.[1]).toBe('full');
+  expect(match).toContain('最初は天音かなた、2026年10月1日');
+});
+
+it('names the original in the picture when it is not the first video (#616)', async () => {
+  const original = { tags: ['original', '怪物'] };
+  VIDEOS.push(video('cover', ['kanata'], 1), { ...video('mv', [FUWAWA, MOCOCO], 2), ...original });
+  const match = matchOf(await htmlFor('怪物'));
+  expect(match).toContain('data-testid="video-art-mv"');
+  expect(match).toContain(
+    'オリジナル曲はフワワ・アビスガードとモココ・アビスガード、2026年10月2日',
+  );
+  expect(match).not.toContain('最初は');
+  expect(matchOf(await htmlFor('怪物', 'en'))).toContain(
+    'Original by Fuwawa Abyssgard and Mococo Abyssgard, Oct 2, 2026',
+  );
+});
+
+it('calls the original the first when it is (#616)', async () => {
+  VIDEOS.push({ ...video('mv', [FUWAWA], 1), tags: ['original', '怪物'] }, video('b', [MOCOCO], 2));
+  expect(matchOf(await htmlFor('怪物'))).toContain('最初はフワワ・アビスガード、2026年10月1日');
 });

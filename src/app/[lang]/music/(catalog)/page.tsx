@@ -1,16 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Suspense } from 'react';
 
 import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { MusicFacetBar } from '@/components/MusicFacetBar/MusicFacetBar';
 import { MusicGrid, type MusicGridShortcut } from '@/components/MusicGrid/MusicGrid';
 import { MusicPagination } from '@/components/MusicPagination/MusicPagination';
 import { MusicSearchForm } from '@/components/MusicSearchForm/MusicSearchForm';
+import { PageSuspense } from '@/components/PageLoading/PageSuspense';
 import { SongMatch, type SongMatchData } from '@/components/SongMatch/SongMatch';
 import { SongRankingCard, type SongRankingRow } from '@/components/SongRankingCard/SongRankingCard';
 import { TalentMatches } from '@/components/TalentMatches/TalentMatches';
-import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { PageContainer } from '@/components/ui/PageContainer';
 import type { VideoCardData } from '@/components/VideoCard/VideoCard';
 import { ROSTER_ORDER } from '@/data/roster-order';
@@ -19,10 +18,10 @@ import { getMusicCatalog, getMusicRankings, getTalents } from '@/db/queries';
 import { JAPAN_TIME_ZONE } from '@/domain/japan-year';
 import { primarySongKeyOf } from '@/domain/song/cover-counts';
 import { anniversaryBadges } from '@/domain/song/song-anniversary';
+import { heroArtOf, pickSongHero } from '@/domain/song/song-hero';
 import { collectSongHub, firstPostOf, hubVideos } from '@/domain/song/song-hub';
 import { buildPassedDownRows, passedDownSongs } from '@/domain/song/song-ranking';
 import { searchSongKeys, videoIdsOfSongs } from '@/domain/song/song-search';
-import { pickSongArt } from '@/domain/song/song-stage';
 import { groupSongs } from '@/domain/song/song-tags';
 import { songHubHref } from '@/domain/song/song-url';
 import { currentRisingSongs } from '@/domain/song/stored-songs';
@@ -80,7 +79,6 @@ const MOBILE_BOARD_SIZE = 3;
 const MAX_VISIBLE_SINGERS = 3;
 /** The large song match plus the links beside it. */
 const SONG_MATCHES = 6;
-const SONG_MATCH_ART = 5;
 const TALENT_MATCHES = 8;
 
 /** The day in Japan, like the cards (#309). */
@@ -122,24 +120,9 @@ export default async function MusicPage({ params, searchParams }: PageProps) {
         ])}
       />
       <h1 className="sr-only">{dict.music.title}</h1>
-      <Suspense
-        fallback={
-          <div className="flex flex-col gap-6" aria-busy="true" {...loadingPlaceholder}>
-            <div className="h-[72px] animate-pulse border-accent border-b-2 bg-white/5 motion-reduce:animate-none" />
-            <div className="h-24 animate-pulse rounded-2xl bg-white/[0.04] motion-reduce:animate-none" />
-            <div className="grid gap-5 md:grid-cols-3">
-              {['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id) => (
-                <div
-                  key={id}
-                  className="h-[84px] animate-pulse rounded-lg bg-surface md:aspect-video md:h-auto motion-reduce:animate-none"
-                />
-              ))}
-            </div>
-          </div>
-        }
-      >
+      <PageSuspense>
         <MusicCatalog locale={locale} dict={dict} searchParams={searchParams} />
-      </Suspense>
+      </PageSuspense>
     </PageContainer>
   );
 }
@@ -216,6 +199,13 @@ async function MusicCatalog({
   const firstVideo = topMatch ? firstPostOf(topMatch.hub) : null;
   if (topMatch && firstVideo) {
     const { key, hub } = topMatch;
+    // The same video as at the top of the song's page (#616).
+    const hero = pickSongHero(songVideos);
+    // An original that isn't the first is named itself, so the text fits its picture. A
+    // cover is the first poster's own, so the text still names their first post.
+    const original =
+      hero && hero.id !== firstVideo.id && songDisplayKindOf(hero) === 'original' ? hero : null;
+    const named = original ?? firstVideo;
     songMatch = {
       title: hub.displayName,
       href: songHubHref(locale, key),
@@ -223,14 +213,11 @@ async function MusicCatalog({
         talents: number.format(hub.talentCount),
         videos: number.format(songVideos.length),
       }),
-      first: fillTemplate(dict.music.results.songFirst, {
-        name: videoOwnerNames(firstVideo, nameOf, locale),
-        date: formatMusicDay(firstVideo.startedAt, locale),
+      post: fillTemplate(dict.music.results[original ? 'songOriginal' : 'songFirst'], {
+        name: videoOwnerNames(named, nameOf, locale),
+        date: formatMusicDay(named.startedAt, locale),
       }),
-      art: pickSongArt(songVideos, SONG_MATCH_ART).map(({ videoId, vertical }) => ({
-        videoId,
-        vertical,
-      })),
+      art: heroArtOf(hero),
     };
   }
   const talentMatches = filter.q?.trim()
@@ -366,14 +353,19 @@ async function MusicCatalog({
   });
 
   const backdrop =
-    songMatch?.art[0] ??
+    songMatch?.art ??
     (items[0] ? { videoId: items[0].id, vertical: isShorts(items[0]) } : undefined);
 
   return (
     <div className="flex flex-col gap-10">
       {backdrop ? <Backdrop art={[backdrop]} /> : null}
       <div>
-        <MusicSearchForm lang={locale} filter={filter} labels={dict.music.search} />
+        <MusicSearchForm
+          lang={locale}
+          filter={filter}
+          labels={dict.music.search}
+          result={fillTemplate(dict.music.results.videos, { count: number.format(totalCount) })}
+        />
         {/* The sibling collection: this page lists videos, that one lists the
             songs they are versions of (docs/OOUI_MODEL.md §3.2). */}
         <Link

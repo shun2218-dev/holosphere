@@ -124,6 +124,11 @@ gh pr create \
 
 A PR that changes behaviour also adds a line under **Unreleased** in `CHANGELOG.md`.
 
+**When the PR merges, check the linked Issues' checkboxes right away.** Open every Issue
+the PR names, compare each acceptance criterion with the code or a recorded check, and tick
+the ones that are done. Leave the others unticked and say on the Issue what is left. Don't
+wait for the Issue to close: the release closes it automatically, and the boxes get missed.
+
 ### 2.3 The Self-Review Loop
 
 Before finalizing a PR, adopt the persona of a **Strict Lead Engineer** and
@@ -286,6 +291,16 @@ npm run db:migrate:prod   # ENV_FILE=.env.production drizzle-kit migrate
   hours, and previews of every push used them up. CI's `verify` checks that each PR
   builds. If a preview is really needed, start one by hand (`npx vercel`); it counts too.
   If Vercel refuses the production deployment, the old site stays up: redeploy later.
+  Before merging, count the last 24 hours' deployments. The limit is 100 a day, but this
+  count is only a guide: v1.34.0 deployed with 114 here. Well over 100, expect a refusal.
+
+  ```bash
+  for page in 1 2 3; do
+    gh api "repos/shun2218-dev/holosphere/deployments?per_page=100&page=$page" \
+      --jq '.[]|select((.created_at|fromdate) > (now-86400))|.id'
+  done | wc -l
+  ```
+
 - Merge once **CI is green** and §3.5 is done. Thorough review already happened
   during the feature phase, so the release PR is primarily a gate for CI, the
   docs/version bump, and the migration.
@@ -352,7 +367,7 @@ must be closed by hand.
 
 ### 3.8 Sync `develop` and clean up
 
-- Open a PR to merge the release **back into `develop`**, so the version bump and any
+- Once production looks fine, open a PR to merge the release **back into `develop`**, so the version bump and any
   release-time fixes are not lost. GitHub has already deleted the release branch (below),
   so push a branch such as `chore/sync-vX.Y.Z` from `main` for it. `develop` is protected
   on GitHub, so you can't push the merge directly. Merge the PR once `verify` passes.
@@ -376,6 +391,7 @@ git branch -d <merged-branch>              # delete local
 - [ ] Every new/changed UI component has a `*.stories.tsx` covering populated, empty, and edge-case states (CI `test:stories` gate)
 - [ ] Every UI update and its Storybook update are in the same PR. Site-wide design changes also update the shared Storybook setup. Affected stories were looked at (desktop and phone) and the result is in the PR
 - [ ] Strict Lead Engineer self-review passed (≤ 3 iterations, else ask the operator)
+- [ ] On merge: the linked Issues' checkboxes were verified and ticked, and the branch is deleted
 - [ ] Release: version bumped, `CHANGELOG.md` and the affected `docs/` updated (`README.md` only for what a newcomer needs, within 10 KB)
 - [ ] Release: migrations inventoried (`git diff --name-only main...release/… -- drizzle/`) and listed in the PR body
 - [ ] Release: `npm run db:migrate:prod` applied to production Neon **before** the merge (or "no migrations" confirmed)

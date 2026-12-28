@@ -61,6 +61,8 @@ storybook-static
 collab-repair-plan.*.json
 shared-channel-repair-plan.*.json
 wrong-hosts.*.json
+phantom-mates-*.json
+phantom-mates-*.txt
 tag-repair-plan.*.json
 tag-repair-*.txt
 normalize-*.log

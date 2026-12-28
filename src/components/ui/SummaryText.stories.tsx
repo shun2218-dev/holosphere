@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
+import { pickSongHero } from '@/domain/song/song-hero';
 import { buildBranchSummary } from '@/domain/summary/branch-summary';
 import { buildHomeSummary } from '@/domain/summary/home-summary';
 import { buildSongSummary } from '@/domain/summary/song-summary';
@@ -39,6 +40,7 @@ const songSummary = (title: string, videos: MusicVideo[], talents: number, lang:
   buildSongSummary(
     title,
     videos,
+    pickSongHero(videos),
     talents,
     (lang === 'ja' ? ja : en).summary.song,
     {

@@ -4,6 +4,7 @@ import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import type { BranchMember } from '../branch/branch-view';
+import { pickSongHero } from '../song/song-hero';
 import type { TalentDirection } from '../talent/direction';
 import type { PairSummary } from '../talent/talent-pair';
 import type { MusicVideo } from '../video/music';
@@ -336,7 +337,17 @@ describe('buildSongSummary', () => {
       ({ suisei: '星街すいせい', miko: 'さくらみこ' })[hostId] ?? hostId,
   };
   const text = (videos: MusicVideo[], talents = 2) =>
-    summaryText(buildSongSummary('ビビデバ', videos, talents, ja.summary.song, format, 'ja'));
+    summaryText(
+      buildSongSummary(
+        'ビビデバ',
+        videos,
+        pickSongHero(videos),
+        talents,
+        ja.summary.song,
+        format,
+        'ja',
+      ),
+    );
 
   it('says the kind most videos are, when the first is the most viewed', () => {
     const videos = [
@@ -351,9 +362,8 @@ describe('buildSongSummary', () => {
 
   it('names the most viewed apart, and leaves the kind out under half', () => {
     const videos = [
-      video('a'),
+      video('a', { tags: ['original'] }),
       video('b', {
-        tags: ['original'],
         hostId: 'miko',
         startedAt: '2025-01-01T00:00:00Z',
         viewCount: 5000,
@@ -368,6 +378,7 @@ describe('buildSongSummary', () => {
       buildSongSummary(
         'Bibbidiba',
         videos,
+        pickSongHero(videos),
         2,
         en.summary.song,
         {
@@ -382,6 +393,66 @@ describe('buildSongSummary', () => {
     );
     expect(english.match(/\.(\s|$)/g)).toHaveLength(2);
     expect(text(videos).match(/。/g)).toHaveLength(2);
+  });
+
+  /** An original after someone else's cover (#616). */
+  const MV = { tags: ['original'], startedAt: '2024-04-01T00:00:00Z' };
+  const COVER = { hostId: 'miko' };
+  const english = (videos: MusicVideo[]) =>
+    summaryText(
+      buildSongSummary(
+        'Bibbidiba',
+        videos,
+        pickSongHero(videos),
+        2,
+        en.summary.song,
+        {
+          ...format,
+          name: ({ hostId }) => (hostId === 'miko' ? 'Sakura Miko' : 'Hoshimachi Suisei'),
+        },
+        'en',
+      ),
+    );
+
+  it.each([
+    [
+      'the most viewed',
+      { viewCount: 900 },
+      100,
+      '星街すいせいが2024-04-01に投稿したオリジナル曲の動画が、いちばん見られています（900回）。',
+      'The most viewed is an original song posted by Hoshimachi Suisei on 2024-04-01 (900 views).',
+    ],
+    [
+      'not the most viewed',
+      { viewCount: 5 },
+      100,
+      '星街すいせいが2024-04-01にオリジナル曲の動画を投稿していて、いちばん見られているのはさくらみこの動画（100回）です。',
+      'Hoshimachi Suisei posted an original song on 2024-04-01, and the most viewed video is Sakura Miko’s (100 views).',
+    ],
+    [
+      'beside an unknown count',
+      { viewCount: 900 },
+      null,
+      '星街すいせいが2024-04-01にオリジナル曲の動画を投稿しています。',
+      'Hoshimachi Suisei posted an original song on 2024-04-01.',
+    ],
+  ])('names a video that is not the first, when it is %s', (_, mv, coverViews, japanese, inEnglish) => {
+    const videos = [
+      video('cover', { ...COVER, viewCount: coverViews }),
+      video('mv', { ...MV, ...mv }),
+    ];
+    expect(text(videos)).toBe(`ビビデバには、ホロライブの2人による動画が2本あります。${japanese}`);
+    expect(english(videos)).toBe(`Bibbidiba has 2 videos by 2 hololive talents. ${inEnglish}`);
+  });
+
+  it('says what kind it is after a Short of the same person', () => {
+    const videos = [
+      video('short', { durationMin: 1, viewCount: 5 }),
+      video('full', { startedAt: '2024-05-01T00:00:00Z' }),
+    ];
+    expect(text(videos, 1)).toMatch(
+      /。星街すいせいが2024-05-01に投稿した歌ってみたの動画が、いちばん見られています（100回）。$/,
+    );
   });
 
   it('says nothing about views when every count is hidden', () => {
@@ -399,6 +470,7 @@ describe('buildSongSummary', () => {
         buildSongSummary(
           'Bibbidiba',
           [video('a')],
+          video('a'),
           1,
           en.summary.song,
           { ...format, name: () => 'Hoshimachi Suisei' },
@@ -412,7 +484,15 @@ describe('buildSongSummary', () => {
 
   it('is empty with no video, and lets the title wrap', () => {
     expect(text([])).toBe('');
-    const [title] = buildSongSummary('ビビデバ', [video('a')], 1, ja.summary.song, format, 'ja');
+    const [title] = buildSongSummary(
+      'ビビデバ',
+      [video('a')],
+      video('a'),
+      1,
+      ja.summary.song,
+      format,
+      'ja',
+    );
     // A wrapping value is plain text, one part with the words around it.
     expect(title).toEqual({ text: 'HoloSphere にあるビビデバの動画は、まだ' });
   });

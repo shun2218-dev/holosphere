@@ -11,6 +11,25 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.35.0] - 2026-12-29
+
+### Added
+
+- **`repair-phantom-mates.ts`** looks for people stored as participants only because their links are in
+  a video's description (#336). It writes only when asked to, from a list a person has read, and can
+  be undone.
+
+### Changed
+
+- **Every page loads the same way** (#618). Inside the site, the page you leave stays, dimmed, until
+  the next one is ready, also after a search, a filter or Back. The grey boxes shown before a page
+  are gone: a first visit shows the header and empty space, and talent and pair pages no longer jump
+  when they appear. Another spelling of a song in an address is now a real 308 to the song's page.
+- **A song's page shows one large picture** (#616): the music video of an original, or for a song
+  with only covers the video of whoever posted it first. Before, Shorts came first, and a song with
+  many videos had a wall of pictures. The backdrop, the button and the summary are about the same
+  video, and the song a search finds shows it too. The home page is as before.
+
 ## [1.34.0] - 2026-12-28
 
 ### Added

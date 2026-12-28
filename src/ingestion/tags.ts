@@ -439,6 +439,15 @@ export function canonicalTagForSongKey(tag: string): string {
 }
 
 /**
+ * The key to send a song page's URL to (#200), or `null` when the key is already the
+ * song's own or is in no synonym cluster. `/music/songs/odorupu` → 「踊る」's key.
+ */
+export function canonicalSongKeyRedirect(key: string): string | null {
+  const canonical = songKeyFromTag(canonicalTagForSongKey(key));
+  return canonical !== '' && canonical !== key ? canonical : null;
+}
+
+/**
  * A recurring series the bracket heuristic can't catch because its title fences
  * the name in a *generic* bracket (e.g. `わためぇ Night Fever!!` sits under the
  * `【歌枠】` category bracket, never `【WNF】`). Detected by title substring instead.

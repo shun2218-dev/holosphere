@@ -17,7 +17,7 @@ export type LineageSort = 'chrono' | 'views';
 export const chronoCompare = (a: MusicVideo, b: MusicVideo): number =>
   a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id);
 
-/** The chronologically first video — whose link opens first on the song page. */
+/** The chronologically first video. The song page may be about a later one (`pickSongHero`). */
 export function pioneerOf(videos: readonly MusicVideo[]): MusicVideo | null {
   let earliest: MusicVideo | null = null;
   for (const video of videos) {

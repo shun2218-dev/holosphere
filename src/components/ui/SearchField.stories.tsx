@@ -96,3 +96,29 @@ export const Controlled: Story = {
     await expect(canvas.getByRole('searchbox')).toHaveFocus();
   },
 };
+
+/** A search in the same page, then back: the box follows, and what was found is read out. */
+export const SearchedInTheSamePage: Story = {
+  render: function SearchedInTheSamePage(args) {
+    const [query, setQuery] = useState('');
+    return (
+      <>
+        <SearchField {...args} defaultValue={query} result={query ? '動画 16本' : '動画 120本'} />
+        <button type="button" onClick={() => setQuery(query ? '' : 'みこ')}>
+          {query ? '戻る' : '進む'}
+        </button>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const said = canvas.getByTestId('search-result');
+    await expect(said).toHaveTextContent(/^$/);
+    await userEvent.click(canvas.getByRole('button', { name: '進む' }));
+    await expect(canvas.getByRole('searchbox')).toHaveValue('みこ');
+    await expect(said).toHaveTextContent('動画 16本');
+    await userEvent.click(canvas.getByRole('button', { name: '戻る' }));
+    await expect(canvas.getByRole('searchbox')).toHaveValue('');
+    await expect(said).toHaveTextContent('動画 120本');
+  },
+};
