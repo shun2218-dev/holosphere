@@ -7,17 +7,15 @@ import {
   CrossBranchCovers,
   type CrossBranchGroupView,
 } from '@/components/CrossBranchCovers/CrossBranchCovers';
+import { SongHero } from '@/components/SongHero/SongHero';
 import { type SongLiveItem, SongLives } from '@/components/SongLives/SongLives';
 import {
   type SongVideoItem,
   SongVideos,
   shownSongVideos,
 } from '@/components/SongVideos/SongVideos';
-import { SongWall } from '@/components/SongWall/SongWall';
-import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { PageContainer } from '@/components/ui/PageContainer';
-import { SummaryText } from '@/components/ui/SummaryText';
 import { formatMusicDate } from '@/components/VideoCard/VideoCard';
 import { getMusicCatalog, getTalents } from '@/db/queries';
 import { JAPAN_TIME_ZONE } from '@/domain/japan-year';
@@ -27,17 +25,21 @@ import { livePath } from '@/domain/live/live-url';
 import type { SongLive } from '@/domain/live/song-lives';
 import { crossBranchOf } from '@/domain/song/cross-branch';
 import { anniversaryBadges } from '@/domain/song/song-anniversary';
-import { collectSongHub, firstPostOf, hubVideos, type SongHub } from '@/domain/song/song-hub';
+import { heroWatchLabel, pickSongHero } from '@/domain/song/song-hero';
+import { collectSongHub, hubVideos, type SongHub } from '@/domain/song/song-hub';
 import { songKeyFromTag, songKeySegment, tagFromSongKey } from '@/domain/song/song-key';
-import { pickSongArt } from '@/domain/song/song-stage';
 import { parseSongHubSearchParams, type SongHubView, songHubHref } from '@/domain/song/song-url';
 import { listSongVideos, SONG_KINDS } from '@/domain/song/song-videos';
-import { buildSongWall, WALL_ART_COUNT } from '@/domain/song/song-wall';
 import { buildSongSummary } from '@/domain/summary/song-summary';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import { talentPath } from '@/domain/talent/talent-url';
 import { BRANCH_LABELS } from '@/domain/types';
-import { buildSongTagStoplist, isShorts, songDisplayKindOf } from '@/domain/video/music';
+import {
+  buildSongTagStoplist,
+  isShorts,
+  type MusicVideo,
+  songDisplayKindOf,
+} from '@/domain/video/music';
 import { talentRef } from '@/domain/view/refs';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
@@ -48,8 +50,6 @@ import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd, buildSongJsonLd } from '@/seo/json-ld';
 import { fullTitle, pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
-import { cn } from '@/utils/cn';
-import { displayTitleClass } from '@/utils/display-title';
 import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
@@ -253,25 +253,28 @@ async function SongHubContent({
     return talent ? localizedTalentName(talent, locale) : id;
   };
 
+  const ownerNames = (video: MusicVideo) => videoOwnerNames(video, nameOf, locale);
+
   // Facts about the whole song: the filters and the order never change them.
-  // The same choice as search, also when videos share a time (#313).
-  const first = firstPostOf(hub);
+  // The picture, the backdrop, the button and the summary are all about this one (#616).
+  const hero = pickSongHero(group);
+  const heroArt = hero ? { videoId: hero.id, vertical: isShorts(hero) } : null;
   // The whole song's numbers, as the buttons, the first video's card and the views
   // order show them (#445).
   const summary = buildSongSummary(
     hub.displayName,
     group,
+    hero,
     hub.talentCount,
     dict.summary.song,
     {
       number: (value) => number.format(value),
       date: (iso) => formatMusicDate(iso, locale),
       views: (value) => formatCount(value, locale),
-      name: (video) => videoOwnerNames(video, nameOf, locale),
+      name: ownerNames,
     },
     locale,
   );
-  const art = pickSongArt(group, WALL_ART_COUNT);
 
   // Request-time "today" for the anniversary badges — derived in this
   // Suspense-bound body, never inside a `use cache` read.
@@ -419,46 +422,20 @@ async function SongHubContent({
       {structuredData.map((data) => (
         <JsonLd key={data['@type']} data={data} />
       ))}
-      {art[0] ? <Backdrop art={[art[0]]} /> : null}
+      {heroArt ? <Backdrop art={[heroArt]} /> : null}
 
-      <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:gap-12">
-        <header className="flex min-w-0 flex-1 flex-col items-start">
-          <Breadcrumb
-            href={`/${locale}/music`}
-            label={sh.backToMusic}
-            navLabel={dict.nav.breadcrumb}
-            testId="back-to-music"
-          />
-          <h1
-            className={cn(
-              'mt-5 font-light text-accent [overflow-wrap:anywhere]',
-              displayTitleClass(hub.displayName),
-            )}
-            data-testid="song-hub-title"
-          >
-            {hub.displayName}
-          </h1>
-          {/* What the page holds, in place of the counts (#445): 16px on a phone, 18px from
-            lg, at most 30em wide. */}
-          <p className="mt-5 max-w-[30em] leading-[1.7] lg:text-lg" data-testid="song-hub-summary">
-            <SummaryText summary={summary} />
-          </p>
-          {first ? (
-            <a
-              href={`https://www.youtube.com/watch?v=${first.id}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-testid="song-watch-first"
-              className="mt-6 inline-flex min-h-12 items-center bg-accent px-6 font-medium text-on-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"
-            >
-              {sh.watchFirst}
-            </a>
-          ) : null}
-        </header>
-        <div className="w-full shrink-0 lg:w-[60%]">
-          <SongWall columns={buildSongWall(art)} />
-        </div>
-      </div>
+      <SongHero
+        name={hub.displayName}
+        summary={summary}
+        art={heroArt}
+        watch={
+          hero && {
+            videoId: hero.id,
+            label: heroWatchLabel(hero, group, sh, ownerNames),
+          }
+        }
+        back={{ href: `/${locale}/music`, label: sh.backToMusic, navLabel: dict.nav.breadcrumb }}
+      />
 
       <SongVideos
         videos={items}

@@ -228,6 +228,8 @@
         "caveat": "このページは、曲名のタグをもとに動画をまとめています。表記の違いで、同じ曲が別のページに分かれることがあります。「最初」は、HoloSphere にある動画の中での最初です。配信とプレミア公開は始まった日時、それ以外は公開された日時で並べています。"
       },
       "watchFirst": "最初の動画を見る",
+      "watchOriginal": "オリジナル曲を見る",
+      "watchPerson": "{name}の動画を見る",
       "videos": {
         "headingChrono": "投稿された順に見る",
         "headingViews": "再生数が多い順に見る",
@@ -1117,6 +1119,9 @@
       "firstIsTop": "最初に投稿したのは{name}[（{date}）]で、その動画がいちばん見られています[（{views}回）]。",
       "first": "最初に投稿したのは{name}[（{date}）]です。",
       "firstAndTop": "最初に投稿したのは{name}[（{date}）]で、いちばん見られているのは{top}の動画[（{views}回）]です。",
+      "hero": "{name}が{date}に{kind}の動画を投稿しています。",
+      "heroIsTop": "{name}が{date}に投稿した{kind}の動画が、いちばん見られています[（{views}回）]。",
+      "heroAndTop": "{name}が{date}に{kind}の動画を投稿していて、いちばん見られているのは{top}の動画[（{views}回）]です。",
       "single": "HoloSphere にある{song}の動画は、まだ{name}が{date}に公開した{kind}の1本だけです。",
       "kinds": {
         "original": "オリジナル曲",
