@@ -31,8 +31,7 @@ interface PageProps {
  * shared, filtered view.
  *
  * The params only exist at request time, so the redirect sits under its own
- * `<Suspense>`. It used to lean on `music/loading.tsx`, which now wraps `/music`
- * only (#284).
+ * `<Suspense>` (#284). Nothing on the site links here, so nobody sees it wait.
  */
 export default function LegacyTalentMusicPage({ params, searchParams }: PageProps) {
   return (

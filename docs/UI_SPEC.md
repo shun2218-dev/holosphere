@@ -366,6 +366,38 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
 - A live's page and a song's page decide with the same function (`songKeyOfTitle`) which song
   a title is, so a link one way always has one back.
 
+### 1.4.3 The one video at the top of a song's page (#616)
+
+A song's page is about one video. Its picture, the backdrop, the button and the summary all use
+it, and there is only ever one picture, however many videos the song has. `pickSongHero` chooses
+it from every video of the song, so a filter or an order never changes it.
+
+- **A song with an original** (by `songDisplayKindOf`): its music video, never a Short when there
+  is a normal video. Titles with "MV" or "Music Video" come first, but many music videos don't say
+  so, so it isn't required. Teasers, 3D lives, 推しカメラ and clips come last. The earliest wins a
+  tie. With only Shorts, it is the earliest Short.
+- **A song with only covers:** the first video. When that is a Short, the same person's earliest
+  normal video, or the Short when they have none.
+- A karaoke stream has many songs, so an original's Short wins over it. A cover-only song may start
+  with one.
+- The words are looked for in the title and in the format tags (`NON_SONG_FORMAT_TAGS`), as whole
+  words only: not "MVP", "#hololiveclips" or "Eclipse".
+- **The button** says 「最初の動画を見る」 when it is the first video, and otherwise
+  「オリジナル曲を見る」, or 「{name}の動画を見る」 on a cover. The summary then says who posted it
+  and when, instead of who was first.
+- **The picture** is 16:9: 60% of the width beside the text from `lg`, and the full width under the
+  button below it. A Short stays vertical. It loads `maxresdefault` (1280px) straight away and falls
+  back to smaller files in the same box.
+
+**The song a search finds** (`SongMatch`) shows the same video, from the same function, also as one
+whole picture: 46% of the row beside the text from `md`, and the full width under it on a phone. A
+Short stays vertical, 180px wide on a PC and 200px on a phone. Its text names the first post
+(「最初は{name}、{date}」), also when the picture is a later cover by the same person. When the picture is
+an original that isn't the first video, the text names that one: 「オリジナル曲は{name}、{date}」.
+
+**The home page is different, by the owner's decision (2026-12-28):** each song there shows three
+pictures, chosen by `pickSongArt`, Shorts first.
+
 ### 1.5 Japanese wording (#531)
 
 The words the Japanese site uses. `src/i18n/sentences.test.ts` fails when `ja.json` has
@@ -450,7 +482,7 @@ These show nothing, on purpose:
 | `AnniversaryBadges` | Marks that most videos don't have |
 | `TalentToc`, `MusicPagination` | Links to nowhere |
 | `MusicFacetBar` | Nothing to choose from, and the list below says that it is empty |
-| `SongWall`, `Backdrop` | Decoration |
+| `Backdrop`, the picture in `SongHero` | Decoration |
 | `SummaryText` | A text itself. Each page has its own way to say that it has no data |
 
 So do small additions inside a component whose main content or text is on the same screen, such

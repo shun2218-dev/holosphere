@@ -8,7 +8,7 @@ import { songHubHref } from '../src/domain/song/song-url';
  * #156). Like `music.spec.ts`, e2e stays a thin smoke layer — the grouping /
  * lineage matrix lives in Vitest (`src/domain/song/song-hub.test.ts`,
  * `song-lineage.test.ts`, `music-url.test.ts`) and the Storybook play tests
- * (`SongVideos`, `SongWall`).
+ * (`SongVideos`, `SongHero`).
  *
  * Data-independence: CI seeds the demo dataset (`HOLOLIVE_DATASET`), which
  * contains NO cover/original streams — so on CI *every* song key resolves to
@@ -93,4 +93,36 @@ test.describe('Song hub — 404 contract (data-independent)', () => {
     expect(response.status()).toBe(308);
     expect(response.headers().location).toMatch(/\/ja\/music\/songs\/100~25-love\?sort=views$/);
   });
+});
+
+test('the picture, the backdrop and the button are one video, whatever the list shows (#616)', async ({
+  page,
+}) => {
+  await page.goto('/en/music/songs');
+  await expect(page.getByTestId('songs-count').or(page.getByTestId('songs-empty'))).toBeVisible();
+  const songs = page.locator('main a[href^="/en/music/songs/"]');
+  // The CI seed has no songs, so there it is checked in `page.test.tsx` only.
+  test.skip((await songs.count()) === 0, 'this database has no songs');
+
+  const path = (await songs.first().getAttribute('href')) ?? '';
+  const heroes: (string | undefined)[] = [];
+  for (const search of ['', '?kind=cover', '?sort=views']) {
+    await page.goto(`${path.split('?')[0]}${search}`);
+    const href = await page.getByTestId('song-watch').getAttribute('href');
+    const id = href?.split('v=')[1];
+    await expect(page.getByTestId('song-hero-art').getByTestId(`video-art-${id}`)).toBeVisible();
+    await expect(page.getByTestId('backdrop').locator('img')).toHaveAttribute(
+      'src',
+      new RegExp(`/${id}/`),
+    );
+    heroes.push(id);
+  }
+  expect(new Set(heroes).size).toBe(1);
+
+  // A search for its name finds it first, with the same video.
+  const name = (await page.getByTestId('song-hub-title').textContent()) ?? '';
+  await page.goto(`/en/music?q=${encodeURIComponent(name)}`);
+  await expect(
+    page.getByTestId('song-match-link').getByTestId(`video-art-${heroes[0]}`),
+  ).toBeVisible();
 });
