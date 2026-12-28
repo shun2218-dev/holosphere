@@ -149,6 +149,11 @@ describe('titleSign', () => {
     ['Zeta teaches me to mine', 'title-names-other'],
     ['Cooking for Usada Pekora', 'title-names-other'],
     ['Minecraft: Biboo', 'title-names-other'],
+    ['Minecraft | Matsuri', 'title-names-other'],
+    ['まつりとマイクラ', 'title-names-other'],
+    ['ココとマイクラ', 'title-names-other'],
+    ['ここからマイクラ', null],
+    ['ロボットさん', null],
     ['Peko peko', 'title-names-other'],
     ['Minecraft デュエット', 'title-collab-word'],
     ['Karaoke Duet', 'title-collab-word'],
@@ -303,6 +308,69 @@ describe('descriptionSign', () => {
     expect(sign(['Week 99', ...fixed()], KAELA, weekly(10, fixed))).toBe('block-is-guest-list');
   });
 
+  it.each([
+    'Playing with Kaela',
+    'Kaela and I play together',
+    'Minecraft, Kaela',
+  ])('does not take "%s" above a link to something else for a profile', (line) => {
+    const block = ['Hello', 'Links', line, 'https://x.com/event_account', 'Bye'];
+    expect(
+      sign(
+        ['Week 99', ...block],
+        KAELA,
+        weekly(10, () => block),
+      ),
+    ).not.toBeNull();
+  });
+
+  it('keeps someone who is played with, even above a link to their own page', () => {
+    const own = ['Hello', 'Links', 'Playing with Kaela', 'https://x.com/kaelakovalskia', 'Bye'];
+    expect(
+      sign(
+        ['Week 99', ...own],
+        KAELA,
+        weekly(10, () => own),
+      ),
+    ).toBe('block-is-guest-list');
+    const oneLine = ['Links', 'Playing with Kaela https://x.com/kaelakovalskia', 'Bye'];
+    expect(
+      sign(
+        ['Week 99', ...oneLine],
+        KAELA,
+        weekly(10, () => oneLine),
+      ),
+    ).toBe('block-is-guest-list');
+    // Such a line isn't an entry to look past when looking for the heading, either.
+    for (const line of ['Playing with Zeta', 'Tonight: Zeta']) {
+      const above = ['Hello', 'Links', line, ...PROFILES.slice(3)];
+      expect(
+        sign(
+          ['Week 99', ...above],
+          KAELA,
+          weekly(10, () => above),
+        ),
+      ).toBe('block-is-guest-list');
+    }
+  });
+
+  it.each([
+    ['The gang', '見出しにリンクを表す言葉がない'],
+    ['holoCouncil', '見出しがグループの名前で、リンクを表す言葉がない'],
+    ['Links of today', '見出しにリンクを表す言葉があるが'],
+    ['【Vestia Zeta】', '名前の上に見出しがない'],
+  ])('says what is missing when the heading is %s', (heading, detail) => {
+    const block = [heading, ...PROFILES];
+    const result = descriptionSign(
+      video('target', block),
+      person(KAELA),
+      KOBO,
+      ROSTER,
+      weekly(10, () => block),
+    );
+    expect(result.reason).toBe('block-not-links');
+    expect(result.detail).toContain(detail);
+  });
+
   it('needs a link to their page: a bare @name is how guests are called', () => {
     const block = ['Hello', 'Support:', 'Kaela Kovalskia', '@kaelakovalskia', 'Bye'];
     expect(
@@ -422,6 +490,16 @@ describe('the plan', () => {
     expect(() => applyVetoes(repairs, parseVetoes('v9'))).toThrow('v9');
     expect(() => applyVetoes(repairs, parseVetoes('v1 ceres-fauna'))).toThrow('v1 ceres-fauna');
     expect(() => parseVetoes('v1 a b')).toThrow('Line 1');
+  });
+
+  it('has only a fingerprint of the saved description', () => {
+    const text = { ...streams[0], description: 'An invented text' };
+    const [repair] = planMateRepairs([text], [decision('v1', SANA, 'removed')]);
+    expect(JSON.stringify(repair)).not.toContain('invented');
+    expect(compareWithNow([repair], [text]).changed).toEqual([]);
+    for (const description of ['Sana joined me', '', null]) {
+      expect(compareWithNow([repair], [{ ...text, description }]).changed).toEqual(['v1']);
+    }
   });
 
   it('sees which videos changed and which are done', () => {
@@ -550,6 +628,19 @@ describe('ownerList', () => {
     expect(examples).toHaveLength(20);
     expect(examples.map(({ streamId }) => streamId)).toContain('m1');
     expect(examples.map(({ streamId }) => streamId)).not.toContain('s1');
+  });
+
+  it('counts the finer causes under their reason', () => {
+    const detailed = ['a', 'b', 'b'].map((detail, i) => ({
+      ...decision(`d${i}`, SANA, 'block-not-links'),
+      detail,
+    }));
+    const text = ownerList(
+      { id: 'p', complete: true, decisions: detailed, repairs: [] },
+      ROSTER,
+      [],
+    );
+    expect(text).toMatch(/3件: .*\n {4}うち2件: b\n {4}うち1件: a/);
   });
 
   it('has the date in Japan, the link, the person and the counts, in plain text', () => {

@@ -33,6 +33,7 @@ import { fetchVideoDetailsBatch, YouTubeCallBudget } from '@/ingestion/youtube';
 
 import { isLocalHost, urlFromEnvFile } from './_db-env';
 import {
+  countDetails,
   countReasons,
   type MateRepair,
   newRecord,
@@ -131,11 +132,18 @@ async function countOrPreview(options: Options, url: string): Promise<number> {
     streams,
     roster,
     fetchBatch: (ids) => fetchVideoDetailsBatch(ids, youtubeKey, { budget: youtube }),
-    // Without `stopOnBlock`, a blocked prompt is sent again without the description, and
-    // that answer says nothing about it.
+    // `stopOnBlock`: else a blocked prompt is sent again without the description, and that
+    // answer says nothing about it. `strictParticipants`: else an entry in a wrong form is
+    // dropped, and whoever it named looks left out.
     ask: async (video, hostId) => {
-      const options = { apiKey: geminiKey, model, budget: gemini, stopOnBlock: true };
-      return (await extractStreamMetadata(video, hostId, names, options)).participantIds;
+      const { participantIds } = await extractStreamMetadata(video, hostId, names, {
+        apiKey: geminiKey,
+        model,
+        budget: gemini,
+        stopOnBlock: true,
+        strictParticipants: true,
+      });
+      return participantIds;
     },
     log: console.log,
   });
@@ -170,6 +178,8 @@ async function countOrPreview(options: Options, url: string): Promise<number> {
   console.log(usage.join('\n'));
   for (const [reason, count] of countReasons(decisions)) {
     console.log(`  ${count} × [${REASONS[reason].outcome}] ${REASONS[reason].text}`);
+    for (const [detail, n] of countDetails(decisions, reason))
+      console.log(`      ${n} × ${detail}`);
   }
   console.log(
     `\nThe list to read: ${listPath}\nThe plan file:    ${planPath}\nIts number:       ${record.id}`,

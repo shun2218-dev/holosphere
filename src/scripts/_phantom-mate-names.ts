@@ -217,21 +217,54 @@ export interface NamedTalent {
   channelId: string | null;
 }
 
-/** Everything that would point at this talent, the channel link included. */
-export function namesOf(talent: NamedTalent): string[] {
-  return [
-    talent.name,
-    ...(talent.nameJp ? [talent.nameJp, ...talent.nameJp.split(/[・･]/)] : []),
-    ...(NICKNAMES[talent.id] ?? OTHER_NICKNAMES[talent.id] ?? []),
-  ].filter((name) => name.trim() !== '');
+/**
+ * A name and each part of it: "Natsuiro Matsuri" is also "Matsuri", and 夏色まつり is also
+ * まつり. Japanese names have no spaces, so they are cut where the script changes.
+ */
+function withParts(name: string): string[] {
+  const parts = name
+    .split(/[\s・･]+/)
+    .flatMap((part) => [part, ...(part.match(/\p{Script=Han}+|[ぁ-んー]+|[ァ-ヶー]+/gu) ?? [])]);
+  // One letter means nothing, and さん (ロボ子さん) is everyone's.
+  return [name, ...parts].filter((part) => part.length > 1 && part !== 'さん');
 }
 
-/** `text` is raw. Channel ids are case-sensitive, so they are looked up before folding. */
-export function mentions(text: string, talent: NamedTalent): boolean {
-  if (talent.channelId && text.includes(talent.channelId)) return true;
-  const folded = foldText(text);
-  return namesOf(talent).some((name) => hasName(folded, name));
+const SHORT_KANA = /^(?:[ぁ-んー]{2}|[ァ-ヶー]{2})$/;
+
+/** Everything that would point at this talent, besides the link to their channel. */
+export function namesOf(talent: NamedTalent): string[] {
+  const listed = NICKNAMES[talent.id] ?? OTHER_NICKNAMES[talent.id] ?? [];
+  return [...new Set([...withParts(talent.name), ...withParts(talent.nameJp ?? ''), ...listed])];
 }
+
+/**
+ * ココ is Coco, but ここ is "here", and モココ is someone else. So a part this short, which
+ * nobody checked by hand, must be in its own script, and katakana must stand alone.
+ */
+function hasShortKana(text: string, name: string): boolean {
+  if (/^[ぁ-んー]+$/.test(name)) return text.includes(name);
+  return new RegExp(`(?<![ァ-ヶー])${name}(?![ァ-ヶー])`).test(text);
+}
+
+/**
+ * The name in our own lists that text uses for this talent, or `null`. Text is raw:
+ * channel ids are case-sensitive, so they are looked up before folding.
+ */
+export function nameIn(text: string, talent: NamedTalent): string | null {
+  if (talent.channelId && text.includes(talent.channelId)) return talent.name;
+  const folded = foldText(text);
+  const plain = text.normalize('NFKC');
+  const listed = NICKNAMES[talent.id] ?? OTHER_NICKNAMES[talent.id] ?? [];
+  const found = namesOf(talent).find((name) =>
+    SHORT_KANA.test(name) && !listed.includes(name)
+      ? hasShortKana(plain, name)
+      : hasName(folded, name),
+  );
+  return found ?? null;
+}
+
+export const mentions = (text: string, talent: NamedTalent): boolean =>
+  nameIn(text, talent) !== null;
 
 /** A word for a generation or a unit. "adventure" isn't Advent. */
 const GROUP =
@@ -257,14 +290,21 @@ const LINK_HEADING =
 const OCCASION =
   /today|tonight|this (?:stream|video|time|week)|episode|(?<![a-z])(?:them|their|they|these)(?![a-z])|本日|今日|今回|今夜|hari ini|malam/;
 
-/** Positive evidence that the names below are only links. Any doubt means no. */
-export function isLinkHeading(line: string): boolean {
+export type HeadingDoubt = 'group-heading' | 'no-link-word' | 'doubtful-heading';
+
+/**
+ * Why a heading isn't positive evidence that the names below it are only links, or
+ * `null` when it is. Any doubt counts.
+ */
+export function headingDoubt(line: string): HeadingDoubt | null {
   const text = foldText(line);
-  return (
-    LINK_HEADING.test(text) && ![OCCASION, PARTICIPATION, COMPANY].some((words) => words.test(text))
-  );
+  if (!LINK_HEADING.test(text)) return GROUP.test(text) ? 'group-heading' : 'no-link-word';
+  return [OCCASION, PARTICIPATION, COMPANY].some((words) => words.test(text))
+    ? 'doubtful-heading'
+    : null;
 }
 
+export const saysOccasion = (text: string): boolean => OCCASION.test(foldText(text));
 export const namesGroup = (text: string): boolean => GROUP.test(foldText(text));
 export const saysParticipation = (text: string): boolean => PARTICIPATION.test(foldText(text));
 

@@ -17,19 +17,25 @@
 import { createHash } from 'node:crypto';
 
 import {
-  isLinkHeading,
+  type HeadingDoubt,
+  headingDoubt,
   lineHintsAtCollab,
   mentions,
   type NamedTalent,
   NICKNAMES,
+  nameIn,
   namesGroup,
+  saysOccasion,
   saysParticipation,
   titleHintsAtCollab,
 } from './_phantom-mate-names';
 import { type Credits, type SharedChannelRepair, sameCredits } from './_repair-shared-channel';
 
 /** One change, with everything needed to undo it. `added` is always empty, except in a revert. */
-export type MateRepair = SharedChannelRepair;
+export interface MateRepair extends SharedChannelRepair {
+  /** See {@link descriptionHash}. */
+  descriptionHash: string;
+}
 
 export interface RosterTalent extends NamedTalent {
   generation: string;
@@ -120,7 +126,20 @@ export interface Decision {
   reason: Reason;
   /** Numbers only, such as how many videos repeat the block. Never a description. */
   note: string;
+  /** A finer cause to count by: one of `LIST_DOUBTS`, or a name from our own lists. */
+  detail?: string;
 }
+
+/** Why a repeated block isn't clearly a list of links. Only the kind, never the text. */
+export const LIST_DOUBTS: Readonly<
+  Record<HeadingDoubt | 'no-heading' | 'no-profile-link', string>
+> = {
+  'no-heading': '名前の上に見出しがない',
+  'group-heading': '見出しがグループの名前で、リンクを表す言葉がない',
+  'no-link-word': '見出しにリンクを表す言葉がない',
+  'doubtful-heading': '見出しにリンクを表す言葉があるが、参加や「今日」などを表す言葉もある',
+  'no-profile-link': '名前の下に、その人のページへのリンクがない',
+};
 
 // ---- 1. The title -------------------------------------------------------------------
 
@@ -133,8 +152,22 @@ export function titleSign(
 ): Reason | null {
   if (mentions(title, mate)) return 'title-names-them';
   if (titleHintsAtCollab(title)) return 'title-collab-word';
-  const others = roster.filter(({ id }) => id !== hostId && id !== mate.id);
-  return others.some((other) => mentions(title, other)) ? 'title-names-other' : null;
+  return otherNameIn(title, mate, hostId, roster) === null ? null : 'title-names-other';
+}
+
+/** The name of anyone but the host and this person that the text has, or `null`. */
+export function otherNameIn(
+  text: string,
+  mate: NamedTalent,
+  hostId: string,
+  roster: readonly NamedTalent[],
+): string | null {
+  for (const other of roster) {
+    if (other.id === hostId || other.id === mate.id) continue;
+    const name = nameIn(text, other);
+    if (name !== null) return name;
+  }
+  return null;
 }
 
 // ---- 2. The description -------------------------------------------------------------
@@ -156,6 +189,20 @@ const VIDEO_LINK = /youtu\.be\/|youtube\.com\/(?:watch|live\/|shorts\/)/i;
 /** A link to a person's page. A bare "@name" isn't one: that is how guests are called. */
 const PROFILE_LINK =
   /(?:twitter|x|instagram|tiktok|facebook|twitch)\.(?:com|tv)\/|youtube\.com\/(?:channel\/|c\/|user\/|@)|(?:twitter|instagram|tiktok|facebook|twitch|youtube)\s*[:：]\s*(?:@|\/)/i;
+
+/**
+ * Whether the line links to this very person's page: their name must be in the address
+ * itself. A link to an event's account below a name says nothing about why it is there.
+ */
+function linksTo(line: string, mate: NamedTalent): boolean {
+  const link = PROFILE_LINK.exec(line);
+  if (!link) return false;
+  const target = line
+    .slice(link.index + link[0].length)
+    .trim()
+    .split(/\s/)[0];
+  return mentions(target, mate);
+}
 
 /** Case and spaces don't matter. Everything else does, so a changed line is a new line. */
 const normalizeLine = (line: string): string =>
@@ -195,7 +242,7 @@ function isRepeated(found: readonly ComparedVideo[], compared: number): boolean 
   return Math.max(...times) - Math.min(...times) >= MIN_REPEAT_DAYS * DAY_MS;
 }
 
-export type DescriptionSign = { reason: Reason | null; note: string };
+export type DescriptionSign = { reason: Reason | null; note: string; detail?: string };
 
 interface Run {
   start: number;
@@ -220,7 +267,7 @@ function runsIn(a: readonly string[], b: readonly string[]): Array<Run | null> {
  *
  * A line is boilerplate when it is in a run of lines that enough of the host's other
  * videos have exactly the same. All other lines are searched for names and for words
- * for a group or a collab. A name in boilerplate needs more: see `listSign`.
+ * for a group or a collab. A name in boilerplate needs more: see `listAround`.
  */
 export function descriptionSign(
   video: ComparedVideo,
@@ -266,14 +313,13 @@ export function descriptionSign(
   // Without a comparison every line looks new, so say that first.
   if (named.length > 0 && near.length < MIN_REPEATS) return because('too-few-to-compare');
 
-  const everyoneElse = roster.filter(({ id }) => id !== hostId && id !== mate.id);
   for (const [i, line] of raw.entries()) {
     if (named.includes(i)) continue;
     if (repeats(i) > 0) {
       // A guest list that the host repeats is still a guest list.
       if (saysParticipation(line)) return because('block-is-guest-list');
     } else if (lineHintsAtCollab(line)) return because('description-collab-word');
-    else if (everyoneElse.some((other) => mentions(line, other))) {
+    else if (otherNameIn(line, mate, hostId, roster) !== null) {
       return because('description-names-other');
     }
   }
@@ -283,7 +329,7 @@ export function descriptionSign(
   let fewest = near.length;
   for (const at of named) {
     const list = listAround(raw, at, mate, roster);
-    if (typeof list === 'string') return because(list);
+    if ('reason' in list) return { ...because(list.reason), detail: list.detail };
     const count = repeats(at, list.start, list.end);
     if (count === 0) return because('block-heading-changes');
     fewest = Math.min(fewest, count);
@@ -304,14 +350,26 @@ function listAround(
   at: number,
   mate: NamedTalent,
   roster: readonly NamedTalent[],
-): Run | Reason {
+): Run | { reason: Reason; detail?: string } {
+  const notLinks = (doubt: keyof typeof LIST_DOUBTS) => ({
+    reason: 'block-not-links' as const,
+    detail: LIST_DOUBTS[doubt],
+  });
   const isLink = (line: string) => PROFILE_LINK.test(line) || VIDEO_LINK.test(line);
   const names = (line: string) => roster.some((person) => mentions(line, person));
 
+  // "Playing with Sana" has a name, but it isn't an entry in a list of links.
+  if (lineHintsAtCollab(raw[at])) return { reason: 'block-is-guest-list' };
   let heading = at - 1;
-  while (heading >= 0 && (isLink(raw[heading]) || names(raw[heading]))) heading -= 1;
-  if (heading < 0 || !isLinkHeading(raw[heading])) return 'block-not-links';
-  if (saysParticipation(raw[at])) return 'block-is-guest-list';
+  while (heading >= 0 && (isLink(raw[heading]) || names(raw[heading]))) {
+    if (lineHintsAtCollab(raw[heading]) || saysOccasion(raw[heading])) {
+      return { reason: 'block-is-guest-list' };
+    }
+    heading -= 1;
+  }
+  if (heading < 0) return notLinks('no-heading');
+  const doubt = headingDoubt(raw[heading]);
+  if (doubt) return notLinks(doubt);
 
   // This person's own links: up to the next name, or the first line that isn't a link.
   let end = at;
@@ -324,9 +382,9 @@ function listAround(
   }
   const own = raw.slice(at, end + 1);
   if (raw.slice(at, at + 1 + VIDEO_LINK_LINES).some((line) => VIDEO_LINK.test(line))) {
-    return 'description-names-them';
+    return { reason: 'description-names-them' };
   }
-  if (!own.some((line) => PROFILE_LINK.test(line))) return 'block-not-links';
+  if (!own.some((line) => linksTo(line, mate))) return notLinks('no-profile-link');
   return { start: Math.max(0, heading - 1), end };
 }
 
@@ -386,18 +444,27 @@ const without = (before: Credits, removed: readonly string[]): Credits => {
   };
 };
 
+/**
+ * The saved description at the preview, as a fingerprint: it was part of the evidence, so
+ * a video whose description changed since must be looked at again.
+ */
+export const descriptionHash = (description: string | null): string =>
+  fingerprint(JSON.stringify(description));
+
 /** One change per video, from the people to remove. It can only take people out. */
 export function planMateRepairs(
   streams: readonly SavedStream[],
   decisions: readonly Decision[],
 ): MateRepair[] {
-  return streams.flatMap(({ id, title, hostId, kind, participantIds }) => {
+  return streams.flatMap(({ id, title, description, hostId, kind, participantIds }) => {
     const removed = decisions
       .filter((d) => d.streamId === id && REASONS[d.reason].outcome === 'remove')
       .map((d) => d.talentId);
     if (removed.length === 0) return [];
     const before: Credits = { hostId, kind, participantIds };
-    return [{ streamId: id, title, before, after: without(before, removed), added: [], removed }];
+    const after = without(before, removed);
+    const hash = descriptionHash(description);
+    return [{ streamId: id, title, before, after, added: [], removed, descriptionHash: hash }];
   });
 }
 
@@ -453,15 +520,22 @@ export function applyVetoes(repairs: readonly MateRepair[], vetoes: readonly Vet
 /** Where the approved changes stand against the database now. */
 export function compareWithNow(
   repairs: readonly MateRepair[],
-  now: ReadonlyArray<Pick<SavedStream, 'id' | 'title'> & Credits>,
+  now: ReadonlyArray<Pick<SavedStream, 'id' | 'title' | 'description'> & Credits>,
 ): { changed: string[]; done: string[] } {
   const rows = new Map(now.map((row) => [row.id, row]));
   const changed: string[] = [];
   const done: string[] = [];
-  for (const { streamId, title, before, after } of repairs) {
+  for (const { streamId, title, before, after, descriptionHash: hash } of repairs) {
     const row = rows.get(streamId);
     if (row && sameCredits(row, after)) done.push(streamId);
-    else if (!row || row.title !== title || !sameCredits(row, before)) changed.push(streamId);
+    else if (
+      !row ||
+      row.title !== title ||
+      descriptionHash(row.description) !== hash ||
+      !sameCredits(row, before)
+    ) {
+      changed.push(streamId);
+    }
   }
   return { changed, done };
 }
@@ -524,6 +598,7 @@ const isCredits = (value: unknown): value is Credits => {
 const isRemoval = (repair: MateRepair | null): boolean =>
   typeof repair?.streamId === 'string' &&
   typeof repair.title === 'string' &&
+  typeof repair.descriptionHash === 'string' &&
   isCredits(repair.before) &&
   isCredits(repair.after) &&
   isStrings(repair.added) &&
@@ -601,6 +676,18 @@ export function countReasons(decisions: readonly Decision[]): Array<[Reason, num
     .filter(([, count]) => count > 0);
 }
 
+/** The finer causes of one reason, the most common first. */
+export function countDetails(
+  decisions: readonly Decision[],
+  reason: Reason,
+): Array<[string, number]> {
+  const counts = new Map<string, number>();
+  for (const { detail } of decisions.filter((d) => d.reason === reason)) {
+    if (detail) counts.set(detail, (counts.get(detail) ?? 0) + 1);
+  }
+  return [...counts].sort((a, b) => b[1] - a[1]);
+}
+
 /** Some of each reason in turn, so that a common one doesn't fill the list. */
 export function pickExamples(decisions: readonly Decision[], limit = EXAMPLES): Decision[] {
   const groups = countReasons(decisions)
@@ -638,7 +725,7 @@ export function ownerList(
     `   URL: https://www.youtube.com/watch?v=${d.streamId}`,
     `   配信者: ${nameOf(d.hostId)}`,
     `   ${who}: ${nameOf(d.talentId)}`,
-    `   理由: ${REASONS[d.reason].text}${d.note ? `。${d.note}` : ''}`,
+    `   理由: ${REASONS[d.reason].text}${d.detail ? `（${d.detail}）` : ''}${d.note ? `。${d.note}` : ''}`,
     '',
   ];
   const removals = decisions.filter((d) => REASONS[d.reason].outcome === 'remove');
@@ -657,7 +744,10 @@ export function ownerList(
     `外す: ${removals.length}件（動画 ${repairs.length}本。そのうち1人の配信になる動画 ${toSolo}本）`,
     '',
     '■ 理由ごとの件数（1件は、1本の動画の1人）',
-    ...countReasons(decisions).map(([reason, count]) => `${count}件: ${REASONS[reason].text}`),
+    ...countReasons(decisions).flatMap(([reason, count]) => [
+      `${count}件: ${REASONS[reason].text}`,
+      ...countDetails(decisions, reason).map(([detail, n]) => `    うち${n}件: ${detail}`),
+    ]),
     '',
     `■ 外す人（${removals.length}件）`,
     '',

@@ -165,6 +165,29 @@ describe('preview', () => {
     });
   });
 
+  it('does not compare with a video that another channel uploaded, at no extra cost', async () => {
+    // Five videos of someone else have the same block, and this host's own have another.
+    const fetchBatch = vi.fn(async () =>
+      STREAMS.map((s, i) =>
+        details(s, i > 0 && i < 6 ? { channelId: 'UCx' } : { description: FOOTER.join('\n') }),
+      ),
+    );
+    const { ask, result } = run({ fetchBatch });
+    expect(reasons((await result).decisions)).toMatchObject({
+      v0: 'too-few-to-compare',
+      v1: 'other-channel',
+      v7: 'too-few-to-compare',
+    });
+    expect(fetchBatch).toHaveBeenCalledTimes(1);
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it('says which name in the title stopped it', async () => {
+    const streams = [saved(0, { title: 'Minecraft | Matsuri' }), ...STREAMS.slice(1)];
+    const { decisions } = await run({}, streams).result;
+    expect(decisions[0]).toMatchObject({ reason: 'title-names-other', detail: 'Matsuri' });
+  });
+
   it('leaves alone a video Gemini blocks or answers badly, in either run', async () => {
     let calls = 0;
     const ask = async () => {
@@ -283,7 +306,7 @@ describe('estimate', () => {
 
 // ---- The database -------------------------------------------------------------------
 
-type Row = Pick<SavedStream, 'id' | 'title' | 'hostId' | 'kind' | 'participantIds'>;
+type Row = Pick<SavedStream, 'id' | 'title' | 'description' | 'hostId' | 'kind' | 'participantIds'>;
 
 type DbRow = Row & { xmin: string };
 
@@ -339,8 +362,22 @@ function fakeDb(rows: Row[], onSql: (sql: string, live: DbRow[]) => void = () =>
 describe('applyPlan and revertRun', () => {
   const TABLES = fingerprint('app|1|2');
   const rows: Row[] = [
-    { id: 'v1', title: 'A', hostId: KRONII, kind: 'collab', participantIds: [KRONII, SANA] },
-    { id: 'v2', title: 'B', hostId: KRONII, kind: 'collab', participantIds: [FAUNA, KRONII, SANA] },
+    {
+      id: 'v1',
+      title: 'A',
+      description: 'An invented text',
+      hostId: KRONII,
+      kind: 'collab',
+      participantIds: [KRONII, SANA],
+    },
+    {
+      id: 'v2',
+      title: 'B',
+      description: null,
+      hostId: KRONII,
+      kind: 'collab',
+      participantIds: [FAUNA, KRONII, SANA],
+    },
   ];
   const plan = planMateRepairs(
     rows.map((row) => ({ ...saved(0), ...row })),
@@ -412,6 +449,7 @@ describe('applyPlan and revertRun', () => {
 
   it.each([
     ['a title', { title: 'New' }],
+    ['the saved description', { description: 'Sana joined me' }],
     ['the participants', { participantIds: [KRONII, SANA, 'irys'] }],
     ['the kind', { kind: 'solo' as const }],
     ['the host', { hostId: FAUNA }],

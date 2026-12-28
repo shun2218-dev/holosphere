@@ -23,12 +23,14 @@ import {
   type ComparedVideo,
   compareWithNow,
   type Decision,
+  type DescriptionSign,
   descriptionSign,
   fingerprint,
   hasNicknames,
   isSoundAnswer,
   type MateRepair,
   matesOn,
+  otherNameIn,
   type Reason,
   type RosterTalent,
   type SavedStream,
@@ -198,7 +200,8 @@ export async function preview(input: PreviewInput): Promise<PreviewResult> {
   const byHost = new Map<string, ComparedVideo[]>();
   for (const { id, hostId, startedAt } of streams) {
     const video = found.get(id);
-    if (!video) continue;
+    // Another channel's description says nothing about what this host repeats.
+    if (!video || !isUploadedBy(hostId, video, roster)) continue;
     const { description } = video;
     byHost.set(hostId, [...(byHost.get(hostId) ?? []), { id, description, startedAt }]);
   }
@@ -206,9 +209,10 @@ export async function preview(input: PreviewInput): Promise<PreviewResult> {
   const decisions: Decision[] = [];
   let failures = 0;
   for (const [index, stream] of streams.entries()) {
-    const decide = (mate: RosterTalent, reason: Reason, note = '') => {
+    const decide = (mate: RosterTalent, reason: Reason, note = '', detail?: string) => {
       const { id: streamId, title, startedAt, hostId } = stream;
-      decisions.push({ streamId, title, startedAt, hostId, talentId: mate.id, reason, note });
+      const about = { streamId, title, startedAt, hostId, talentId: mate.id };
+      decisions.push({ ...about, reason, note, ...(detail && { detail }) });
     };
     const mates = matesOn(stream, roster);
     const video = found.get(stream.id);
@@ -220,8 +224,9 @@ export async function preview(input: PreviewInput): Promise<PreviewResult> {
 
     const open: Array<{ mate: RosterTalent; note: string }> = [];
     for (const mate of mates) {
-      const { reason, note } = signOf(stream, video, mate, roster, byHost.get(stream.hostId) ?? []);
-      if (reason) decide(mate, reason, note);
+      const others = byHost.get(stream.hostId) ?? [];
+      const { reason, note, detail } = signOf(stream, video, mate, roster, others);
+      if (reason) decide(mate, reason, note, detail);
       else open.push({ mate, note });
     }
 
@@ -265,6 +270,12 @@ function limitReached(error: unknown): string | null {
   return `Stopped by Gemini: ${describeHardCap(hardCapReasonOf(error) ?? 'unknown')}`;
 }
 
+const isUploadedBy = (
+  hostId: string,
+  video: VideoDetails,
+  roster: readonly RosterTalent[],
+): boolean => video.channelId === roster.find(({ id }) => id === hostId)?.channelId;
+
 /** Why nothing can be said about anyone on this video, or `null`. */
 function videoProblem(
   stream: SavedStream,
@@ -273,9 +284,7 @@ function videoProblem(
   roster: readonly RosterTalent[],
 ): Reason | null {
   if (!video) return failed.has(stream.id) ? 'youtube-failed' : 'video-missing';
-  if (video.channelId !== roster.find(({ id }) => id === stream.hostId)?.channelId) {
-    return 'other-channel';
-  }
+  if (!isUploadedBy(stream.hostId, video, roster)) return 'other-channel';
   return video.durationMin > 0 ? null : 'not-finished';
 }
 
@@ -289,10 +298,14 @@ function signOf(
   mate: RosterTalent,
   roster: readonly RosterTalent[],
   others: readonly ComparedVideo[],
-): { reason: Reason | null; note: string } {
+): DescriptionSign {
   if (!hasNicknames(mate.id)) return { reason: 'no-nicknames', note: '' };
   for (const title of new Set([video.title, stream.title])) {
     const reason = titleSign(title, mate, stream.hostId, roster);
+    if (reason === 'title-names-other') {
+      const detail = otherNameIn(title, mate, stream.hostId, roster) ?? undefined;
+      return { reason, note: '', detail };
+    }
     if (reason) return { reason, note: '' };
   }
   const check = (description: string) =>
@@ -315,12 +328,12 @@ export const usageLines = (youtube: YouTubeCallBudget, gemini: GeminiCallBudget)
 
 // ---- Writing ------------------------------------------------------------------------
 
-type Row = Pick<SavedStream, 'id' | 'title'> & Credits;
+type Row = Pick<SavedStream, 'id' | 'title' | 'description'> & Credits;
 
 /** Read the videos, with the transaction that last wrote each `streams` row. */
 async function readRows(client: DbClient, ids: string[]): Promise<Array<Row & { xmin: string }>> {
   const { rows } = await client.query(
-    `SELECT s.id, s.title, s.host_id AS "hostId", s.kind, s.xmin::text AS xmin,
+    `SELECT s.id, s.title, s.description, s.host_id AS "hostId", s.kind, s.xmin::text AS xmin,
             ARRAY(SELECT sp.talent_id FROM stream_participants sp
                    WHERE sp.stream_id = s.id ORDER BY sp.talent_id) AS "participantIds"
        FROM streams s
@@ -466,7 +479,12 @@ export async function revertRun(
     if (writes) await lock(client, ids);
     const now = await readRows(client, ids);
     const untouched = now.filter(({ xmin }) => wroteLast(applied.transaction, xmin));
-    const plan = planRevert(applied.repairs, untouched);
+    const { reverts, skipped } = planRevert(applied.repairs, untouched);
+    const hashes = new Map(applied.repairs.map((r) => [r.streamId, r.descriptionHash]));
+    const plan = {
+      skipped,
+      reverts: reverts.map((r) => ({ ...r, descriptionHash: hashes.get(r.streamId) ?? '' })),
+    };
     if (!writes || plan.reverts.length === 0) {
       await client.query('ROLLBACK');
       return plan;

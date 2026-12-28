@@ -277,8 +277,17 @@ ${description}`;
  * tagged "other" (#349). Trimming here means padding can't hide a tag from the
  * music checks. They still run before case is normalised (#356).
  */
-function readLabels(record: Record<string, unknown>, field: keyof ExtractedMetadata): string[] {
+function readLabels(
+  record: Record<string, unknown>,
+  field: keyof ExtractedMetadata,
+  strict = false,
+): string[] {
   const value = record[field];
+  if (strict && Array.isArray(value)) {
+    if (value.some((v) => typeof v !== 'string' || v.trim() === '')) {
+      throw new UnusableAnswerError(`Gemini's answer has an unusable entry in "${field}"`);
+    }
+  }
   const labels = Array.isArray(value)
     ? value
         .filter((v): v is string => typeof v === 'string')
@@ -292,10 +301,14 @@ function readLabels(record: Record<string, unknown>, field: keyof ExtractedMetad
 
 /**
  * Parse Gemini's JSON reply into `ExtractedMetadata`, tolerating a stray code
- * fence. Throws an `UnusableAnswerError` if the reply isn't a JSON object or either
+ * fence. `strictParticipants` is the option of {@link ExtractOptions}. Throws an
+ * `UnusableAnswerError` if the reply isn't a JSON object or either
  * list is unusable.
  */
-export function parseExtractedMetadata(text: string): ExtractedMetadata {
+export function parseExtractedMetadata(
+  text: string,
+  strictParticipants = false,
+): ExtractedMetadata {
   const cleaned = text
     .trim()
     .replace(/^```(?:json)?\s*/i, '')
@@ -312,7 +325,7 @@ export function parseExtractedMetadata(text: string): ExtractedMetadata {
   }
   const record = parsed as Record<string, unknown>;
   return {
-    participantIds: readLabels(record, 'participantIds'),
+    participantIds: readLabels(record, 'participantIds', strictParticipants),
     tags: readLabels(record, 'tags'),
   };
 }
@@ -363,6 +376,11 @@ export interface ExtractOptions {
    * For a caller that needs an answer based on the description (#336).
    */
   stopOnBlock?: boolean;
+  /**
+   * Reject an answer whose participant list has any entry that isn't text, instead of
+   * dropping the entry. For a caller to whom a missing name means something (#336).
+   */
+  strictParticipants?: boolean;
 }
 
 /**
@@ -460,6 +478,7 @@ async function requestExtraction(
  */
 function readAnswer(
   data: GeminiResponse | null,
+  strictParticipants: boolean,
 ): { blocked: string } | { meta: ExtractedMetadata } {
   // JSON can be just `null`. Other values without these fields are read as empty.
   if (data === null) throw new UnusableAnswerError(UNEXPECTED_SHAPE);
@@ -479,7 +498,7 @@ function readAnswer(
       `Gemini's answer may be incomplete (finishReason: ${reasonName(candidate?.finishReason)})`,
     );
   }
-  return { meta: parseExtractedMetadata(text) };
+  return { meta: parseExtractedMetadata(text, strictParticipants) };
 }
 
 /** Extra full-prompt attempts after the description-stripped retry also blocks. */
@@ -507,7 +526,7 @@ export async function extractStreamMetadata(
   video: ExtractInput,
   hostId: string,
   roster: Map<string, string>,
-  { apiKey, model, budget, stopOnBlock = false }: ExtractOptions,
+  { apiKey, model, budget, stopOnBlock = false, strictParticipants = false }: ExtractOptions,
 ): Promise<ExtractedMetadata> {
   const modelName = resolveGeminiModel(model);
   const fullPrompt = buildExtractionPrompt(video, hostId, roster);
@@ -518,7 +537,10 @@ export async function extractStreamMetadata(
 
   let blockReason: string | undefined;
   for (const prompt of attempts) {
-    const answer = readAnswer(await requestExtraction(prompt, apiKey, modelName, budget));
+    const answer = readAnswer(
+      await requestExtraction(prompt, apiKey, modelName, budget),
+      strictParticipants,
+    );
     if ('blocked' in answer) {
       blockReason = answer.blocked;
       continue; // blocked — fall through to the next rung
