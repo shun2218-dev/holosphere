@@ -143,7 +143,8 @@ export function proxy(request: NextRequest) {
   const songView = SONG_VIEW.exec(pathname);
   if (songView) {
     const [, lang, rawKey] = songView;
-    const key = tagFromSongKey(rawKey);
+    // Another prefix is no locale: step 6 deals with it.
+    const key = isLocale(lang) ? tagFromSongKey(rawKey) : null;
     const canonical = key === null ? null : canonicalSongKeyRedirect(key);
     if (canonical !== null) {
       request.nextUrl.pathname = `/${lang}/music/songs/${songKeySegment(canonical)}`;
@@ -159,7 +160,7 @@ export function proxy(request: NextRequest) {
   const tagView = TAG_VIEW.exec(pathname);
   if (tagView) {
     const [, lang, rawTag] = tagView;
-    const tag = tagFromParam(rawTag);
+    const tag = isLocale(lang) ? tagFromParam(rawTag) : null;
     const canonical = tag === null ? null : canonicalTagRedirect(tag);
     if (canonical !== null) {
       request.nextUrl.pathname = `/${lang}/tags/${tagSegment(canonical)}`;

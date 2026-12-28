@@ -515,9 +515,9 @@ Decided by the owner on 2026-12-28: no skeletons, and every page loads the same 
   suspends outside a Transition. Use `startTransition` for both.
 - **Searches** use `next/form`, so they go to their results as a link does. The box keeps
   its text and focus (on a touch screen it lets go, to close the keyboard) and follows the
-  address after back or a cleared search. What was found is read out (`SearchField`'s
-  `result`). Without JavaScript they are plain `GET` forms. The bar and the dimming show the
-  wait; the button has no ring.
+  address after back or a cleared search. What was found is read out, also after a filter
+  (`SearchField`'s `result`). Without JavaScript they are plain `GET` forms. The bar and the
+  dimming show the wait; the button has no ring.
 - **When the data doesn't come:** a failed request makes Next load the page from the
   server, and an error shows `PageError`. If there is no answer at all, the old page
   stops being dimmed after 20 seconds and can be used.

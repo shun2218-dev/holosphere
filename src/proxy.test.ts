@@ -132,6 +132,10 @@ describe('another spelling of a known tag (#383)', () => {
     expect(proxy(request('/ja/tags/Corpse%20Party%202'))).toBeUndefined();
     expect(proxy(request('/ja/tags/Prey%20(2017)'))).toBeUndefined();
     expect(proxy(request('/ja/tags'))).toBeUndefined();
+    // Not a locale: only the locale redirect.
+    expect(proxy(request('/fr/tags/tetris99'))?.headers.get('location')).toBe(
+      'http://localhost/en/fr/tags/tetris99',
+    );
     expect(proxy(request('/ja/tags/%E0%A4'))).toBeUndefined(); // malformed: left to the page
   });
 });
@@ -238,6 +242,12 @@ describe('another spelling of a known song (#200, #618)', () => {
     expect(proxy(request(songUrl('フォニイ')))).toBeUndefined();
     expect(proxy(request('/ja/music/songs/no-such-song'))).toBeUndefined();
     expect(proxy(request('/ja/music/songs/%E0%A4'))).toBeUndefined();
+  });
+
+  it('leaves an unsupported locale to the locale redirect', () => {
+    expect(proxy(request('/fr/music/songs/phony'))?.headers.get('location')).toBe(
+      'http://localhost/en/fr/music/songs/phony',
+    );
   });
 
   it('never redirects twice', () => {

@@ -115,6 +115,36 @@ it('says what kinds their songs are, with the count and the newest year of the l
   );
 });
 
+it('has the title and the count before the list, which waits for the query (#618)', async () => {
+  reads.videos = [song('a', '2026-06-01', 'original'), song('b', '2026-05-01', 'cover')];
+  let query: (value: Record<string, never>) => void = () => {};
+  const page = await TalentMusicPage({
+    params: Promise.resolve({ lang: 'ja', talentId: 'pekora' }),
+    searchParams: new Promise((resolve) => {
+      query = resolve;
+    }),
+  });
+  const reader = (await renderToReadableStream(page)).getReader();
+  const decoder = new TextDecoder();
+  let html = '';
+  // What is sent while the query is still unknown.
+  while (!html.includes('data-loading-placeholder')) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    html += decoder.decode(value, { stream: true });
+  }
+  expect(html).toMatch(/<h1[^>]*>兎田ぺこらの歌/);
+  expect(html).toMatch(/data-testid="talent-music-count">2</);
+  expect(html).toContain('data-testid="talent-music-summary"');
+  expect(html).not.toContain('data-testid="talent-songs"');
+
+  query({});
+  for (let next = await reader.read(); !next.done; next = await reader.read()) {
+    html += decoder.decode(next.value, { stream: true });
+  }
+  expect(html).toContain('data-testid="talent-songs"');
+});
+
 it('says "1 video" for a year with one song, and "2 videos" for two, in English (#362)', async () => {
   reads.videos = [
     song('a', '2026-06-01', 'original'),

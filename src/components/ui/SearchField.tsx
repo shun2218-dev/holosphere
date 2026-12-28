@@ -22,8 +22,8 @@ export interface SearchFieldProps
   onValueChange?: (value: string) => void;
   inputRef?: RefObject<HTMLInputElement | null>;
   /**
-   * What the search found (「動画 12本」), read out when a search arrives in the same page.
-   * Its title stays the same, so nothing else tells a screen reader.
+   * What the search found (「動画 12本」), read out when a search or a filter changes it in the
+   * same page. Its title stays the same, so nothing else tells a screen reader.
    */
   result?: string;
 }
@@ -38,8 +38,8 @@ export interface SearchFieldProps
  *
  * A search in the same page (`next/form`, #618) keeps this box, with its focus, so it
  * follows the address itself: `defaultValue` is the search the page shows, and after back,
- * forward or a link that clears the search the box has that text. Text someone is still
- * typing is left alone.
+ * forward or a link that clears the search the box has that text. What someone types, or
+ * empties, while the results load is left alone.
  */
 export function SearchField({
   clearLabel,
@@ -55,8 +55,10 @@ export function SearchField({
   const controlled = onValueChange !== undefined;
   const shown = String(input.defaultValue ?? '');
   const lastShown = useRef(shown);
-  /** The text last sent. */
+  const said = useRef({ shown, result });
+  /** The text last sent, and whether its results are still to come. */
   const sent = useRef<string | null>(null);
+  const waiting = useRef(false);
   const [news, setNews] = useState<{ turn: number; text?: string }>({ turn: 0 });
 
   // Before the paint, so the old text never shows over the new results.
@@ -65,11 +67,22 @@ export function SearchField({
     const before = lastShown.current;
     if (controlled || !box || before === shown) return;
     lastShown.current = shown;
-    const typing =
-      document.activeElement === box && box.value !== sent.current && box.value !== before;
-    if (!typing) box.value = shown;
+    const text = sent.current?.trim() ?? '';
+    // The page may shorten a long search, so the start is enough.
+    const arrived = waiting.current && (shown === '' ? text === '' : text.startsWith(shown));
+    waiting.current = false;
+    const edited = arrived
+      ? box.value !== sent.current
+      : // Back, forward or a link: an emptied box has nothing to lose.
+        document.activeElement === box && !['', before, sent.current].includes(box.value);
+    if (!edited) box.value = shown;
+  }, [controlled, field, shown]);
+
+  useEffect(() => {
+    if (said.current.shown === shown && said.current.result === result) return;
+    said.current = { shown, result };
     setNews(({ turn }) => ({ turn: turn + 1, text: result }));
-  }, [controlled, field, result, shown]);
+  }, [result, shown]);
 
   useEffect(() => {
     const box = field.current;
@@ -77,6 +90,7 @@ export function SearchField({
     if (controlled || !form) return;
     const onSubmit = () => {
       sent.current = box.value;
+      waiting.current = true;
       // On a touch screen the keyboard would stay open over the results.
       if (window.matchMedia?.('(pointer: coarse)').matches) box.blur();
     };

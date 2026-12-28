@@ -84,6 +84,51 @@ describe('<SearchField /> after a search in the same page', () => {
     expect(box()).toHaveValue('miko suisei');
   });
 
+  it('stays empty when × is pressed while the results load', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(field(''));
+    await user.type(box(), 'miko{Enter}');
+    await user.click(clear() as HTMLElement);
+    rerender(field('miko'));
+    expect(box()).toHaveValue('');
+    expect(clear()).toBeNull();
+    // Back, then forward: the box follows again.
+    rerender(field(''));
+    expect(box()).toHaveValue('');
+    rerender(field('miko'));
+    expect(box()).toHaveValue('miko');
+  });
+
+  it('follows back to an earlier search after ×', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(field('suisei'));
+    rerender(field('miko'));
+    await user.click(clear() as HTMLElement);
+    rerender(field('suisei'));
+    expect(box()).toHaveValue('suisei');
+  });
+
+  it('reads out the new count when a filter changes it, and leaves the box alone', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(field('miko', '3 videos'));
+    await user.type(box(), ' su');
+    rerender(field('miko', 'No videos'));
+    expect(screen.getByRole('status')).toHaveTextContent('No videos');
+    expect(box()).toHaveValue('miko su');
+    // The same count again is no news, and is still true.
+    rerender(field('miko', 'No videos'));
+    expect(screen.getByRole('status')).toHaveTextContent('No videos');
+  });
+
+  it('reads out the count of another search again when it is the same', () => {
+    const { rerender } = render(field('', '9 videos'));
+    rerender(field('miko', '1 video'));
+    const first = screen.getByText('1 video');
+    rerender(field('suisei', '1 video'));
+    // A new element with the same words: that is what gets it read out again.
+    expect(screen.getByText('1 video')).not.toBe(first);
+  });
+
   it('reads out what was found, but nothing on arrival', () => {
     const { rerender } = render(field('', '16 videos'));
     expect(screen.getByRole('status')).toHaveTextContent(/^$/);
