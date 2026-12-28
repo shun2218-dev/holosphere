@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
-import { cache, Suspense } from 'react';
+import { cache } from 'react';
 
 import { Backdrop } from '@/components/Backdrop/Backdrop';
 import {
   CrossBranchCovers,
   type CrossBranchGroupView,
 } from '@/components/CrossBranchCovers/CrossBranchCovers';
+import { PageSuspense } from '@/components/PageLoading/PageSuspense';
 import { type SongLiveItem, SongLives } from '@/components/SongLives/SongLives';
 import {
   type SongVideoItem,
@@ -15,7 +16,6 @@ import {
 } from '@/components/SongVideos/SongVideos';
 import { SongWall } from '@/components/SongWall/SongWall';
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
-import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { SummaryText } from '@/components/ui/SummaryText';
 import { formatMusicDate } from '@/components/VideoCard/VideoCard';
@@ -202,25 +202,9 @@ export default async function SongHubPage({ params, searchParams }: PageProps) {
   const resolved = await resolveSongHub(songKey);
   if (!resolved) return <NotFound />;
   return (
-    <Suspense
-      fallback={
-        <PageContainer gap="md" aria-busy="true" {...loadingPlaceholder}>
-          <div className="h-5 w-40 animate-pulse rounded bg-white/10 motion-reduce:animate-none" />
-          <div className="h-10 w-72 animate-pulse rounded bg-white/10 motion-reduce:animate-none" />
-          <div className="h-11 w-96 max-w-full animate-pulse bg-white/5 motion-reduce:animate-none" />
-          <div className="flex flex-col gap-4">
-            {['a', 'b', 'c'].map((id) => (
-              <div
-                key={id}
-                className="h-32 animate-pulse rounded-2xl border border-white/10 bg-white/[0.03] motion-reduce:animate-none"
-              />
-            ))}
-          </div>
-        </PageContainer>
-      }
-    >
+    <PageSuspense as="main">
       <SongHubContent params={params} searchParams={searchParams} resolved={resolved} />
-    </Suspense>
+    </PageSuspense>
   );
 }
 
