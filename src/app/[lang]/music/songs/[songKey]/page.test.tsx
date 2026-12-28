@@ -42,10 +42,10 @@ afterEach(() => {
 });
 
 /** The whole page's HTML in `lang`, without React's comments between pieces of text. */
-const htmlFor = async (lang: string, songKey: string) => {
+const htmlFor = async (lang: string, songKey: string, search: Record<string, string> = {}) => {
   const page = await SongHubPage({
     params: Promise.resolve({ lang, songKey }),
-    searchParams: Promise.resolve({}),
+    searchParams: Promise.resolve(search),
   });
   const stream = await renderToReadableStream(page);
   await stream.allReady;
@@ -158,14 +158,14 @@ it('names both talents of the shared channel in the summary, joined with 「と�
 
 it('says when the first video is also the most viewed, and what most of them are (#445)', async () => {
   catalog.more = [
-    { ...video, id: 'v2', tags: ['original', 'フォニイ'], viewCount: 10 },
+    { ...video, id: 'v2', tags: ['dance', 'フォニイ'], viewCount: 10 },
     { ...video, id: 'v3', tags: ['cover', 'フォニイ'], viewCount: 20 },
-    { ...video, id: 'v4', tags: ['original', 'フォニイ'], viewCount: 5 },
+    { ...video, id: 'v4', tags: ['dance', 'フォニイ'], viewCount: 5 },
   ].map((entry, index) => ({ ...entry, startedAt: `2025-0${index + 1}-01T00:00:00Z` }));
   const summary = summaryOf(await htmlFor('en', encodeURIComponent('フォニイ')));
-  // 2 of 4 are covers and 2 originals: the tie goes to the button order (originals).
+  // 2 of 4 are covers and 2 dance covers: the tie goes to the button order (covers).
   expect(summary).toBe(
-    'フォニイ has 4 videos by 1 hololive talent, and 2 of them are originals. The first was posted by Usada Pekora (Jan 1, 2024), and it is also the most viewed (1,000 views).',
+    'フォニイ has 4 videos by 1 hololive talent, and 2 of them are covers. The first was posted by Usada Pekora (Jan 1, 2024), and it is also the most viewed (1,000 views).',
   );
 });
 
@@ -177,6 +177,81 @@ it('names no most-viewed video while any count is unknown (it could be the large
   const summary = summaryOf(await htmlFor('en', encodeURIComponent('フォニイ')));
   expect(summary).toMatch(/The first was posted by Usada Pekora \(Jan 1, 2024\)\.$/);
   expect(summary).not.toContain('most viewed');
+});
+
+/** The videos that the picture, the backdrop and the button are about, and the button's words. */
+const heroOf = (html: string) => {
+  const button = /<a href="[^"]*v=([\w-]+)"[^>]*data-testid="song-watch"[^>]*>([^<]*)</.exec(html);
+  return {
+    picture: /data-testid="song-hero-art"[^>]*><span data-testid="video-art-([^"]*)"/.exec(
+      html,
+    )?.[1],
+    backdrop: /data-testid="backdrop"[\s\S]*?\/vi\/([^/]+)\//.exec(html)?.[1],
+    button: button?.[1],
+    label: button?.[2],
+  };
+};
+const allOf = (id: string, label: string) => ({ picture: id, backdrop: id, button: id, label });
+
+it('is about one video, whatever the list shows (#616)', async () => {
+  // A cover, then a Short of the original, then its music video.
+  catalog.more = [
+    { ...video, id: 'v2', tags: ['original', 'フォニイ'], durationMin: 1, hostId: 'miko' },
+    {
+      ...video,
+      id: 'v3',
+      tags: ['original', 'フォニイ'],
+      title: 'MV',
+      hostId: 'miko',
+      viewCount: 9,
+    },
+  ].map((entry, index) => ({ ...entry, startedAt: `2025-0${index + 1}-01T00:00:00Z` }));
+  const key = encodeURIComponent('フォニイ');
+  const searches: Record<string, string>[] = [
+    {},
+    { kind: 'cover' },
+    { sort: 'views' },
+    { shorts: 'only' },
+  ];
+  for (const search of searches) {
+    const html = await htmlFor('ja', key, search);
+    expect(heroOf(html)).toEqual(allOf('v3', 'オリジナル曲を見る'));
+    expect(summaryOf(html)).toContain(
+      'さくらみこが2025年2月1日にオリジナル曲の動画を投稿していて、いちばん見られているのは兎田ぺこらの動画（1,000回）です。',
+    );
+  }
+  expect(heroOf(await htmlFor('en', key))).toEqual(allOf('v3', 'Watch the original'));
+});
+
+it('names whose cover it is after their Short, both owners of the shared channel too (#616)', async () => {
+  const joint = {
+    ...video,
+    hostId: 'fuwawa-abyssgard',
+    participantIds: ['fuwawa-abyssgard', 'mococo-abyssgard'],
+    startedAt: '2023-01-01T00:00:00Z',
+  };
+  catalog.more = [
+    { ...joint, id: 'v2', durationMin: 1 },
+    { ...joint, id: 'v3', startedAt: '2025-01-01T00:00:00Z', viewCount: 5000 },
+  ];
+  const key = encodeURIComponent('フォニイ');
+  const html = await htmlFor('ja', key);
+  expect(heroOf(html)).toEqual(
+    allOf('v3', 'フワワ・アビスガードとモココ・アビスガードの動画を見る'),
+  );
+  expect(summaryOf(html)).toContain(
+    'フワワ・アビスガードとモココ・アビスガードが2025年1月1日に投稿した歌ってみたの動画が、いちばん見られています（5,000回）。',
+  );
+  const english = await htmlFor('en', key);
+  expect(heroOf(english).label).toBe('Watch Fuwawa Abyssgard and Mococo Abyssgard’s video');
+  expect(summaryOf(english)).toContain(
+    'The most viewed is a cover posted by Fuwawa Abyssgard and Mococo Abyssgard on Jan 1, 2025 (5,000 views).',
+  );
+});
+
+it('calls the first video the first (#616)', async () => {
+  const html = await htmlFor('ja', encodeURIComponent('フォニイ'));
+  expect(heroOf(html)).toEqual(allOf('v1', '最初の動画を見る'));
 });
 
 it('says a song with one video in its own words, without its views (#445)', async () => {

@@ -22,7 +22,8 @@ export interface SongSummaryFormat {
 /**
  * What a song's page holds (#445, HU-song boards), in place of the two lines under
  * its title: how many videos by how many people, the kind most of them are, who
- * posted first and which video is the most viewed. Every number is the page's: the
+ * posted first and which video is the most viewed. When the page is about a later video
+ * (`hero`, #616), the sentence names that one instead of the first. Every number is the page's: the
  * talents and videos of the whole song, the kind's own button count, the first
  * video's card and the first of the views order.
  *
@@ -32,13 +33,14 @@ export interface SongSummaryFormat {
 export function buildSongSummary(
   song: string,
   videos: readonly MusicVideo[],
+  hero: MusicVideo | null,
   talentCount: number,
   labels: SongSummaryLabels,
   format: SongSummaryFormat,
   locale: Locale,
 ): SummaryPart[] {
   const first = pioneerOf(videos);
-  if (!first) return [];
+  if (!first || !hero) return [];
   const title = { text: song, wrap: true };
 
   if (videos.length === 1) {
@@ -78,15 +80,23 @@ export function buildSongSummary(
     (video) => video.viewCount !== null && video.viewCount !== undefined,
   );
   const topViews = allKnown ? (top?.viewCount ?? null) : null;
-  const firstValues = { name: format.name(first), date: format.date(first.startedAt) };
+  const isFirst = hero.id === first.id;
+  const heroValues = {
+    name: format.name(hero),
+    date: format.date(hero.startedAt),
+    kind: labels.kindsOne[songDisplayKindOf(hero)],
+  };
   const tail =
     topViews === null
-      ? summaryOf(labels.first, firstValues)
-      : top.id === first.id
-        ? summaryOf(labels.firstIsTop, { ...firstValues, views: format.views(topViews) })
+      ? summaryOf(isFirst ? labels.first : labels.hero, heroValues)
+      : top.id === hero.id
+        ? summaryOf(isFirst ? labels.firstIsTop : labels.heroIsTop, {
+            ...heroValues,
+            views: format.views(topViews),
+          })
         : // One sentence, so the summary is never more than two.
-          summaryOf(labels.firstAndTop, {
-            ...firstValues,
+          summaryOf(isFirst ? labels.firstAndTop : labels.heroAndTop, {
+            ...heroValues,
             top: format.name(top),
             views: format.views(topViews),
           });

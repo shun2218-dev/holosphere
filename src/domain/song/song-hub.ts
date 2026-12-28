@@ -109,8 +109,8 @@ export function hubVideos(hub: SongHub): MusicVideo[] {
 }
 
 /**
- * The song's first post: the video search names and the song page links. Both
- * call this, so they agree even when two videos share a time (#313).
+ * The song's first post: the video search names. The song page works out the same one
+ * from the same videos, so they agree even when two videos share a time (#313).
  */
 export function firstPostOf(hub: SongHub): MusicVideo | null {
   return pioneerOf(hubVideos(hub));
