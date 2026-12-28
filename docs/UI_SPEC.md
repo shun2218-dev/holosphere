@@ -380,8 +380,10 @@ it from every video of the song, so a filter or an order never changes it.
   tie. With only Shorts, it is the earliest Short.
 - **A song with only covers:** the first video. When that is a Short, the same person's earliest
   normal video, or the Short when they have none.
-- Karaoke never wins over a normal video, except that a cover-only song may start with one.
-- The words match whole words only: not "MVP", "#hololiveclips" or "Eclipse".
+- A karaoke stream has many songs, so an original's Short wins over it. A cover-only song may start
+  with one.
+- The words are looked for in the title and in the format tags (`NON_SONG_FORMAT_TAGS`), as whole
+  words only: not "MVP", "#hololiveclips" or "Eclipse".
 - **The button** says 「最初の動画を見る」 when it is the first video, and otherwise
   「オリジナル曲を見る」, or 「{name}の動画を見る」 on a cover. The summary then says who posted it
   and when, instead of who was first.
@@ -391,7 +393,9 @@ it from every video of the song, so a filter or an order never changes it.
 
 **The song a search finds** (`SongMatch`) shows the same video, from the same function, also as one
 whole picture: 46% of the row beside the text from `md`, and the full width under it on a phone. A
-Short stays vertical, 180px wide on a PC and 200px on a phone. Its text still names the first post.
+Short stays vertical, 180px wide on a PC and 200px on a phone. Its text names the first post
+(「最初は{name}、{date}」), also when the picture is a later cover by the same person. When the picture is
+an original that isn't the first video, the text names that one: 「オリジナル曲は{name}、{date}」.
 
 **The home page is different, by the owner's decision (2026-12-28):** each song there shows three
 pictures, chosen by `pickSongArt`, Shorts first.

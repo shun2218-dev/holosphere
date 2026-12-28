@@ -365,6 +365,7 @@
       "videos": "Videos {count}",
       "songSummary": "Videos: {videos}, talents: {talents}",
       "songFirst": "First: {name}, {date}",
+      "songOriginal": "Original by {name}, {date}",
       "otherSongs": "Other songs",
       "talents": "Talents"
     }

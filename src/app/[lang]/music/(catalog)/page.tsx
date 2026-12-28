@@ -215,6 +215,13 @@ async function MusicCatalog({
   const firstVideo = topMatch ? firstPostOf(topMatch.hub) : null;
   if (topMatch && firstVideo) {
     const { key, hub } = topMatch;
+    // The same video as at the top of the song's page (#616).
+    const hero = pickSongHero(songVideos);
+    // An original that isn't the first is named itself, so the text fits its picture. A
+    // cover is the first poster's own, so the text still names their first post.
+    const original =
+      hero && hero.id !== firstVideo.id && songDisplayKindOf(hero) === 'original' ? hero : null;
+    const named = original ?? firstVideo;
     songMatch = {
       title: hub.displayName,
       href: songHubHref(locale, key),
@@ -222,12 +229,11 @@ async function MusicCatalog({
         talents: number.format(hub.talentCount),
         videos: number.format(songVideos.length),
       }),
-      first: fillTemplate(dict.music.results.songFirst, {
-        name: videoOwnerNames(firstVideo, nameOf, locale),
-        date: formatMusicDay(firstVideo.startedAt, locale),
+      post: fillTemplate(dict.music.results[original ? 'songOriginal' : 'songFirst'], {
+        name: videoOwnerNames(named, nameOf, locale),
+        date: formatMusicDay(named.startedAt, locale),
       }),
-      // The same video as at the top of the song's page (#616).
-      art: heroArtOf(pickSongHero(songVideos)),
+      art: heroArtOf(hero),
     };
   }
   const talentMatches = filter.q?.trim()

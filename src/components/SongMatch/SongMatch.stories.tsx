@@ -13,7 +13,7 @@ const meta = {
       title: 'ビビデバ',
       href: '/ja/music/songs/x',
       summary: '33人が参加した動画52本',
-      first: '最初は星街すいせい、2024年3月22日',
+      post: '最初は星街すいせい、2024年3月22日',
       art: { videoId: '8ZP5eqm4JqM', vertical: false },
     },
   },
@@ -56,10 +56,38 @@ export const PhoneInEnglish: Story = {
     ...Populated.args,
     song: {
       ...meta.args.song,
-      summary: '53 videos with 33 talents',
-      first: 'First: Hoshimachi Suisei, Mar 22, 2024',
+      summary: 'Videos: 52, talents: 33',
+      post: 'First: Hoshimachi Suisei, Mar 22, 2024',
     },
     othersLabel: 'Other songs',
+  },
+};
+
+/** The original came after someone's cover or a Short: the text names it, like the picture. */
+export const OriginalNotFirst: Story = {
+  args: {
+    song: { ...meta.args.song, post: 'オリジナル曲は星街すいせい、2024年3月22日' },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByTestId('song-match-link')).toHaveAccessibleDescription(
+      '33人が参加した動画52本 オリジナル曲は星街すいせい、2024年3月22日',
+    );
+  },
+};
+
+/** The longest one, in English on a phone: it wraps. */
+export const OriginalNotFirstInEnglish: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: {
+    song: {
+      ...meta.args.song,
+      summary: 'Videos: 52, talents: 33',
+      post: 'Original by Fuwawa Abyssgard and Mococo Abyssgard, Mar 22, 2024',
+    },
+    othersLabel: 'Other songs',
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
   },
 };
 
@@ -82,7 +110,7 @@ export const NoPicture: Story = {
 
 /** No picture, no first post, no other songs: only the name and counts. */
 export const Minimal: Story = {
-  args: { song: { ...meta.args.song, first: null, art: null } },
+  args: { song: { ...meta.args.song, post: null, art: null } },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).queryByTestId('song-match-others')).toBeNull();
   },

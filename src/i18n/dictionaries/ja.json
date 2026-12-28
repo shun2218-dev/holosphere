@@ -365,6 +365,7 @@
       "videos": "動画 {count}本",
       "songSummary": "{talents}人が参加した動画{videos}本",
       "songFirst": "最初は{name}、{date}",
+      "songOriginal": "オリジナル曲は{name}、{date}",
       "otherSongs": "ほかの曲",
       "talents": "タレント"
     }

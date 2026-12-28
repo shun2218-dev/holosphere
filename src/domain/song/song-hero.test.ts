@@ -53,6 +53,8 @@ describe('pickSongHero, with an original', () => {
     'Song 3D生誕ライブ',
     'Song (Birthday 3D Live Ver.)',
     '【推しカメラ】Song',
+    '【推しカメ】Song',
+    'Song #3DLIVE2024',
     '【FANCAM】Song',
     '【公式切り抜き】Song',
     'Song MV Clip',
@@ -85,12 +87,34 @@ describe('pickSongHero, with an original', () => {
     'Clipper',
     'Teasered',
     '予告状',
+    '推しカメレオン',
     '3D Alive',
     'Song 3D MV',
     'Song Music Clip',
     'Song / LIVE',
   ])('does not put %s last', (title) => {
     expect(heroOf(video('early', 1, { title }), video('later', 2))).not.toBe('later');
+  });
+
+  it.each([
+    'Teaser',
+    'EP Trailer',
+    '3Dライブ',
+    '推しカメラ',
+    '公式切り抜き',
+  ])('puts a video tagged %s last, whatever its title says', (tag) => {
+    const tagged = video('early', 1, { title: 'Song MV', tags: ['original', 'Song', tag] });
+    expect(heroOf(tagged, video('song', 2))).toBe('song');
+  });
+
+  it('prefers a video tagged as an MV', () => {
+    const tagged = video('later', 2, { tags: ['original', 'Song', 'Animation MV'] });
+    expect(heroOf(video('early', 1), tagged)).toBe('later');
+  });
+
+  it('reads only the tags for a format, not a song’s name', () => {
+    const named = video('first', 1, { tags: ['original', 'Trailer Park'] });
+    expect(heroOf(named, video('later', 2))).toBe('first');
   });
 
   it('takes the earliest of two music videos, and the id when they share a time', () => {

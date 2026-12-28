@@ -1,13 +1,19 @@
 /**
- * The one video a song's page is about (#616): its picture, backdrop, button and summary
- * all use it, and so does the song a search finds. An original shows its music video, and a song with only covers the video of
- * whoever posted it first.
+ * The one video a song's page is about (#616). Its picture, backdrop, button and summary
+ * use it, and so does the search.
  */
 
 import { videoOwnerIds } from '@/data/shared-channel';
 import { fillTemplate } from '@/utils/template';
 
-import { isKaraoke, isShorts, type MusicVideo, songDisplayKindOf } from '../video/music';
+import {
+  isKaraoke,
+  isShorts,
+  type MusicVideo,
+  NON_SONG_FORMAT_TAGS,
+  normalizeForSearch,
+  songDisplayKindOf,
+} from '../video/music';
 import { chronoCompare, pioneerOf } from './song-lineage';
 
 /**
@@ -20,25 +26,29 @@ const word = (pattern: string) => `(?<![a-z0-9])(?:${pattern})(?![a-z0-9])`;
 const MUSIC_VIDEO = new RegExp(`${word('m/?v|music ?videos?')}|ミュージックビデオ`);
 
 /**
- * Teasers, 3D lives, fan cams and clips: normal videos, but not the song's own. 「予告状」 is
- * a word of its own, a "music clip" is a music video, and tags run into "3D LIVE"
- * (#ReGLOSS3DLIVE).
+ * Teasers, 3D lives, fan cams and clips: normal videos, but not the song's own. 「予告状」 and
+ * 「推しカメレオン」 are other words, and "music clip" is not a clip of something. "3D LIVE" can be
+ * inside a hashtag, with a year after it (#ReGLOSS3DLIVE, #3DLIVE2024).
  */
 const NOT_THE_RELEASE = new RegExp(
   [
     '予告(?!状)|ティー?ザー',
     word('teasers?|trailers?'),
-    '3d ?(?:(?:birthday|生誕|誕生日|周年) ?)?(?:ライブ|live(?![a-z0-9]))',
-    `推しカメラ|${word('fan ?cam')}`,
+    '3d ?(?:(?:birthday|生誕|誕生日|周年) ?)?(?:ライブ|live(?![a-z]))',
+    `推しカメ(?:ラ|(?![ァ-ー]))|${word('fan ?cam')}`,
     `切り?抜き|${word('(?<!music )clips?')}`,
   ].join('|'),
 );
 
-/** Smaller is better. */
-function rankOf(video: MusicVideo): number {
-  const title = video.title.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ');
-  if (NOT_THE_RELEASE.test(title)) return 2;
-  return MUSIC_VIDEO.test(title) ? 0 : 1;
+const FORMAT_TAGS: ReadonlySet<string> = new Set(NON_SONG_FORMAT_TAGS.map(normalizeForSearch));
+
+/** Smaller is better. A tag counts only when it names a format: the others may be the song. */
+function rankOf({ title, tags }: MusicVideo): number {
+  const texts = [title, ...tags.filter((tag) => FORMAT_TAGS.has(normalizeForSearch(tag)))].map(
+    (text) => text.normalize('NFKC').toLowerCase().replace(/\s+/g, ' '),
+  );
+  if (texts.some((text) => NOT_THE_RELEASE.test(text))) return 2;
+  return texts.some((text) => MUSIC_VIDEO.test(text)) ? 0 : 1;
 }
 
 const isNormal = (video: MusicVideo) => !isShorts(video) && !isKaraoke(video);
