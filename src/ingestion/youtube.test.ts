@@ -8,6 +8,7 @@ import {
   fetchChannelRssVideoIds,
   fetchChannelStats,
   fetchVideoDetails,
+  fetchVideoDetailsBatch,
   fetchVideoStats,
   fetchVideoUploaders,
   isoDurationToMinutes,
@@ -16,6 +17,8 @@ import {
   parseRetryAfter,
   YOUTUBE_MAX_RETRY_AFTER_MS,
   YouTubeApiError,
+  YouTubeCallBudget,
+  YouTubeCallBudgetExceededError,
   youtubeLimitOf,
 } from './youtube';
 
@@ -920,6 +923,12 @@ describe('fetchVideoUploaders', () => {
     expect(String(error)).toContain('quotaExceeded');
     expect(String(error)).not.toContain('secret-key');
 
+    const echo = { ...response, text: async () => 'bad request: key=secret-key, or secret-key' };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(echo));
+    const echoed = await fetchVideoUploaders(['v0'], 'secret-key').catch((e: Error) => e);
+    expect(String(echoed)).toContain('bad request');
+    expect(String(echoed)).not.toContain('secret-key');
+
     await expect(fetchVideoUploaders(Array(51).fill('v'), 'key')).rejects.toThrow('batch limit');
   });
 });
@@ -982,6 +991,12 @@ describe('fetchVideoDetails', () => {
 
     expect(result.videos.map((video) => video.id)).toEqual(found);
     expect(result.failedCount).toBe(0);
+  });
+
+  it('throws on an item it cannot read, instead of losing the whole batch quietly', async () => {
+    const broken = { ...item('v1'), snippet: { ...item('v1').snippet, title: 123 } };
+    stubFetch({ ok: true, json: async () => ({ items: [item('v0'), broken] }) });
+    await expect(fetchVideoDetails(['v0', 'v1'], 'key')).rejects.toThrow(TypeError);
   });
 
   it('counts a video without a channel id as failed, and never returns it (#583)', async () => {
@@ -1181,6 +1196,56 @@ describe('fetchVideoDetails', () => {
 
     expect(await fetchVideoDetails([], 'key')).toEqual({ videos: [], failedCount: 0 });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('fetchVideoDetailsBatch (#336)', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('reads one batch, and throws when the call fails', async () => {
+    const items = [
+      { id: 'v0', snippet: { title: 'T', channelId: 'UCa' }, contentDetails: { duration: 'PT1H' } },
+    ];
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ items }) })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 403,
+        statusText: '',
+        text: async () => 'quotaExceeded',
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect(await fetchVideoDetailsBatch(['v0', 'v1'], 'key')).toMatchObject([
+      { id: 'v0', channelId: 'UCa', durationMin: 60 },
+    ]);
+    const error = await fetchVideoDetailsBatch(['v0'], 'key').catch((e) => e);
+    expect(youtubeLimitOf(error)).toBe('daily-quota');
+    await expect(fetchVideoDetailsBatch(Array(51).fill('v'), 'key')).rejects.toThrow('batch limit');
+  });
+
+  it('counts retries in the budget, and sends nothing once it is spent', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn(async () => new Response('busy', { status: 503 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const budget = new YouTubeCallBudget(2);
+
+    const result = fetchVideoDetailsBatch(['v0'], 'key', { budget }).catch((e) => e);
+    await vi.runAllTimersAsync();
+
+    expect(await result).toBeInstanceOf(YouTubeCallBudgetExceededError);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(budget.used).toBe(2);
+    expect(() => new YouTubeCallBudget(-1)).toThrow(RangeError);
   });
 });
 

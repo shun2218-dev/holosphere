@@ -40,7 +40,7 @@ export function resolveGeminiModel(...names: Array<string | undefined>): string 
 }
 
 /** Cap the description so a pathological video can't blow up the request. */
-const MAX_DESCRIPTION_CHARS = 4000;
+export const MAX_DESCRIPTION_CHARS = 4000;
 
 /**
  * A 429 `retryDelay` longer than this means a hard cap (e.g. a per-day quota whose
@@ -174,8 +174,9 @@ const RESPONSE_SCHEMA = {
  */
 export const MAX_OUTPUT_TOKENS = 1024;
 
-/** Strip an API key from a URL before it ever reaches a log line. */
-const redactKey = (url: string): string => url.replace(/([?&]key=)[^&]+/g, '$1***');
+/** Strip an API key from a URL or a response body before it ever reaches a log line. */
+const redactKey = (text: string, key: string): string =>
+  (key ? text.replaceAll(key, '***') : text).replace(/((?:^|[^a-z])key=)[^&\s"'<>]+/gi, '$1***');
 
 /**
  * Build the extraction prompt. `roster` maps talent id → display name; the model
@@ -276,8 +277,17 @@ ${description}`;
  * tagged "other" (#349). Trimming here means padding can't hide a tag from the
  * music checks. They still run before case is normalised (#356).
  */
-function readLabels(record: Record<string, unknown>, field: keyof ExtractedMetadata): string[] {
+function readLabels(
+  record: Record<string, unknown>,
+  field: keyof ExtractedMetadata,
+  strict = false,
+): string[] {
   const value = record[field];
+  if (strict && Array.isArray(value)) {
+    if (value.some((v) => typeof v !== 'string' || v.trim() === '')) {
+      throw new UnusableAnswerError(`Gemini's answer has an unusable entry in "${field}"`);
+    }
+  }
   const labels = Array.isArray(value)
     ? value
         .filter((v): v is string => typeof v === 'string')
@@ -291,10 +301,14 @@ function readLabels(record: Record<string, unknown>, field: keyof ExtractedMetad
 
 /**
  * Parse Gemini's JSON reply into `ExtractedMetadata`, tolerating a stray code
- * fence. Throws an `UnusableAnswerError` if the reply isn't a JSON object or either
+ * fence. `strictParticipants` is the option of {@link ExtractOptions}. Throws an
+ * `UnusableAnswerError` if the reply isn't a JSON object or either
  * list is unusable.
  */
-export function parseExtractedMetadata(text: string): ExtractedMetadata {
+export function parseExtractedMetadata(
+  text: string,
+  strictParticipants = false,
+): ExtractedMetadata {
   const cleaned = text
     .trim()
     .replace(/^```(?:json)?\s*/i, '')
@@ -311,7 +325,7 @@ export function parseExtractedMetadata(text: string): ExtractedMetadata {
   }
   const record = parsed as Record<string, unknown>;
   return {
-    participantIds: readLabels(record, 'participantIds'),
+    participantIds: readLabels(record, 'participantIds', strictParticipants),
     tags: readLabels(record, 'tags'),
   };
 }
@@ -357,6 +371,16 @@ export interface ExtractOptions {
   model?: string;
   /** Counts every request, retries included, and stops at its limit. */
   budget?: GeminiCallBudget;
+  /**
+   * Throw the 422 on the first block, instead of asking again without the description.
+   * For a caller that needs an answer based on the description (#336).
+   */
+  stopOnBlock?: boolean;
+  /**
+   * Reject an answer whose participant list has any entry that isn't text, instead of
+   * dropping the entry. For a caller to whom a missing name means something (#336).
+   */
+  strictParticipants?: boolean;
 }
 
 /**
@@ -414,7 +438,7 @@ async function requestExtraction(
           !hardCap && retrySeconds !== undefined ? Math.ceil(retrySeconds * 1000) : undefined;
         throw new HttpError(
           res.status,
-          `Gemini HTTP ${res.status} ${res.statusText} — ${redactKey(url)} — ${body.slice(0, 200)}`,
+          `Gemini HTTP ${res.status} ${res.statusText} — ${redactKey(url, apiKey)} — ${redactKey(body, apiKey).slice(0, 200)}`,
           retryAfterMs,
           // Classify here, where the WHOLE body is still in hand — the message
           // only carries its first 200 chars (#276).
@@ -454,6 +478,7 @@ async function requestExtraction(
  */
 function readAnswer(
   data: GeminiResponse | null,
+  strictParticipants: boolean,
 ): { blocked: string } | { meta: ExtractedMetadata } {
   // JSON can be just `null`. Other values without these fields are read as empty.
   if (data === null) throw new UnusableAnswerError(UNEXPECTED_SHAPE);
@@ -473,7 +498,7 @@ function readAnswer(
       `Gemini's answer may be incomplete (finishReason: ${reasonName(candidate?.finishReason)})`,
     );
   }
-  return { meta: parseExtractedMetadata(text) };
+  return { meta: parseExtractedMetadata(text, strictParticipants) };
 }
 
 /** Extra full-prompt attempts after the description-stripped retry also blocks. */
@@ -501,16 +526,21 @@ export async function extractStreamMetadata(
   video: ExtractInput,
   hostId: string,
   roster: Map<string, string>,
-  { apiKey, model, budget }: ExtractOptions,
+  { apiKey, model, budget, stopOnBlock = false, strictParticipants = false }: ExtractOptions,
 ): Promise<ExtractedMetadata> {
   const modelName = resolveGeminiModel(model);
   const fullPrompt = buildExtractionPrompt(video, hostId, roster);
   const strippedPrompt = buildExtractionPrompt({ ...video, description: '' }, hostId, roster);
-  const attempts = [fullPrompt, strippedPrompt, ...Array(BLOCK_PLAIN_RETRIES).fill(fullPrompt)];
+  const attempts = stopOnBlock
+    ? [fullPrompt]
+    : [fullPrompt, strippedPrompt, ...Array(BLOCK_PLAIN_RETRIES).fill(fullPrompt)];
 
   let blockReason: string | undefined;
   for (const prompt of attempts) {
-    const answer = readAnswer(await requestExtraction(prompt, apiKey, modelName, budget));
+    const answer = readAnswer(
+      await requestExtraction(prompt, apiKey, modelName, budget),
+      strictParticipants,
+    );
     if ('blocked' in answer) {
       blockReason = answer.blocked;
       continue; // blocked — fall through to the next rung

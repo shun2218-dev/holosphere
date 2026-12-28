@@ -1,0 +1,777 @@
+/**
+ * The rules and the plans of `repair-phantom-mates.ts` (#336): which stored participants
+ * are only there because their profile links are in the description. No I/O here.
+ *
+ * Someone is removed only when ALL of these hold; anything else leaves the video alone:
+ *
+ *   1. The title doesn't name them, and has no word for a group or a collab.
+ *   2. The description doesn't name them, or only in a list of links, under a heading
+ *      that says so, which the host repeats in other videos. No other line hints at a
+ *      collab or names another talent.
+ *   3. Gemini leaves them out twice, reading the description. `_repair-phantom-mates-run`
+ *      asks it, and only about people who passed 1 and 2.
+ *
+ * An earlier rule for new videos (#347) was dropped, because it also removed real guests.
+ * This one needs all three, and a person reads the list before anything is written.
+ */
+import { createHash } from 'node:crypto';
+
+import {
+  type HeadingDoubt,
+  headingDoubt,
+  lineHintsAtCollab,
+  mentions,
+  type NamedTalent,
+  NICKNAMES,
+  nameIn,
+  namesGroup,
+  saysOccasion,
+  saysParticipation,
+  titleHintsAtCollab,
+} from './_phantom-mate-names';
+import { type Credits, type SharedChannelRepair, sameCredits } from './_repair-shared-channel';
+
+/** One change, with everything needed to undo it. `added` is always empty, except in a revert. */
+export interface MateRepair extends SharedChannelRepair {
+  /** See {@link descriptionHash}. */
+  descriptionHash: string;
+}
+
+export interface RosterTalent extends NamedTalent {
+  generation: string;
+}
+
+/** A saved video that has the selected talent as a participant. */
+export interface SavedStream {
+  id: string;
+  title: string;
+  /** Saved at ingestion; often missing for old videos. */
+  description: string | null;
+  hostId: string;
+  kind: Credits['kind'];
+  /** ISO-8601. */
+  startedAt: string;
+  participantIds: string[];
+}
+
+// ---- What can be decided about one person on one video ------------------------------
+
+/** `kept`: there is a sign that they took part. `unclear`: nobody can tell. */
+export type Outcome = 'remove' | 'kept' | 'unclear' | 'not-checked';
+
+/** Every reason, with its outcome and the words for the owner's list. */
+export const REASONS = {
+  removed: {
+    outcome: 'remove',
+    text: '題名にも説明文にも参加の手がかりがなく、Gemini も2回とも出演者に入れなかった',
+  },
+  'title-names-them': { outcome: 'kept', text: '題名に名前がある' },
+  'title-names-other': { outcome: 'kept', text: '題名にほかのタレントの名前がある' },
+  'title-collab-word': { outcome: 'kept', text: '題名に、グループやコラボを表す言葉がある' },
+  'description-names-them': {
+    outcome: 'kept',
+    text: '説明文の、くり返しの定型文ではない所に名前がある',
+  },
+  'description-collab-word': {
+    outcome: 'kept',
+    text: '説明文の、定型文ではない所に、グループやコラボを表す言葉がある',
+  },
+  'description-names-other': {
+    outcome: 'kept',
+    text: '説明文の、定型文ではない所に、ほかのタレントの名前がある',
+  },
+  'block-is-guest-list': { outcome: 'kept', text: '定型文の中に、ゲストなどを表す言葉がある' },
+  'gemini-names-them': { outcome: 'kept', text: 'Gemini が出演者に入れた' },
+  'no-nicknames': { outcome: 'unclear', text: '愛称の一覧がまだない人' },
+  'video-missing': { outcome: 'unclear', text: '動画が見つからない（削除、非公開など）' },
+  'youtube-failed': { outcome: 'unclear', text: 'YouTube から動画の情報を取れなかった' },
+  'other-channel': { outcome: 'unclear', text: '投稿したチャンネルが、登録された配信者と違う' },
+  'not-finished': { outcome: 'unclear', text: '動画の長さが分からない' },
+  'too-few-to-compare': {
+    outcome: 'unclear',
+    text: '名前が説明文にあるが、比べられる動画が少なく、定型文か分からない',
+  },
+  'block-heading-changes': {
+    outcome: 'unclear',
+    text: '名前のある定型文の見出しが、ほかの動画と違う',
+  },
+  'block-not-links': {
+    outcome: 'unclear',
+    text: '名前のある定型文が、リンクの一覧だとはっきり分からない',
+  },
+  'description-too-long': {
+    outcome: 'unclear',
+    text: '説明文が長く、Gemini が最後まで読めない',
+  },
+  'gemini-blocked': {
+    outcome: 'unclear',
+    text: 'Gemini が説明文つきの質問に答えなかった（ブロック、または使えない答え）',
+  },
+  'gemini-bad-answer': {
+    outcome: 'unclear',
+    text: 'Gemini の答えに配信者がいないか、名簿にない人がいる',
+  },
+  'gemini-failed': { outcome: 'unclear', text: 'Gemini に聞けなかった' },
+  stopped: { outcome: 'not-checked', text: '途中で止まったので、調べていない' },
+} as const satisfies Record<string, { outcome: Outcome; text: string }>;
+
+export type Reason = keyof typeof REASONS;
+
+export interface Decision {
+  streamId: string;
+  title: string;
+  startedAt: string;
+  hostId: string;
+  talentId: string;
+  reason: Reason;
+  /** Numbers only, such as how many videos repeat the block. Never a description. */
+  note: string;
+  /** A finer cause to count by: one of `LIST_DOUBTS`, or a name from our own lists. */
+  detail?: string;
+}
+
+/** Why a repeated block isn't clearly a list of links. Only the kind, never the text. */
+export const LIST_DOUBTS: Readonly<
+  Record<HeadingDoubt | 'no-heading' | 'no-profile-link', string>
+> = {
+  'no-heading': '名前の上に見出しがない',
+  'group-heading': '見出しがグループの名前で、リンクを表す言葉がない',
+  'no-link-word': '見出しにリンクを表す言葉がない',
+  'doubtful-heading': '見出しにリンクを表す言葉があるが、参加や「今日」などを表す言葉もある',
+  'no-profile-link': '名前の下に、その人のページへのリンクがない',
+};
+
+// ---- 1. The title -------------------------------------------------------------------
+
+/** Why the title keeps this person, or `null`. */
+export function titleSign(
+  title: string,
+  mate: NamedTalent,
+  hostId: string,
+  roster: readonly RosterTalent[],
+): Reason | null {
+  if (mentions(title, mate)) return 'title-names-them';
+  if (titleHintsAtCollab(title)) return 'title-collab-word';
+  return otherNameIn(title, mate, hostId, roster) === null ? null : 'title-names-other';
+}
+
+/** The name of anyone but the host and this person that the text has, or `null`. */
+export function otherNameIn(
+  text: string,
+  mate: NamedTalent,
+  hostId: string,
+  roster: readonly NamedTalent[],
+): string | null {
+  for (const other of roster) {
+    if (other.id === hostId || other.id === mate.id) continue;
+    const name = nameIn(text, other);
+    if (name !== null) return name;
+  }
+  return null;
+}
+
+// ---- 2. The description -------------------------------------------------------------
+
+/** A video is compared with at most this many of the host's others, the nearest in time. */
+export const COMPARE_WITH = 20;
+/** A line or a block is boilerplate when at least this many of them have it… */
+export const MIN_REPEATS = 5;
+/** …and at least this share of them… */
+export const MIN_REPEAT_SHARE = 0.5;
+/** …over at least this many days. One series of collabs can have the same guest list. */
+export const MIN_REPEAT_DAYS = 14;
+/** A line only counts as repeated together with its neighbours: this many in a row. */
+export const MIN_BLOCK_LINES = 3;
+/** A link to a video this close below a name can be that person's view of the stream. */
+const VIDEO_LINK_LINES = 4;
+
+const VIDEO_LINK = /youtu\.be\/|youtube\.com\/(?:watch|live\/|shorts\/)/i;
+/** A link to a person's page. A bare "@name" isn't one: that is how guests are called. */
+const PROFILE_LINK =
+  /(?:twitter|x|instagram|tiktok|facebook|twitch)\.(?:com|tv)\/|youtube\.com\/(?:channel\/|c\/|user\/|@)|(?:twitter|instagram|tiktok|facebook|twitch|youtube)\s*[:：]\s*(?:@|\/)/i;
+
+const URLS = /(?:https?:\/\/)?(?:[\w-]+\.)+[a-z]+\/[^\s<>"'()（）【】「」、。]*/gi;
+const PROFILE_HOST =
+  /^(?:(?:www|m|mobile)\.)?(?:(?:twitter|x|instagram|tiktok|facebook)\.com|twitch\.tv)$/;
+const YOUTUBE_HOST = /^(?:(?:www|m)\.)?youtube\.com$/;
+const LABELLED_HANDLE =
+  /(?:twitter|instagram|tiktok|facebook|twitch|youtube)\s*[:：]\s*(?:@|\/\s*)([\w.-]+)(?:\s|$)/i;
+
+/**
+ * Whether the line links to this very person's page: the account in the address must be
+ * theirs. A link to an event's account below a name says nothing about why it is there,
+ * whatever else that link has in it.
+ */
+function linksTo(line: string, mate: NamedTalent): boolean {
+  const urls = line.match(URLS) ?? [];
+  if (urls.length > 0) return urls.some((url) => isPageOf(url, mate));
+  const handle = LABELLED_HANDLE.exec(line)?.[1];
+  return handle !== undefined && mentions(handle, mate);
+}
+
+function isPageOf(text: string, mate: NamedTalent): boolean {
+  const url = URL.parse(/^https?:/i.test(text) ? text : `https://${text}`);
+  if (!url) return false;
+  const [first = '', second = ''] = url.pathname.split('/').slice(1);
+  if (PROFILE_HOST.test(url.hostname)) return mentions(first, mate);
+  if (!YOUTUBE_HOST.test(url.hostname)) return false;
+  if (first === 'channel') return second !== '' && second === mate.channelId;
+  if (first === 'c' || first === 'user') return mentions(second, mate);
+  return first.startsWith('@') && mentions(first, mate);
+}
+
+/** Case and spaces don't matter. Everything else does, so a changed line is a new line. */
+const normalizeLine = (line: string): string =>
+  line
+    .normalize('NFKC')
+    .replace(/\p{Default_Ignorable_Code_Point}/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+
+interface Lines {
+  raw: string[];
+  key: string[];
+}
+
+/** The lines that say something. Blank ones and rows of symbols are left out. */
+function linesOf(description: string): Lines {
+  const raw = description
+    .split(/\r?\n/)
+    .filter((line) => /[\p{L}\p{N}\p{Extended_Pictographic}×✕╳✗]/u.test(line));
+  return { raw, key: raw.map(normalizeLine) };
+}
+
+/** Another video of the same host. */
+export interface ComparedVideo {
+  id: string;
+  description: string;
+  startedAt: string;
+}
+
+const DAY_MS = 86_400_000;
+
+/** Whether these are enough of the compared videos, over enough days. */
+function isRepeated(found: readonly ComparedVideo[], compared: number): boolean {
+  if (found.length < MIN_REPEATS || found.length < compared * MIN_REPEAT_SHARE) return false;
+  const times = found.map(({ startedAt }) => Date.parse(startedAt));
+  return Math.max(...times) - Math.min(...times) >= MIN_REPEAT_DAYS * DAY_MS;
+}
+
+export type DescriptionSign = { reason: Reason | null; note: string; detail?: string };
+
+interface Run {
+  start: number;
+  end: number;
+}
+
+/** For each line of `a`, the longest run of lines around it that `b` has too. */
+function runsIn(a: readonly string[], b: readonly string[]): Array<Run | null> {
+  return a.map((line, i) => {
+    let best: Run | null = null;
+    b.forEach((other, j) => {
+      if (other !== line) return;
+      const run = runAround(a, i, b, j);
+      if (!best || run.end - run.start > best.end - best.start) best = run;
+    });
+    return best;
+  });
+}
+
+/**
+ * Why the description keeps this person, or `null` for no reason.
+ *
+ * A line is boilerplate when it is in a run of lines that enough of the host's other
+ * videos have exactly the same. All other lines are searched for names and for words
+ * for a group or a collab. A name in boilerplate needs more: see `listAround`.
+ */
+export function descriptionSign(
+  video: ComparedVideo,
+  mate: NamedTalent,
+  hostId: string,
+  roster: readonly NamedTalent[],
+  others: readonly ComparedVideo[],
+): DescriptionSign {
+  const time = Date.parse(video.startedAt);
+  const { raw, key } = linesOf(video.description);
+  const near = others
+    .filter((other) => other.id !== video.id && other.description.trim() !== '')
+    .sort(
+      (a, b) =>
+        Math.abs(Date.parse(a.startedAt) - time) - Math.abs(Date.parse(b.startedAt) - time) ||
+        (a.id < b.id ? -1 : 1),
+    )
+    .slice(0, COMPARE_WITH)
+    .map((other) => ({ video: other, runs: runsIn(key, linesOf(other.description).key) }));
+  /** How many of them have the lines from `start` to `end` in one run, if enough do. */
+  const repeats = (at: number, start = at, end = at): number => {
+    const same = near.filter(({ runs }) => {
+      const run = runs[at];
+      return (
+        run !== null &&
+        run.end - run.start + 1 >= MIN_BLOCK_LINES &&
+        run.start <= start &&
+        run.end >= end
+      );
+    });
+    return isRepeated(
+      same.map((other) => other.video),
+      near.length,
+    )
+      ? same.length
+      : 0;
+  };
+
+  const named = raw.flatMap((line, i) => (mentions(line, mate) ? [i] : []));
+  const compared = `比べた動画 ${near.length}本`;
+  const because = (reason: Reason): DescriptionSign => ({ reason, note: compared });
+
+  // Without a comparison every line looks new, so say that first.
+  if (named.length > 0 && near.length < MIN_REPEATS) return because('too-few-to-compare');
+
+  for (const [i, line] of raw.entries()) {
+    if (named.includes(i)) continue;
+    if (repeats(i) > 0) {
+      // A guest list that the host repeats is still a guest list.
+      if (saysParticipation(line)) return because('block-is-guest-list');
+    } else if (lineHintsAtCollab(line)) return because('description-collab-word');
+    else if (otherNameIn(line, mate, hostId, roster) !== null) {
+      return because('description-names-other');
+    }
+  }
+  if (named.length === 0) return { reason: null, note: '説明文に名前がない' };
+  if (named.some((i) => repeats(i) === 0)) return because('description-names-them');
+
+  let fewest = near.length;
+  for (const at of named) {
+    const list = listAround(raw, at, mate, roster);
+    if ('reason' in list) return { ...because(list.reason), detail: list.detail };
+    const count = repeats(at, list.start, list.end);
+    if (count === 0) return because('block-heading-changes');
+    fewest = Math.min(fewest, count);
+  }
+  return {
+    reason: null,
+    note: `名前は定型文のリンクの一覧の中だけ（ほかの動画 ${near.length}本のうち ${fewest}本に同じ文）`,
+  };
+}
+
+/**
+ * The part of a list of links that must be the same elsewhere: from the line above its
+ * heading to this person's link. A reason when it isn't clearly such a list: the first
+ * line above the names that is neither a name nor a link must be a heading for links.
+ */
+function listAround(
+  raw: readonly string[],
+  at: number,
+  mate: NamedTalent,
+  roster: readonly NamedTalent[],
+): Run | { reason: Reason; detail?: string } {
+  const notLinks = (doubt: keyof typeof LIST_DOUBTS) => ({
+    reason: 'block-not-links' as const,
+    detail: LIST_DOUBTS[doubt],
+  });
+  const isLink = (line: string) => PROFILE_LINK.test(line) || VIDEO_LINK.test(line);
+  const names = (line: string) => roster.some((person) => mentions(line, person));
+
+  // "Playing with Sana" has a name, but it isn't an entry in a list of links.
+  if (lineHintsAtCollab(raw[at]) || saysOccasion(raw[at])) {
+    return { reason: 'block-is-guest-list' };
+  }
+  let heading = at - 1;
+  while (heading >= 0 && (isLink(raw[heading]) || names(raw[heading]))) {
+    if (lineHintsAtCollab(raw[heading]) || saysOccasion(raw[heading])) {
+      return { reason: 'block-is-guest-list' };
+    }
+    heading -= 1;
+  }
+  if (heading < 0) return notLinks('no-heading');
+  const doubt = headingDoubt(raw[heading]);
+  if (doubt) return notLinks(doubt);
+
+  // This person's own links: up to the next name, or the first line that isn't a link.
+  let end = at;
+  while (
+    end + 1 < raw.length &&
+    isLink(raw[end + 1]) &&
+    !roster.some((person) => person.id !== mate.id && mentions(raw[end + 1], person))
+  ) {
+    end += 1;
+  }
+  const own = raw.slice(at, end + 1);
+  if (raw.slice(at, at + 1 + VIDEO_LINK_LINES).some((line) => VIDEO_LINK.test(line))) {
+    return { reason: 'description-names-them' };
+  }
+  if (!own.some((line) => linksTo(line, mate))) return notLinks('no-profile-link');
+  return { start: Math.max(0, heading - 1), end };
+}
+
+/** The longest stretch around both places where the two texts have the same lines. */
+function runAround(a: readonly string[], i: number, b: readonly string[], j: number): Run {
+  let up = 0;
+  while (i - up > 0 && j - up > 0 && a[i - up - 1] === b[j - up - 1]) up += 1;
+  let down = 0;
+  while (
+    i + down < a.length - 1 &&
+    j + down < b.length - 1 &&
+    a[i + down + 1] === b[j + down + 1]
+  ) {
+    down += 1;
+  }
+  return { start: i - up, end: i + down };
+}
+
+/** The host's stored generation-mates on this video: the only people it decides about. */
+export function matesOn(
+  stream: Pick<SavedStream, 'hostId' | 'participantIds'>,
+  roster: readonly RosterTalent[],
+): RosterTalent[] {
+  const generation = roster.find(({ id }) => id === stream.hostId)?.generation;
+  if (!generation) return [];
+  return roster.filter(
+    ({ id, generation: own }) =>
+      own === generation && id !== stream.hostId && stream.participantIds.includes(id),
+  );
+}
+
+export const hasNicknames = (talentId: string): boolean => Object.hasOwn(NICKNAMES, talentId);
+
+/** Whether Gemini's answer has this person, also when it wrote a name instead of the id. */
+export const answerNames = (answer: readonly string[], mate: NamedTalent): boolean =>
+  answer.some((entry) => entry === mate.id || mentions(entry, mate) || namesGroup(entry));
+
+/**
+ * Whether an answer can show that someone is missing from it. The prompt asks for the
+ * host and for ids on the roster only, so an answer without either wasn't a careful one.
+ */
+export const isSoundAnswer = (
+  answer: readonly string[],
+  hostId: string,
+  roster: readonly NamedTalent[],
+): boolean => answer.includes(hostId) && answer.every((id) => roster.some((p) => p.id === id));
+
+// ---- The plan -----------------------------------------------------------------------
+
+const without = (before: Credits, removed: readonly string[]): Credits => {
+  const participantIds = before.participantIds.filter((id) => !removed.includes(id));
+  return {
+    hostId: before.hostId,
+    // With others left, whatever the kind was isn't this tool's to correct.
+    kind: participantIds.some((id) => id !== before.hostId) ? before.kind : 'solo',
+    participantIds,
+  };
+};
+
+/**
+ * The saved description at the preview, as a fingerprint: it was part of the evidence, so
+ * a video whose description changed since must be looked at again.
+ */
+export const descriptionHash = (description: string | null): string =>
+  fingerprint(JSON.stringify(description));
+
+/** One change per video, from the people to remove. It can only take people out. */
+export function planMateRepairs(
+  streams: readonly SavedStream[],
+  decisions: readonly Decision[],
+): MateRepair[] {
+  return streams.flatMap(({ id, title, description, hostId, kind, participantIds }) => {
+    const removed = decisions
+      .filter((d) => d.streamId === id && REASONS[d.reason].outcome === 'remove')
+      .map((d) => d.talentId);
+    if (removed.length === 0) return [];
+    const before: Credits = { hostId, kind, participantIds };
+    const after = without(before, removed);
+    const hash = descriptionHash(description);
+    return [{ streamId: id, title, before, after, added: [], removed, descriptionHash: hash }];
+  });
+}
+
+export interface Veto {
+  streamId: string;
+  /** `null`: everyone on the video stays. */
+  talentId: string | null;
+}
+
+/** One veto a line: a video id, or a video id and a talent id. `#` starts a comment. */
+export function parseVetoes(text: string): Veto[] {
+  return text.split(/\r?\n/).flatMap((line, i) => {
+    const words = line
+      .replace(/(^|\s)#.*$/, '')
+      .trim()
+      .split(/[\s,+]+/)
+      .filter(Boolean);
+    if (words.length === 0) return [];
+    if (words.length > 2) {
+      throw new Error(
+        `Line ${i + 1} of the veto list must be a video id, or a video id and one talent.`,
+      );
+    }
+    return [{ streamId: words[0], talentId: words[1] ?? null }];
+  });
+}
+
+/**
+ * The plan without what the owner vetoed. A veto that matches nothing is an error: it is
+ * probably a typing mistake, and ignoring it would remove someone the owner wants to keep.
+ */
+export function applyVetoes(repairs: readonly MateRepair[], vetoes: readonly Veto[]): MateRepair[] {
+  const unmatched = vetoes.filter(
+    ({ streamId, talentId }) =>
+      !repairs.some(
+        (r) => r.streamId === streamId && (talentId === null || r.removed.includes(talentId)),
+      ),
+  );
+  if (unmatched.length > 0) {
+    const list = unmatched.map((v) => [v.streamId, v.talentId].filter(Boolean).join(' '));
+    throw new Error(`The plan has no such removal, so check the veto list: ${list.join('; ')}`);
+  }
+  return repairs.flatMap((repair) => {
+    const mine = vetoes.filter(({ streamId }) => streamId === repair.streamId);
+    const removed = repair.removed.filter(
+      (id) => !mine.some(({ talentId }) => talentId === null || talentId === id),
+    );
+    if (removed.length === 0) return [];
+    return [{ ...repair, after: without(repair.before, removed), removed }];
+  });
+}
+
+/** Where the approved changes stand against the database now. */
+export function compareWithNow(
+  repairs: readonly MateRepair[],
+  now: ReadonlyArray<Pick<SavedStream, 'id' | 'title' | 'description'> & Credits>,
+): { changed: string[]; done: string[] } {
+  const rows = new Map(now.map((row) => [row.id, row]));
+  const changed: string[] = [];
+  const done: string[] = [];
+  for (const { streamId, title, before, after, descriptionHash: hash } of repairs) {
+    const row = rows.get(streamId);
+    if (row && sameCredits(row, after)) done.push(streamId);
+    else if (
+      !row ||
+      row.title !== title ||
+      descriptionHash(row.description) !== hash ||
+      !sameCredits(row, before)
+    ) {
+      changed.push(streamId);
+    }
+  }
+  return { changed, done };
+}
+
+// ---- The files ----------------------------------------------------------------------
+
+export type RunMode = 'preview' | 'apply' | 'revert';
+
+export interface MateRecord {
+  tool: typeof TOOL;
+  /** See {@link recordId}. The owner's list has it too. */
+  id: string;
+  mode: RunMode;
+  /** False when a limit stopped the preview. Such a file can never be applied. */
+  complete: boolean;
+  /** See {@link targetKey}. */
+  target: string;
+  createdAt: string;
+  /** The database and the tables themselves, as Postgres names them. */
+  tables: string;
+  /**
+   * The Postgres transaction that wrote. The file is saved before the writes, and never
+   * touched again. Whether they were committed is in the database: see `revertRun`.
+   */
+  transaction: string | null;
+  /** Which file this run applied or reverted. */
+  source: string | null;
+  repairs: MateRepair[];
+  decisions: Decision[];
+}
+
+export const TOOL = 'repair-phantom-mates';
+
+/** A short fingerprint. Files and output get shared, so they never have the text itself. */
+export const fingerprint = (text: string): string =>
+  createHash('sha256').update(text).digest('hex').slice(0, 16);
+
+/** Ties the list the owner read to the plan, and shows when a file was changed since. */
+export const recordId = ({ id: _, ...content }: MateRecord): string =>
+  fingerprint(JSON.stringify(content));
+
+export function newRecord(content: Omit<MateRecord, 'id' | 'tool'>): MateRecord {
+  const record: MateRecord = { tool: TOOL, id: '', ...content };
+  return { ...record, id: recordId(record) };
+}
+
+const isStrings = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === 'string');
+
+const isCredits = (value: unknown): value is Credits => {
+  const credits = value as Credits | null;
+  return (
+    typeof credits?.hostId === 'string' &&
+    (credits.kind === 'solo' || credits.kind === 'collab') &&
+    isStrings(credits.participantIds)
+  );
+};
+
+/** A change that only takes people out, never the host, and says so consistently. */
+const isRemoval = (repair: MateRepair | null): boolean =>
+  typeof repair?.streamId === 'string' &&
+  typeof repair.title === 'string' &&
+  typeof repair.descriptionHash === 'string' &&
+  isCredits(repair.before) &&
+  isCredits(repair.after) &&
+  isStrings(repair.added) &&
+  isStrings(repair.removed) &&
+  repair.added.length === 0 &&
+  repair.removed.length > 0 &&
+  repair.removed.every(
+    (id) => id !== repair.before.hostId && repair.before.participantIds.includes(id),
+  ) &&
+  sameCredits(repair.after, without(repair.before, repair.removed));
+
+/** Whether the changes are exactly the removals that the owner's list is made from. */
+function followsDecisions({ decisions, repairs }: MateRecord): boolean {
+  if (!Array.isArray(decisions)) return false;
+  const pair = (...parts: string[]) => JSON.stringify(parts);
+  const about = decisions.map((d) => pair(d?.streamId, d?.talentId));
+  if (new Set(about).size !== about.length) return false;
+  if (!decisions.every((d) => Object.hasOwn(REASONS, d.reason))) return false;
+  const reviewed = decisions
+    .filter((d) => REASONS[d.reason].outcome === 'remove')
+    .map((d) => pair(d.streamId, d.talentId, d.hostId, d.title));
+  const planned = repairs.flatMap((r) =>
+    r.removed.map((id) => pair(r.streamId, id, r.before.hostId, r.title)),
+  );
+  return (
+    planned.length === reviewed.length &&
+    new Set(planned).size === planned.length &&
+    planned.every((key) => reviewed.includes(key))
+  );
+}
+
+/** Read a file of this tool. Refuses another kind of run, another database and a partial one. */
+export function parseMateRecord(text: string, mode: RunMode, target: string): MateRecord {
+  let record: MateRecord | null = null;
+  try {
+    record = JSON.parse(text) as MateRecord | null;
+  } catch {
+    // Not the original error, because its message can quote the file.
+  }
+  if (record?.tool !== TOOL || !Array.isArray(record.repairs)) {
+    throw new Error(`This is not a file of ${TOOL}.ts.`);
+  }
+  if (record.mode !== mode) {
+    throw new Error(`This is the file of a run in "${record.mode}" mode; it must be "${mode}".`);
+  }
+  if (record.complete !== true) {
+    throw new Error('This preview stopped before the end, so it can not be applied.');
+  }
+  if (record.target !== target) throw new Error('This file is for another database.');
+  const ids = record.repairs.map((repair) => repair?.streamId);
+  if (!record.repairs.every(isRemoval) || new Set(ids).size !== ids.length) {
+    throw new Error('This file has a change that is not a plain removal. Was it edited?');
+  }
+  if (mode === 'preview' && !followsDecisions(record)) {
+    throw new Error("The changes in this file aren't the ones in its reviewed list.");
+  }
+  if (mode === 'apply' && !/^\d+$/.test(String(record.transaction))) {
+    throw new Error('This file does not say which transaction wrote it.');
+  }
+  if (record.id !== recordId(record)) throw new Error('This file was edited after the run.');
+  return record;
+}
+
+// ---- The owner's list ---------------------------------------------------------------
+
+/** How many videos that stay as they are the list shows. */
+export const EXAMPLES = 20;
+
+export function countReasons(decisions: readonly Decision[]): Array<[Reason, number]> {
+  return (Object.keys(REASONS) as Reason[])
+    .map((reason): [Reason, number] => [
+      reason,
+      decisions.filter((d) => d.reason === reason).length,
+    ])
+    .filter(([, count]) => count > 0);
+}
+
+/** The finer causes of one reason, the most common first. */
+export function countDetails(
+  decisions: readonly Decision[],
+  reason: Reason,
+): Array<[string, number]> {
+  const counts = new Map<string, number>();
+  for (const { detail } of decisions.filter((d) => d.reason === reason)) {
+    if (detail) counts.set(detail, (counts.get(detail) ?? 0) + 1);
+  }
+  return [...counts].sort((a, b) => b[1] - a[1]);
+}
+
+/** Some of each reason in turn, so that a common one doesn't fill the list. */
+export function pickExamples(decisions: readonly Decision[], limit = EXAMPLES): Decision[] {
+  const groups = countReasons(decisions)
+    .filter(([reason]) => ['kept', 'unclear'].includes(REASONS[reason].outcome))
+    .map(([reason]) => decisions.filter((d) => d.reason === reason));
+  const picked: Decision[] = [];
+  for (let i = 0; picked.length < limit && groups.some((group) => i < group.length); i += 1) {
+    for (const group of groups) {
+      if (i < group.length && picked.length < limit) picked.push(group[i]);
+    }
+  }
+  return picked;
+}
+
+const DAY_IN_JAPAN = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' });
+
+/** The list the owner reads: plain text, with no description and no database host in it. */
+export function ownerList(
+  {
+    id,
+    complete,
+    decisions,
+    repairs,
+  }: Pick<MateRecord, 'id' | 'complete' | 'decisions' | 'repairs'>,
+  roster: readonly RosterTalent[],
+  about: readonly string[],
+): string {
+  const nameOf = (id: string): string => {
+    const talent = roster.find((person) => person.id === id);
+    return `${talent?.nameJp ?? talent?.name ?? id}（${id}）`;
+  };
+  const entry = (d: Decision, n: number, who: string): string[] => [
+    `${n}. ${d.title.replace(/\s+/g, ' ')}`,
+    `   日付: ${DAY_IN_JAPAN.format(new Date(d.startedAt))}`,
+    `   URL: https://www.youtube.com/watch?v=${d.streamId}`,
+    `   配信者: ${nameOf(d.hostId)}`,
+    `   ${who}: ${nameOf(d.talentId)}`,
+    `   理由: ${REASONS[d.reason].text}${d.detail ? `（${d.detail}）` : ''}${d.note ? `。${d.note}` : ''}`,
+    '',
+  ];
+  const removals = decisions.filter((d) => REASONS[d.reason].outcome === 'remove');
+  const examples = pickExamples(decisions);
+  const toSolo = repairs.filter(
+    (r) => r.before.kind === 'collab' && r.after.kind === 'solo',
+  ).length;
+  return [
+    '間違って登録された同期の、直す前の確認（#336）',
+    ...(complete
+      ? []
+      : ['', '※ 途中で止まった結果です。すべては調べていません。この結果は書き込みに使えません。']),
+    '',
+    `計画の番号: ${id}`,
+    ...about,
+    `外す: ${removals.length}件（動画 ${repairs.length}本。そのうち1人の配信になる動画 ${toSolo}本）`,
+    '',
+    '■ 理由ごとの件数（1件は、1本の動画の1人）',
+    ...countReasons(decisions).flatMap(([reason, count]) => [
+      `${count}件: ${REASONS[reason].text}`,
+      ...countDetails(decisions, reason).map(([detail, n]) => `    うち${n}件: ${detail}`),
+    ]),
+    '',
+    `■ 外す人（${removals.length}件）`,
+    '',
+    ...removals.flatMap((d, i) => entry(d, i + 1, '外す人')),
+    `■ 変えないものの例（${examples.length}件）`,
+    '',
+    ...examples.flatMap((d, i) => entry(d, i + 1, '残す人')),
+  ].join('\n');
+}
