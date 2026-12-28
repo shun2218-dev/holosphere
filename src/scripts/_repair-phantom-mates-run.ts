@@ -4,9 +4,13 @@
  * in, so that tests can run it without a database, a key or the network.
  */
 import { SHARED_CHANNEL } from '@/data/shared-channel';
-import { type GeminiCallBudget, GeminiCallBudgetExceededError } from '@/ingestion/extract';
+import {
+  type GeminiCallBudget,
+  GeminiCallBudgetExceededError,
+  MAX_DESCRIPTION_CHARS,
+} from '@/ingestion/extract';
 import { isExtractionContentFailure, isQuotaExhausted } from '@/ingestion/quarantine';
-import { describeHardCap, hardCapReasonOf } from '@/ingestion/retry';
+import { describeHardCap, HttpError, hardCapReasonOf } from '@/ingestion/retry';
 import {
   type VideoDetails,
   type YouTubeCallBudget,
@@ -16,19 +20,19 @@ import {
 
 import {
   answerNames,
-  applyVetoes,
   type ComparedVideo,
   compareWithNow,
   type Decision,
   descriptionSign,
+  fingerprint,
   hasNicknames,
+  isSoundAnswer,
   type MateRepair,
   matesOn,
   type Reason,
   type RosterTalent,
   type SavedStream,
   titleSign,
-  type Veto,
 } from './_repair-phantom-mates';
 import { type Credits, planRevert } from './_repair-shared-channel';
 
@@ -50,6 +54,18 @@ export const MAX_FAILURES_IN_A_ROW = 3;
 
 // ---- Reading ------------------------------------------------------------------------
 
+/**
+ * Which tables the unqualified names mean here. The address alone doesn't tell: a setting
+ * of the connection or the user can choose another schema with a copy of the same rows.
+ */
+async function readTables(client: DbClient): Promise<string> {
+  const { rows } = await client.query(
+    `SELECT current_database() AS db, 'streams'::regclass::oid::text AS streams,
+            'stream_participants'::regclass::oid::text AS participants`,
+  );
+  return fingerprint([rows[0].db, rows[0].streams, rows[0].participants].join('|'));
+}
+
 export interface Selection {
   talentId: string;
   /** "YYYY-MM-DD" in Japan. It only selects videos, and never decides anything. */
@@ -63,7 +79,7 @@ export interface Selection {
 export async function readSelection(
   client: DbClient,
   { talentId, from }: Selection,
-): Promise<{ streams: SavedStream[]; roster: RosterTalent[] }> {
+): Promise<{ streams: SavedStream[]; roster: RosterTalent[]; tables: string }> {
   await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   try {
     const { rows: roster } = await client.query(
@@ -88,6 +104,7 @@ export async function readSelection(
       [talentId, [...SHARED_CHANNEL.owners], `${from}T00:00:00+09:00`],
     );
     return {
+      tables: await readTables(client),
       roster,
       streams: rows.map((row) => ({ ...row, startedAt: new Date(row.startedAt).toISOString() })),
     };
@@ -147,8 +164,9 @@ export interface PreviewResult {
   stopped: string | null;
 }
 
-const message = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
+/** What failed, without the message: it can have the response body in it. */
+const kindOf = (error: unknown): string =>
+  error instanceof HttpError ? `HTTP ${error.status}` : 'no answer';
 
 /**
  * Decide about every person, cheapest checks first: the title, then the description,
@@ -167,7 +185,7 @@ export async function preview(input: PreviewInput): Promise<PreviewResult> {
     try {
       for (const video of await fetchBatch(ids)) found.set(video.id, video);
     } catch (error) {
-      if (error instanceof YouTubeCallBudgetExceededError) stopped = message(error);
+      if (error instanceof YouTubeCallBudgetExceededError) stopped = error.message;
       else if (youtubeLimitOf(error)) stopped = 'The YouTube quota or rate limit is reached.';
       else {
         for (const id of ids) failed.add(id);
@@ -217,6 +235,7 @@ export async function preview(input: PreviewInput): Promise<PreviewResult> {
           decide(mate, 'gemini-names-them', `${run}回目`);
         }
         asking = asking.filter((o) => !answerNames(answer, o.mate));
+        if (!isSoundAnswer(answer, stream.hostId, roster)) problem = 'gemini-bad-answer';
       } catch (error) {
         const limit = limitReached(error);
         if (limit) {
@@ -229,7 +248,7 @@ export async function preview(input: PreviewInput): Promise<PreviewResult> {
           failures += 1;
           problem = 'gemini-failed';
           if (failures >= MAX_FAILURES_IN_A_ROW) {
-            stopped = `Gemini failed ${failures} times in a row: ${message(error)}`;
+            stopped = `Gemini failed ${failures} times in a row (${kindOf(error)}).`;
           }
         }
       }
@@ -241,7 +260,7 @@ export async function preview(input: PreviewInput): Promise<PreviewResult> {
 }
 
 function limitReached(error: unknown): string | null {
-  if (error instanceof GeminiCallBudgetExceededError) return message(error);
+  if (error instanceof GeminiCallBudgetExceededError) return error.message;
   if (!isQuotaExhausted(error)) return null;
   return `Stopped by Gemini: ${describeHardCap(hardCapReasonOf(error) ?? 'unknown')}`;
 }
@@ -276,12 +295,15 @@ function signOf(
     const reason = titleSign(title, mate, stream.hostId, roster);
     if (reason) return { reason, note: '' };
   }
-  const { generation } = mate;
-  const mates = roster.filter((p) => p.generation === generation && p.id !== stream.hostId);
   const check = (description: string) =>
-    descriptionSign({ ...stream, description }, mate, mates, others);
+    descriptionSign({ ...stream, description }, mate, stream.hostId, roster, others);
   const now = check(video.description);
-  if (now.reason || !stream.description || stream.description === video.description) return now;
+  if (now.reason) return now;
+  // The prompt cuts the description there, so an answer says nothing about the rest.
+  if (video.description.length > MAX_DESCRIPTION_CHARS) {
+    return { reason: 'description-too-long', note: `${video.description.length}文字` };
+  }
+  if (!stream.description || stream.description === video.description) return now;
   const saved = check(stream.description);
   return saved.reason ? saved : now;
 }
@@ -295,20 +317,10 @@ export const usageLines = (youtube: YouTubeCallBudget, gemini: GeminiCallBudget)
 
 type Row = Pick<SavedStream, 'id' | 'title'> & Credits;
 
-/**
- * Lock the videos against other writers, then read them. The lock must be its own
- * statement: one that also read the participants would see them as they were before it
- * waited. NO KEY UPDATE still lets the metrics sweep add rows that point here.
- */
-async function lockAndRead(client: DbClient, ids: string[], lock: boolean): Promise<Row[]> {
-  if (lock) {
-    await client.query(
-      'SELECT id FROM streams WHERE id = ANY($1::text[]) ORDER BY id FOR NO KEY UPDATE',
-      [ids],
-    );
-  }
+/** Read the videos, with the transaction that last wrote each `streams` row. */
+async function readRows(client: DbClient, ids: string[]): Promise<Array<Row & { xmin: string }>> {
   const { rows } = await client.query(
-    `SELECT s.id, s.title, s.host_id AS "hostId", s.kind,
+    `SELECT s.id, s.title, s.host_id AS "hostId", s.kind, s.xmin::text AS xmin,
             ARRAY(SELECT sp.talent_id FROM stream_participants sp
                    WHERE sp.stream_id = s.id ORDER BY sp.talent_id) AS "participantIds"
        FROM streams s
@@ -318,6 +330,39 @@ async function lockAndRead(client: DbClient, ids: string[], lock: boolean): Prom
   );
   return rows;
 }
+
+/**
+ * Keep everyone else from changing these videos and who is on them, until the end. The
+ * full FOR UPDATE matters: with a weaker lock on the video, another job could still add a
+ * participant to it. Locks must be taken before the read, in their own statements: one
+ * that also read would see the rows as they were before it waited.
+ */
+async function lock(client: DbClient, ids: string[]): Promise<void> {
+  await client.query('SELECT id FROM streams WHERE id = ANY($1::text[]) ORDER BY id FOR UPDATE', [
+    ids,
+  ]);
+  await client.query(
+    `SELECT 1 FROM stream_participants WHERE stream_id = ANY($1::text[])
+      ORDER BY stream_id, talent_id FOR UPDATE`,
+    [ids],
+  );
+}
+
+const idsOf = (repairs: readonly MateRepair[]): string[] => repairs.map((r) => r.streamId);
+
+async function checkTables(client: DbClient, tables: string): Promise<void> {
+  if ((await readTables(client)) !== tables) throw new Error('This file is for other tables.');
+}
+
+/** The number of this transaction, which every row it writes will carry. */
+async function transactionOf(client: DbClient): Promise<string> {
+  const { rows } = await client.query('SELECT pg_current_xact_id()::text AS id');
+  return rows[0].id;
+}
+
+/** `xmin` only has the low 32 bits of a transaction's number. */
+const wroteLast = (transaction: string, xmin: string): boolean =>
+  BigInt.asUintN(32, BigInt(transaction)) === BigInt(xmin);
 
 async function begin(client: DbClient, writes: boolean): Promise<void> {
   // Each statement of a run that writes must see what was committed before it (READ
@@ -353,27 +398,33 @@ async function write(client: DbClient, repairs: readonly MateRepair[]): Promise<
   }
 }
 
+/** Look once more before the commit: every video must be exactly as planned. */
+async function checkWritten(client: DbClient, repairs: readonly MateRepair[]): Promise<void> {
+  const { done } = compareWithNow(repairs, await readRows(client, idsOf(repairs)));
+  if (done.length !== repairs.length) {
+    throw new Error('The result is not what was planned, so everything was rolled back.');
+  }
+}
+
+/** Called before the first write, to save the file that leads back. */
+type SaveFirst = (repairs: MateRepair[], transaction: string) => void;
+
 /**
- * Write an approved plan, minus the vetoes, in ONE transaction. It writes nothing at all
- * if any of its videos changed since the preview, or if it was already applied.
- * `beforeWrite` saves the run's file, so there is always a way back.
+ * Write approved changes in ONE transaction. It writes nothing at all if any of the
+ * videos changed since the preview, or if they were already written.
  */
 export async function applyPlan(
   client: DbClient,
-  plan: readonly MateRepair[],
-  vetoes: readonly Veto[],
-  beforeWrite: (repairs: MateRepair[]) => void,
+  repairs: MateRepair[],
+  tables: string,
+  saveFirst: SaveFirst,
 ): Promise<MateRepair[]> {
-  const repairs = applyVetoes(plan, vetoes);
   if (repairs.length === 0) return [];
   await begin(client, true);
   try {
-    const now = await lockAndRead(
-      client,
-      repairs.map(({ streamId }) => streamId),
-      true,
-    );
-    const { changed, done } = compareWithNow(repairs, now);
+    await checkTables(client, tables);
+    await lock(client, idsOf(repairs));
+    const { changed, done } = compareWithNow(repairs, await readRows(client, idsOf(repairs)));
     if (done.length === repairs.length) {
       await client.query('ROLLBACK');
       return [];
@@ -386,8 +437,9 @@ export async function applyPlan(
           'Do another preview and have it reviewed.',
       );
     }
-    beforeWrite(repairs);
+    saveFirst(repairs, await transactionOf(client));
     await write(client, repairs);
+    await checkWritten(client, repairs);
     await client.query('COMMIT');
     return repairs;
   } catch (error) {
@@ -396,27 +448,32 @@ export async function applyPlan(
   }
 }
 
-/** Put back what a run removed, only on videos that are still as it left them. */
+/**
+ * Put back what a run removed, only on videos that nobody wrote since. The run updated
+ * every one of its `streams` rows, so each must still carry its transaction. That is never
+ * so if the run wasn't committed, or if anything has updated the row later.
+ */
 export async function revertRun(
   client: DbClient,
-  applied: readonly MateRepair[],
+  applied: { repairs: readonly MateRepair[]; transaction: string; tables: string },
   writes: boolean,
-  beforeWrite: (reverts: MateRepair[]) => void,
+  saveFirst: SaveFirst,
 ): Promise<{ reverts: MateRepair[]; skipped: string[] }> {
+  const ids = idsOf(applied.repairs);
   await begin(client, writes);
   try {
-    const now = await lockAndRead(
-      client,
-      applied.map(({ streamId }) => streamId),
-      writes,
-    );
-    const plan = planRevert(applied, now);
+    await checkTables(client, applied.tables);
+    if (writes) await lock(client, ids);
+    const now = await readRows(client, ids);
+    const untouched = now.filter(({ xmin }) => wroteLast(applied.transaction, xmin));
+    const plan = planRevert(applied.repairs, untouched);
     if (!writes || plan.reverts.length === 0) {
       await client.query('ROLLBACK');
       return plan;
     }
-    beforeWrite(plan.reverts);
+    saveFirst(plan.reverts, await transactionOf(client));
     await write(client, plan.reverts);
+    await checkWritten(client, plan.reverts);
     await client.query('COMMIT');
     return plan;
   } catch (error) {

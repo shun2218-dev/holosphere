@@ -190,6 +190,14 @@ describe('extractStreamMetadata (title-only fallback on content block)', () => {
     expect(String(fetchMock.mock.calls[0]?.[1]?.body)).toContain(DESCRIPTION);
   });
 
+  it('takes the API key out of an error, also where the response repeats it', async () => {
+    const body = 'bad request: key=test-key, or test-key';
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body, { status: 400 })));
+    const error = await extractStreamMetadata(video, 'pekora', roster, opts).catch((e) => e);
+    expect(String(error)).toContain('bad request');
+    expect(String(error)).not.toContain('test-key');
+  });
+
   it('with stopOnBlock, never asks without the description (#336)', async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(blocked).mockResolvedValueOnce(valid);
     vi.stubGlobal('fetch', fetchMock);

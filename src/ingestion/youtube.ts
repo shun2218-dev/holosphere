@@ -55,8 +55,14 @@ interface VideosListResponse {
 const errMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
-/** Strip an API key from a URL before it ever reaches a log line. */
-const redactKey = (url: string): string => url.replace(/([?&]key=)[^&]+/g, '$1***');
+/** Strip the API key of `url` from it, or from a response body, before it reaches a log line. */
+function redactKey(text: string, url: string): string {
+  const key = new URL(url).searchParams.get('key');
+  return (key ? text.replaceAll(key, '***') : text).replace(
+    /((?:^|[^a-z])key=)[^&\s"'<>]+/gi,
+    '$1***',
+  );
+}
 
 /**
  * Error reasons that mean the project's YouTube quota is spent. It only comes back
@@ -204,7 +210,7 @@ async function fetchJsonOnce<T>(url: string, init?: RequestInit): Promise<T> {
     );
     throw new YouTubeApiError(
       res.status,
-      `HTTP ${res.status} ${res.statusText} — ${redactKey(url)} — ${body.slice(0, 300)}`,
+      `HTTP ${res.status} ${res.statusText} — ${redactKey(url, url)} — ${redactKey(body, url).slice(0, 300)}`,
       retryable,
       limit,
       retryAfterMs,
@@ -446,12 +452,12 @@ async function withTimeLimit<T>(ms: number, work: (signal: AbortSignal) => Promi
 }
 
 /** One `videos.list` call for up to 50 ids: 1 quota unit. Throws when the call fails. */
-async function requestVideoDetails(
+function requestVideoPage(
   batch: string[],
   apiKey: string,
   options: { signal?: AbortSignal } & YouTubeCallOptions,
-): Promise<VideoDetailsResult> {
-  const page = await fetchJson<VideosListResponse>(
+): Promise<VideosListResponse> {
+  return fetchJson<VideosListResponse>(
     youtubeUrl(
       'videos',
       {
@@ -462,7 +468,10 @@ async function requestVideoDetails(
     ),
     options,
   );
+}
 
+/** The usable videos of one page, and how many came without a channel id. */
+function readVideoPage(page: VideosListResponse): VideoDetailsResult {
   const videos: VideoDetails[] = [];
   let failedCount = 0;
   for (const item of page.items ?? []) {
@@ -500,16 +509,20 @@ async function fetchVideoBatches(
   let failedCount = 0;
 
   for (const batch of chunk(videoIds, YT_PAGE_SIZE)) {
+    let page: VideosListResponse;
     try {
-      const result = await requestVideoDetails(batch, apiKey, { signal });
-      videos.push(...result.videos);
-      failedCount += result.failedCount;
+      page = await requestVideoPage(batch, apiKey, { signal });
     } catch (error) {
       failedCount += batch.length;
       console.warn(
         `videos.list failed for a batch of ${batch.length} — skipping it: ${errMessage(error)}`,
       );
+      continue;
     }
+    // Outside the `try`: a page we can't read isn't a failed call, so it throws.
+    const result = readVideoPage(page);
+    videos.push(...result.videos);
+    failedCount += result.failedCount;
   }
 
   return { videos, failedCount };
@@ -531,7 +544,7 @@ export async function fetchVideoDetailsBatch(
       `fetchVideoDetailsBatch: ${videoIds.length} ids exceeds the ${YT_PAGE_SIZE}-id batch limit — chunk before calling`,
     );
   }
-  return (await requestVideoDetails(videoIds, apiKey, options)).videos;
+  return readVideoPage(await requestVideoPage(videoIds, apiKey, options)).videos;
 }
 
 /**

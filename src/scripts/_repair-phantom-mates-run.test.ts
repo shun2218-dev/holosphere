@@ -10,7 +10,12 @@ import {
   YouTubeCallBudgetExceededError,
 } from '@/ingestion/youtube';
 
-import { type MateRepair, planMateRepairs, type SavedStream } from './_repair-phantom-mates';
+import {
+  fingerprint,
+  type MateRepair,
+  planMateRepairs,
+  type SavedStream,
+} from './_repair-phantom-mates';
 import {
   applyPlan,
   type DbClient,
@@ -34,7 +39,13 @@ const ROSTER = TALENTS.map(({ id, name, nameJp, generation, youtubeChannelId }) 
 }));
 
 // An invented description, never a real one.
-const FOOTER = ['Channel links', 'Support them:', 'Tsukumo Sana', '@tsukumosana', 'See you!'];
+const FOOTER = [
+  'Be kind',
+  'Support holoCouncil:',
+  'Tsukumo Sana',
+  'https://twitter.com/tsukumosana',
+  'See you!',
+];
 
 const saved = (n: number, change: Partial<SavedStream> = {}): SavedStream => ({
   id: `v${n}`,
@@ -172,6 +183,36 @@ describe('preview', () => {
   });
 
   it.each([
+    ['without the host', ['unknown']],
+    ['without the host, but with a real person', [FAUNA]],
+    ['with an unknown id', [KRONII, 'unknown']],
+  ])('takes an answer %s for no answer', async (_, answer) => {
+    const ask = vi.fn(async () => answer);
+    const { decisions } = await run({ ask }).result;
+    expect(new Set(decisions.map(({ reason }) => reason))).toEqual(new Set(['gemini-bad-answer']));
+    expect(ask).toHaveBeenCalledTimes(8);
+  });
+
+  it('does not ask about a description that the prompt would cut', async () => {
+    const long = `${details(STREAMS[0]).description}\n${'word '.repeat(800)}`;
+    const fetchBatch = async () =>
+      STREAMS.map((s) => details(s, s.id === 'v0' ? { description: long } : {}));
+    const { ask, result } = run({ fetchBatch });
+    expect(reasons((await result).decisions)).toMatchObject({
+      v0: 'description-too-long',
+      v1: 'removed',
+    });
+    expect(ask).toHaveBeenCalledTimes(14);
+  });
+
+  it('never repeats what a failed response said', async () => {
+    const ask = async () => {
+      throw new HttpError(503, 'body with a secret');
+    };
+    expect((await run({ ask }).result).stopped).not.toContain('secret');
+  });
+
+  it.each([
     ['its limit', new GeminiCallBudgetExceededError(3)],
     ['a spent quota', new HttpError(429, 'per day', undefined, 'daily-quota')],
   ])('stops at %s, and marks everyone it did not finish', async (_, error) => {
@@ -244,43 +285,59 @@ describe('estimate', () => {
 
 type Row = Pick<SavedStream, 'id' | 'title' | 'hostId' | 'kind' | 'participantIds'>;
 
-/** Just enough of Postgres: the statements the tool sends, with a rollback. */
-function fakeDb(rows: Row[], fail?: RegExp) {
-  let live = structuredClone(rows);
-  let snapshot = structuredClone(rows);
+type DbRow = Row & { xmin: string };
+
+/**
+ * Just enough of Postgres: the statements the tool sends, transaction numbers and a
+ * rollback. `onSql` runs before each statement, to act as someone else or to fail.
+ */
+function fakeDb(rows: Row[], onSql: (sql: string, live: DbRow[]) => void = () => undefined) {
+  let live: DbRow[] = rows.map((row) => ({ ...structuredClone(row), xmin: '7' }));
+  let snapshot = structuredClone(live);
   let readOnly = false;
+  // Past 32 bits, because `xmin` only has the low ones.
+  let transaction = BigInt(2 ** 32 + 100);
   const log: string[] = [];
   const client: DbClient = {
     async query(sql, params = []) {
-      log.push(sql.trim().split(/\s+/).slice(0, 2).join(' '));
-      if (fail?.test(sql)) throw new Error('database failure');
+      log.push(sql.replace(/\s+/g, ' ').trim());
+      onSql(sql, live);
       if (sql.startsWith('BEGIN')) {
         readOnly = sql.includes('READ ONLY');
+        transaction += BigInt(1);
         snapshot = structuredClone(live);
-      } else if (sql === 'ROLLBACK') live = snapshot;
+      } else if (sql === 'ROLLBACK') live = structuredClone(snapshot);
       else if (sql === 'COMMIT') snapshot = structuredClone(live);
-      else if (/^\s*(UPDATE|DELETE|INSERT)/.test(sql)) {
+      else if (sql.includes('current_database')) {
+        return { rows: [{ db: 'app', streams: '1', participants: '2' }] };
+      } else if (sql.includes('pg_current_xact_id')) {
+        return { rows: [{ id: String(transaction) }] };
+      } else if (/^\s*(UPDATE|DELETE|INSERT)/.test(sql)) {
         if (readOnly) throw new Error('cannot write in a read-only transaction');
         const row = live.find(({ id }) => id === params[0]);
         if (!row) return { rows: [], rowCount: 0 };
         const before = row.participantIds.length;
-        if (sql.startsWith('UPDATE')) row.kind = params[1] as Row['kind'];
-        else if (sql.startsWith('DELETE')) {
+        if (sql.startsWith('UPDATE')) {
+          row.kind = params[1] as Row['kind'];
+          row.xmin = String(BigInt.asUintN(32, transaction));
+        } else if (sql.startsWith('DELETE')) {
           const gone = params[1] as string[];
           row.participantIds = row.participantIds.filter((id) => !gone.includes(id));
           return { rows: [], rowCount: before - row.participantIds.length };
         } else row.participantIds = [...row.participantIds, ...(params[1] as string[])].sort();
-      } else if (sql.includes('FROM streams')) {
+      } else if (sql.includes('FROM streams s')) {
         const ids = params[0] as string[];
         return { rows: structuredClone(live.filter(({ id }) => ids.includes(id))) };
       }
       return { rows: [], rowCount: 0 };
     },
   };
-  return { client, log, now: () => live };
+  const now = (): Row[] => live.map(({ xmin: _, ...row }) => row);
+  return { client, log, now, live: () => live };
 }
 
 describe('applyPlan and revertRun', () => {
+  const TABLES = fingerprint('app|1|2');
   const rows: Row[] = [
     { id: 'v1', title: 'A', hostId: KRONII, kind: 'collab', participantIds: [KRONII, SANA] },
     { id: 'v2', title: 'B', hostId: KRONII, kind: 'collab', participantIds: [FAUNA, KRONII, SANA] },
@@ -297,43 +354,59 @@ describe('applyPlan and revertRun', () => {
       note: '',
     })),
   );
+  const nothing = () => undefined;
+  /** Apply, and return what the run's file would have. */
+  async function apply(db: ReturnType<typeof fakeDb>) {
+    let transaction = '';
+    const repairs = await applyPlan(db.client, plan, TABLES, (_, id) => {
+      transaction = id;
+    });
+    return { repairs, transaction, tables: TABLES };
+  }
 
   it('writes the plan, leaves its file first, and puts everything back', async () => {
     const db = fakeDb(rows);
     const files: MateRepair[][] = [];
-    const applied = await applyPlan(db.client, plan, [], (repairs) => {
+    let transaction = '';
+    const repairs = await applyPlan(db.client, plan, TABLES, (written, id) => {
       expect(db.now()).toEqual(rows);
-      files.push(repairs);
+      files.push(written);
+      transaction = id;
     });
-    expect(files).toEqual([applied]);
+    expect(files).toEqual([repairs]);
     expect(db.now()).toMatchObject([
       { kind: 'solo', participantIds: [KRONII] },
       { kind: 'collab', participantIds: [FAUNA, KRONII] },
     ]);
-    expect(db.log.indexOf('SELECT id')).toBeLessThan(db.log.indexOf('SELECT s.id,'));
 
-    const shown = await revertRun(db.client, applied, false, () => {
+    const run = { repairs, transaction, tables: TABLES };
+    const shown = await revertRun(db.client, run, false, () => {
       throw new Error('a dry run writes no file');
     });
     expect(shown.reverts).toHaveLength(2);
     expect(db.now()).not.toEqual(rows);
 
-    await revertRun(db.client, applied, true, () => undefined);
+    await revertRun(db.client, run, true, nothing);
     expect(db.now()).toEqual(rows);
+    // The way back works once: what came after it isn't this run's any more.
+    expect((await revertRun(db.client, run, true, nothing)).reverts).toEqual([]);
   });
 
-  it('leaves the vetoed ones alone', async () => {
+  it('locks the videos and their participants, fully, before it reads them', async () => {
     const db = fakeDb(rows);
-    await applyPlan(db.client, plan, [{ streamId: 'v1', talentId: SANA }], () => undefined);
-    expect(db.now()[0]).toEqual(rows[0]);
-    expect(db.now()[1].participantIds).toEqual([FAUNA, KRONII]);
+    await apply(db);
+    const at = (part: string) => db.log.findIndex((sql) => sql.includes(part));
+    expect(db.log.some((sql) => sql.includes('NO KEY UPDATE'))).toBe(false);
+    expect(at('FROM streams WHERE id = ANY($1::text[]) ORDER BY id FOR UPDATE')).toBeGreaterThan(0);
+    expect(db.log[at('FROM stream_participants WHERE')]).toContain('FOR UPDATE');
+    expect(at('FROM stream_participants WHERE')).toBeLessThan(at('FROM streams s'));
   });
 
   it('does nothing the second time', async () => {
     const db = fakeDb(rows);
-    await applyPlan(db.client, plan, [], () => undefined);
+    await apply(db);
     const save = vi.fn();
-    expect(await applyPlan(db.client, plan, [], save)).toEqual([]);
+    expect(await applyPlan(db.client, plan, TABLES, save)).toEqual([]);
     expect(save).not.toHaveBeenCalled();
   });
 
@@ -346,35 +419,68 @@ describe('applyPlan and revertRun', () => {
     const now = [rows[0], { ...rows[1], ...change }];
     const db = fakeDb(now);
     const save = vi.fn();
-    await expect(applyPlan(db.client, plan, [], save)).rejects.toThrow('v2');
+    await expect(applyPlan(db.client, plan, TABLES, save)).rejects.toThrow('v2');
     expect(db.now()).toEqual(now);
     expect(save).not.toHaveBeenCalled();
   });
 
   it('writes nothing when a video is gone, or a part was already applied', async () => {
-    await expect(applyPlan(fakeDb([rows[0]]).client, plan, [], () => undefined)).rejects.toThrow(
-      'v2',
-    );
-    const half = [{ ...rows[0], ...plan[0].after }, rows[1]];
-    await expect(applyPlan(fakeDb(half).client, plan, [], () => undefined)).rejects.toThrow('v1');
+    await expect(apply(fakeDb([rows[0]]))).rejects.toThrow('v2');
+    await expect(apply(fakeDb([{ ...rows[0], ...plan[0].after }, rows[1]]))).rejects.toThrow('v1');
   });
 
-  it('rolls everything back when a write fails', async () => {
-    const db = fakeDb(rows, /^DELETE/);
-    await expect(applyPlan(db.client, plan, [], () => undefined)).rejects.toThrow('failure');
+  it('writes nothing to other tables with the same rows', async () => {
+    const db = fakeDb(rows);
+    await expect(applyPlan(db.client, plan, 'other', nothing)).rejects.toThrow('other tables');
+    const run = { repairs: plan, transaction: '1', tables: 'other' };
+    await expect(revertRun(db.client, run, true, nothing)).rejects.toThrow('other tables');
     expect(db.now()).toEqual(rows);
-    expect(db.log).not.toContain('COMMIT');
   });
 
-  it('puts back only what is still as the run left it', async () => {
-    const db = fakeDb([
-      { ...rows[0], ...plan[0].after },
-      { ...rows[1], participantIds: [KRONII, 'irys'] },
-    ]);
-    const { reverts, skipped } = await revertRun(db.client, plan, true, () => undefined);
+  it('rolls everything back when a write fails, or the result is not as planned', async () => {
+    const failing = fakeDb(rows, (sql) => {
+      if (sql.startsWith('DELETE')) throw new Error('database failure');
+    });
+    await expect(apply(failing)).rejects.toThrow('failure');
+    expect(failing.now()).toEqual(rows);
+
+    // Someone joins a video between the read and the write.
+    const joined = fakeDb(rows, (sql, live) => {
+      if (sql.startsWith('DELETE')) live[0].participantIds = [FAUNA, KRONII, SANA];
+    });
+    await expect(apply(joined)).rejects.toThrow('not what was planned');
+    expect(joined.log).not.toContain('COMMIT');
+  });
+
+  it('does not revert a run that was never committed, even if the videos look the same', async () => {
+    let transaction = '';
+    const db = fakeDb(rows, (sql) => {
+      if (sql === 'COMMIT' && transaction !== '') throw new Error('lost');
+    });
+    const failed = applyPlan(db.client, plan, TABLES, (_, id) => {
+      transaction = id;
+    });
+    await expect(failed).rejects.toThrow('lost');
+    // Later, someone else corrects both videos in the same way.
+    for (const row of db.live()) {
+      row.participantIds = row.participantIds.filter((id) => id !== SANA);
+      row.kind = row.participantIds.length > 1 ? 'collab' : 'solo';
+      row.xmin = '999';
+    }
+    const run = { repairs: plan, transaction, tables: TABLES };
+    const { reverts, skipped } = await revertRun(db.client, run, false, nothing);
+    expect(reverts).toEqual([]);
+    expect(skipped).toEqual(['v1', 'v2']);
+  });
+
+  it('puts back only what nobody wrote since', async () => {
+    const db = fakeDb(rows);
+    const run = await apply(db);
+    db.live()[1].xmin = '999';
+    const { reverts, skipped } = await revertRun(db.client, run, true, nothing);
     expect(reverts.map(({ streamId }) => streamId)).toEqual(['v1']);
     expect(skipped).toEqual(['v2']);
-    expect(db.now()[1].participantIds).toEqual([KRONII, 'irys']);
+    expect(db.now()[1].participantIds).toEqual([FAUNA, KRONII]);
   });
 });
 
@@ -385,6 +491,7 @@ describe('readSelection', () => {
       async query(sql, params) {
         calls.push([sql, params]);
         if (sql.includes('FROM talents')) return { rows: ROSTER };
+        if (sql.includes('current_database')) return { rows: [{ db: 'app' }] };
         if (sql.includes('FROM streams')) {
           return { rows: [{ ...saved(1), startedAt: new Date(saved(1).startedAt) }] };
         }

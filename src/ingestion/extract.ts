@@ -40,7 +40,7 @@ export function resolveGeminiModel(...names: Array<string | undefined>): string 
 }
 
 /** Cap the description so a pathological video can't blow up the request. */
-const MAX_DESCRIPTION_CHARS = 4000;
+export const MAX_DESCRIPTION_CHARS = 4000;
 
 /**
  * A 429 `retryDelay` longer than this means a hard cap (e.g. a per-day quota whose
@@ -174,8 +174,9 @@ const RESPONSE_SCHEMA = {
  */
 export const MAX_OUTPUT_TOKENS = 1024;
 
-/** Strip an API key from a URL before it ever reaches a log line. */
-const redactKey = (url: string): string => url.replace(/([?&]key=)[^&]+/g, '$1***');
+/** Strip an API key from a URL or a response body before it ever reaches a log line. */
+const redactKey = (text: string, key: string): string =>
+  (key ? text.replaceAll(key, '***') : text).replace(/((?:^|[^a-z])key=)[^&\s"'<>]+/gi, '$1***');
 
 /**
  * Build the extraction prompt. `roster` maps talent id → display name; the model
@@ -419,7 +420,7 @@ async function requestExtraction(
           !hardCap && retrySeconds !== undefined ? Math.ceil(retrySeconds * 1000) : undefined;
         throw new HttpError(
           res.status,
-          `Gemini HTTP ${res.status} ${res.statusText} — ${redactKey(url)} — ${body.slice(0, 200)}`,
+          `Gemini HTTP ${res.status} ${res.statusText} — ${redactKey(url, apiKey)} — ${redactKey(body, apiKey).slice(0, 200)}`,
           retryAfterMs,
           // Classify here, where the WHOLE body is still in hand — the message
           // only carries its first 200 chars (#276).

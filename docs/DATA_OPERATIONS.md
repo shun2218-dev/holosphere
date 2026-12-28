@@ -85,9 +85,12 @@ npx tsx src/scripts/repair-shared-channel.ts --revert <apply file>
 
 外すのは、次の3つがそろった人だけです。
 
-1. 題名に名前（愛称も）がなく、グループやコラボを表す言葉も、ほかのタレントの名前もない。
-2. 説明文に名前がないか、同じ配信者のほかの動画でもくり返される定型文の中にだけある。定型文と見なすのは、日付の近い対象動画（最大20本）のうち5本以上、かつ半分以上に、14日以上にわたって、前後を含む3行以上がまったく同じ形であるときだけです。定型文ではない行に、グループやコラボを表す言葉があれば外しません。
-3. 取り込みと同じ指示で Gemini に2回聞き、2回とも出演者に入らない。
+1. 題名に名前（愛称も）がなく、グループやコラボを表す言葉も、ほかのタレントの名前（どの期でも、愛称も）もない。
+2. 説明文に名前がないか、同じ配信者のほかの動画でもくり返される、**リンクの一覧の中にだけ**ある。
+   - くり返しと見なすのは、日付の近い対象動画（最大20本）のうち5本以上、かつ半分以上に、14日以上にわたって、続いた3行以上がまったく同じ形であるときだけです。
+   - 名前の上に「Support …」「リンク」など、リンクの一覧だとはっきり分かる見出しがあり、名前のすぐ下にその人のページへのリンクがあり、見出しの1行上からそこまでが、くり返されている必要があります。見出しが分からない、動画ごとに違う、「メンバー」や「今日の」などが入っている、のどれかなら外しません。
+   - そのほかの行に、グループやコラボを表す言葉か、ほかのタレントの名前があれば外しません。ゲストなどを表す言葉は、くり返される行にあっても外しません。
+3. 取り込みと同じ指示で Gemini に2回聞き、2回とも出演者に入らない。答えに配信者がいない、名簿にない人がいる、説明文が4,000文字を超えて Gemini が最後まで読めない、のどれかなら外しません。
 
 見つからない、非公開、ブロックされた、失敗した、判断できない、のどれかなら変えません。Gemini が説明文つきの質問をブロックしたときも、説明文なしで聞き直さず、変えません。
 
@@ -95,15 +98,18 @@ npx tsx src/scripts/repair-shared-channel.ts --revert <apply file>
 
 ```bash
 # 1. Approval: read production. Counts only; asks neither YouTube nor Gemini, writes nothing.
+#    Note the number of Gemini requests it shows: step 2 needs it.
 npx tsx src/scripts/repair-phantom-mates.ts --env .env.production
 
 # 2. Approval: read production, and use YouTube and Gemini. Writes only local files.
-npx tsx src/scripts/repair-phantom-mates.ts --env .env.production --preview
+#    <n>: the number from step 1, plus about 20% for retries.
+npx tsx src/scripts/repair-phantom-mates.ts --env .env.production --preview --max-gemini <n>
 
 # 3. No command: read phantom-mates-plan.….txt. Put whoever must stay in
 #    phantom-mates-veto.txt, one a line: "<video id>" or "<video id> <talent id>".
 
-# 4. Approval: write to production. Exactly the reviewed plan, minus the veto list:
+# 4. Approval: write to production. Exactly the reviewed plan, minus the veto list.
+#    The plan number it shows must be the one at the top of the list from step 3:
 npx tsx src/scripts/repair-phantom-mates.ts --env .env.production \
   --apply phantom-mates-plan.<…>.json --veto phantom-mates-veto.txt
 
@@ -112,12 +118,12 @@ npx tsx src/scripts/repair-phantom-mates.ts --env .env.production --revert phant
 npx tsx src/scripts/repair-phantom-mates.ts --env .env.production --revert phantom-mates-apply.<…>.json --write
 ```
 
-残したい人がいなければ、`--veto` を付けずに実行します。一覧に、計画にない動画や人が書かれていると、書きまちがいと見て止まります。
+残したい人がいなければ、`--veto` を付けずに実行します。一覧に、計画にない動画や人が書かれていると、書きまちがいと見て止まります。だれも書かれていない一覧や、空の `--veto` でも止まります。
 
-- **上限:** YouTube は50単位（`--max-youtube`）、Gemini は1,000回（`--max-gemini`）で、再試行も数えます。上限か割り当てに達すると止まります。そのときのファイルは名前に `PARTIAL-not-for-apply` が付き、`--apply` に渡しても断られます。
-- **書き込み:** 1つのトランザクションで書きます。題名、配信者、参加者、`kind` のどれかがプレビューのあとで1本でも変わっていたら、何も書かずに止まります。配信者だけが残る動画は `solo` になります。
-- **元に戻す:** 書き込む前に、変更の前と後の値を `phantom-mates-apply.….json` に残します。`--revert` は、直したときのままの動画だけを戻します。
-- **ファイル:** `phantom-mates-*` は `.gitignore` に入っています。説明文も、データベースのホスト名も入れません。画面にもホスト名は出しません。
+- **上限:** YouTube は50単位（`--max-youtube`）、Gemini は1,000回（`--max-gemini`）で、再試行も数えます。Gemini には、題名と説明文で決まらなかった動画1本につき2回聞きます。手順1の回数が1,000に近いか超えるときは、`--max-gemini` を上げます。足りないと途中で止まり、使った分はむだになります。上限か割り当てに達すると止まります。そのときのファイルは名前に `PARTIAL-not-for-apply` が付き、`--apply` に渡しても断られます。
+- **書き込み:** 1つのトランザクションで書きます。その間は、ほかの処理がその動画と参加者を変えられません。オーナーが見た一覧と中身が違う計画、あとから書きかえられた計画、別のデータベースやテーブルの計画は断ります。題名、配信者、参加者、`kind` のどれかがプレビューのあとで1本でも変わっていたら、何も書かずに止まります。配信者だけが残る動画は `solo` になります。
+- **元に戻す:** 書き込む前に、変更の前と後の値を `phantom-mates-apply.….json` に残します。このファイルはあとから変えません。`--revert` は、その実行が最後に書いた行だけを戻します。書き込みが完了しなかったときや、あとで `streams` の行が更新された動画（タグの正規化なども含む）は、そのまま残して一覧に出します。
+- **ファイル:** `phantom-mates-*` は `.gitignore` に入っています。説明文も、データベースのホスト名も入れません。画面にも、ホスト名、IP アドレス、API の返事の中身は出しません。
 - タレントごとの数などは、次の夜の集計で変わります。
 - ほかの期に使うときは `--talent` と `--from` で選びます。愛称の一覧（`_phantom-mate-names.ts`）にない人は、外しません。
 

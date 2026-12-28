@@ -923,6 +923,12 @@ describe('fetchVideoUploaders', () => {
     expect(String(error)).toContain('quotaExceeded');
     expect(String(error)).not.toContain('secret-key');
 
+    const echo = { ...response, text: async () => 'bad request: key=secret-key, or secret-key' };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(echo));
+    const echoed = await fetchVideoUploaders(['v0'], 'secret-key').catch((e: Error) => e);
+    expect(String(echoed)).toContain('bad request');
+    expect(String(echoed)).not.toContain('secret-key');
+
     await expect(fetchVideoUploaders(Array(51).fill('v'), 'key')).rejects.toThrow('batch limit');
   });
 });
@@ -985,6 +991,12 @@ describe('fetchVideoDetails', () => {
 
     expect(result.videos.map((video) => video.id)).toEqual(found);
     expect(result.failedCount).toBe(0);
+  });
+
+  it('throws on an item it cannot read, instead of losing the whole batch quietly', async () => {
+    const broken = { ...item('v1'), snippet: { ...item('v1').snippet, title: 123 } };
+    stubFetch({ ok: true, json: async () => ({ items: [item('v0'), broken] }) });
+    await expect(fetchVideoDetails(['v0', 'v1'], 'key')).rejects.toThrow(TypeError);
   });
 
   it('counts a video without a channel id as failed, and never returns it (#583)', async () => {
