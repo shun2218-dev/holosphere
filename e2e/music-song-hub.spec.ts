@@ -118,4 +118,11 @@ test('the picture, the backdrop and the button are one video, whatever the list 
     heroes.push(id);
   }
   expect(new Set(heroes).size).toBe(1);
+
+  // A search for its name finds it first, with the same video.
+  const name = (await page.getByTestId('song-hub-title').textContent()) ?? '';
+  await page.goto(`/en/music?q=${encodeURIComponent(name)}`);
+  await expect(
+    page.getByTestId('song-match-link').getByTestId(`video-art-${heroes[0]}`),
+  ).toBeVisible();
 });

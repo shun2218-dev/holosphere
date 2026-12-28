@@ -16,7 +16,7 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 - **A song's page shows one large picture** (#616): the music video of an original, or for a song
   with only covers the video of whoever posted it first. Before, Shorts came first, and a song with
   many videos had a wall of pictures. The backdrop, the button and the summary are about the same
-  video.
+  video, and the song a search finds shows it too. The home page is as before.
 
 ## [1.34.0] - 2026-12-28
 

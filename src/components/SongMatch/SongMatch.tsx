@@ -11,7 +11,8 @@ export interface SongMatchData {
   summary: string;
   /** Localized first post, e.g. "最初は天音かなた、2023年5月15日". */
   first: string | null;
-  art: readonly { videoId: string; vertical: boolean }[];
+  /** From `heroArtOf`: the picture at the top of the song's page. */
+  art: { videoId: string; vertical: boolean } | null;
 }
 
 export interface SongMatchProps {
@@ -48,19 +49,20 @@ export function SongMatch({ song, others = [], othersLabel }: SongMatchProps) {
             {song.first ? <p className="text-muted">{song.first}</p> : null}
           </div>
         </div>
-        {song.art.length > 0 ? (
-          <span className="flex h-[124px] shrink-0 overflow-hidden rounded-lg md:h-64 md:max-w-[60%]">
-            {song.art.map((art) => (
-              <span
-                key={art.videoId}
-                className={cn(
-                  'relative h-full min-w-0',
-                  art.vertical ? 'aspect-[9/16]' : 'aspect-video',
-                )}
-              >
-                <VideoArt videoId={art.videoId} shape="fill" eager />
-              </span>
-            ))}
+        {song.art ? (
+          <span
+            className={cn(
+              'block shrink-0',
+              // A Short is about as tall as the others are on a PC.
+              song.art.vertical ? 'w-[200px] md:w-[180px]' : 'w-full md:w-[46%]',
+            )}
+          >
+            <VideoArt
+              videoId={song.art.videoId}
+              shape={song.art.vertical ? 'tall' : 'wide'}
+              size="lg"
+              eager
+            />
           </span>
         ) : null}
       </Link>

@@ -3,9 +3,9 @@ import { expect, within } from 'storybook/test';
 
 import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { formatMusicDate } from '@/components/VideoCard/VideoCard';
-import { heroWatchLabel, pickSongHero } from '@/domain/song/song-hero';
+import { heroArtOf, heroWatchLabel, pickSongHero } from '@/domain/song/song-hero';
 import { buildSongSummary } from '@/domain/summary/song-summary';
-import { isShorts, type MusicVideo } from '@/domain/video/music';
+import type { MusicVideo } from '@/domain/video/music';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 import { videoOwnerNames } from '@/i18n/talent-name';
@@ -59,7 +59,7 @@ function propsOf(name: string, videos: MusicVideo[], lang: 'ja' | 'en' = 'ja'): 
       },
       lang,
     ),
-    art: hero && { videoId: hero.id, vertical: isShorts(hero) },
+    art: heroArtOf(hero),
     watch: hero && {
       videoId: hero.id,
       label: heroWatchLabel(hero, videos, dict.music.songHub, nameOf),

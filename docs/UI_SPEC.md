@@ -389,7 +389,12 @@ it from every video of the song, so a filter or an order never changes it.
   button below it. A Short stays vertical. It loads `maxresdefault` (1280px) straight away and falls
   back to smaller files in the same box.
 
-The home page and the search still choose with `pickSongArt`, Shorts first.
+**The song a search finds** (`SongMatch`) shows the same video, from the same function, also as one
+whole picture: 46% of the row beside the text from `md`, and the full width under it on a phone. A
+Short stays vertical, 180px wide on a PC and 200px on a phone. Its text still names the first post.
+
+**The home page is different, by the owner's decision (2026-12-28):** each song there shows three
+pictures, chosen by `pickSongArt`, Shorts first.
 
 ### 1.5 Japanese wording (#531)
 

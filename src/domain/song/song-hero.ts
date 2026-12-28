@@ -1,6 +1,6 @@
 /**
  * The one video a song's page is about (#616): its picture, backdrop, button and summary
- * all use it. An original shows its music video, and a song with only covers the video of
+ * all use it, and so does the song a search finds. An original shows its music video, and a song with only covers the video of
  * whoever posted it first.
  */
 
@@ -69,6 +69,11 @@ export function pickSongHero(videos: readonly MusicVideo[]): MusicVideo | null {
     (video) => isNormal(video) && videoOwnerIds(video).some((id) => owners.includes(id)),
   );
   return pioneerOf(theirs) ?? first;
+}
+
+/** The hero's picture, for the song's page and the search. A Short keeps its vertical shape. */
+export function heroArtOf(hero: MusicVideo | null): { videoId: string; vertical: boolean } | null {
+  return hero && { videoId: hero.id, vertical: isShorts(hero) };
 }
 
 /** What the button says: it calls the hero the first video only when it is. */

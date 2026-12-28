@@ -25,7 +25,7 @@ import { livePath } from '@/domain/live/live-url';
 import type { SongLive } from '@/domain/live/song-lives';
 import { crossBranchOf } from '@/domain/song/cross-branch';
 import { anniversaryBadges } from '@/domain/song/song-anniversary';
-import { heroWatchLabel, pickSongHero } from '@/domain/song/song-hero';
+import { heroArtOf, heroWatchLabel, pickSongHero } from '@/domain/song/song-hero';
 import { collectSongHub, hubVideos, type SongHub } from '@/domain/song/song-hub';
 import { songKeyFromTag, songKeySegment, tagFromSongKey } from '@/domain/song/song-key';
 import { parseSongHubSearchParams, type SongHubView, songHubHref } from '@/domain/song/song-url';
@@ -258,7 +258,7 @@ async function SongHubContent({
   // Facts about the whole song: the filters and the order never change them.
   // The picture, the backdrop, the button and the summary are all about this one (#616).
   const hero = pickSongHero(group);
-  const heroArt = hero ? { videoId: hero.id, vertical: isShorts(hero) } : null;
+  const heroArt = heroArtOf(hero);
   // The whole song's numbers, as the buttons, the first video's card and the views
   // order show them (#445).
   const summary = buildSongSummary(

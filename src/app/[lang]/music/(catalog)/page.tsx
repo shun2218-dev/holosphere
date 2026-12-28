@@ -19,10 +19,10 @@ import { getMusicCatalog, getMusicRankings, getTalents } from '@/db/queries';
 import { JAPAN_TIME_ZONE } from '@/domain/japan-year';
 import { primarySongKeyOf } from '@/domain/song/cover-counts';
 import { anniversaryBadges } from '@/domain/song/song-anniversary';
+import { heroArtOf, pickSongHero } from '@/domain/song/song-hero';
 import { collectSongHub, firstPostOf, hubVideos } from '@/domain/song/song-hub';
 import { buildPassedDownRows, passedDownSongs } from '@/domain/song/song-ranking';
 import { searchSongKeys, videoIdsOfSongs } from '@/domain/song/song-search';
-import { pickSongArt } from '@/domain/song/song-stage';
 import { groupSongs } from '@/domain/song/song-tags';
 import { songHubHref } from '@/domain/song/song-url';
 import { currentRisingSongs } from '@/domain/song/stored-songs';
@@ -80,7 +80,6 @@ const MOBILE_BOARD_SIZE = 3;
 const MAX_VISIBLE_SINGERS = 3;
 /** The large song match plus the links beside it. */
 const SONG_MATCHES = 6;
-const SONG_MATCH_ART = 5;
 const TALENT_MATCHES = 8;
 
 /** The day in Japan, like the cards (#309). */
@@ -227,10 +226,8 @@ async function MusicCatalog({
         name: videoOwnerNames(firstVideo, nameOf, locale),
         date: formatMusicDay(firstVideo.startedAt, locale),
       }),
-      art: pickSongArt(songVideos, SONG_MATCH_ART).map(({ videoId, vertical }) => ({
-        videoId,
-        vertical,
-      })),
+      // The same video as at the top of the song's page (#616).
+      art: heroArtOf(pickSongHero(songVideos)),
     };
   }
   const talentMatches = filter.q?.trim()
@@ -366,7 +363,7 @@ async function MusicCatalog({
   });
 
   const backdrop =
-    songMatch?.art[0] ??
+    songMatch?.art ??
     (items[0] ? { videoId: items[0].id, vertical: isShorts(items[0]) } : undefined);
 
   return (
