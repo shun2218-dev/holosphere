@@ -57,7 +57,7 @@ describe('NavProgress', () => {
       }),
     );
     expect(screen.getByTestId('nav-progress')).toHaveAttribute('data-state', 'shown');
-    // The new page's skeleton is not dimmed.
+    // The new page is not dimmed.
     expect(document.documentElement).not.toHaveAttribute('data-nav-pending');
 
     act(() => loaded());

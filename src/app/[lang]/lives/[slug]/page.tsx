@@ -1,7 +1,5 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { Suspense } from 'react';
-
 import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { type CastMember, LiveCast } from '@/components/LiveCast/LiveCast';
 import { LiveHeader } from '@/components/LiveHeader/LiveHeader';
@@ -12,9 +10,9 @@ import {
   type SetlistSong,
 } from '@/components/LiveSetlist/LiveSetlist';
 import type { LivePerson } from '@/components/LiveTimeline/LiveTimeline';
+import { PageSuspense } from '@/components/PageLoading/PageSuspense';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
-import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { LIVE_SETLISTS } from '@/data/live-setlists';
 import { RELEASED_SHOW_NUMBERS } from '@/data/live-show-numbers';
 import { LIVES } from '@/data/lives';
@@ -155,9 +153,9 @@ export default async function LivePage({ params, searchParams }: PageProps) {
             labels={t.schedule}
           />
         ) : null}
-        <Suspense fallback={<div className="min-h-dvh" aria-busy="true" {...loadingPlaceholder} />}>
+        <PageSuspense>
           <CastAndSetlist live={live} locale={locale} dict={dict} searchParams={searchParams} />
-        </Suspense>
+        </PageSuspense>
         <Sources live={live} locale={locale} labels={t.sources} />
       </main>
     </TalentTheme>

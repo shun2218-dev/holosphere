@@ -1,10 +1,9 @@
 /**
  * The mark on every placeholder that holds a page's place while its data streams in:
- * each `<Suspense>` fallback and each `loading.tsx` inside `<main>` (#497). With
- * Cache Components the new route commits at once with its static shell, and the
- * data arrives into these placeholders; the bar at the top (`NavProgress`) keeps
- * going until none is left in `<main>`. `loading-placeholder.test.ts` finds a
- * fallback without it.
+ * each `<Suspense>` fallback inside `<main>` (#497). The bar at the top (`NavProgress`)
+ * keeps going until none is left in `<main>`. They show only on a first visit
+ * (`PageSuspense`, #618). `loading-placeholder.test.ts` finds a fallback without the
+ * mark, or one a navigation would show.
  *
  * Spread it on the placeholder's outermost element: `<div {...loadingPlaceholder}>`.
  */

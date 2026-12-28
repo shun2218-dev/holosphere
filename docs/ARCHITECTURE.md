@@ -90,14 +90,14 @@ GET /en/talents/pekora
   ├─ proxy (src/proxy.ts)         locale already present → pass through
   ├─ generateMetadata             getTalentPageData() + getTalentMilestones()
   │
-  └─ TalentAnalyticsPage          Server Component, renders a <Suspense> shell
+  └─ TalentAnalyticsPage          Server Component, checks the id, renders <PageSuspense>
       └─ TalentAnalytics (async)  request-bound: reads params.talentId
           ├─ getTalents()                   the roster; an unknown id stops here (notFound)
           ├─ Promise.all, for the top of the page:
           │    getTalentPageData(id, locale)  profile, category trends, direction
           │    getTalentMusic(id)             the songs and pictures to show
           │    getTalentRecentStreams(id)     a picture for someone without music
-          └─ further down, each in its own <Suspense>:
+          └─ further down, read side by side:
                recent videos, replay, milestones, growth, devotion, most-loved video
 ```
 
@@ -129,7 +129,8 @@ Decisions the page keeps:
   The music sub-view, the pair page, the branch page and the song hub do the same.
 - **Request-bound data under `<Suspense>`.** The data-bearing work lives under a
   Suspense boundary, because it waits for the request (`connection()`, for "today"):
-  the page ships its frame and streams the talent content.
+  the page ships the site header and streams the talent content. Every page uses the same
+  boundary, `PageSuspense`, once: [`UI_SPEC.md`](./UI_SPEC.md) §1.7 (#618).
 - **No N+1 queries.** Each read runs a small, fixed number of queries. Participants are
   loaded with their streams.
 - **Lean client payload.** Client components receive small

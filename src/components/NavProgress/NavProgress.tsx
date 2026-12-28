@@ -32,8 +32,9 @@ const serverCommitted = () => false;
  * The bar, driven by `navProgress`. It is idle in the server's HTML and until a
  * navigation starts, so without JavaScript nothing shows. While it is shown and the
  * new route has not committed, the page being left dims (`html[data-nav-pending]`),
- * but not the nav. Once it has committed, the new page's placeholders are what is
- * shown, and dimming them would say nothing: only the bar goes on (#497).
+ * but not the nav. The route commits once its data has arrived (`PageSuspense`, #618),
+ * so the bar ends with it. Should a placeholder still be in the new page, only the bar
+ * goes on: dimming a placeholder would say nothing (#497).
  *
  * It reads no request data, so it needs no Suspense boundary and hydrates with the
  * layout's shell, before any link can be clicked.

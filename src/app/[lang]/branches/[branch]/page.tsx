@@ -1,16 +1,14 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { Suspense } from 'react';
-
 import {
   type BranchMemberItem,
   BranchMembers,
   headingWithCount,
 } from '@/components/BranchMembers/BranchMembers';
 import { type BranchStat, BranchStats } from '@/components/BranchStats/BranchStats';
+import { PageSuspense } from '@/components/PageLoading/PageSuspense';
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { Card } from '@/components/ui/Card';
-import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SummaryText } from '@/components/ui/SummaryText';
@@ -95,17 +93,9 @@ export default async function BranchPage({ params }: PageProps) {
   const { branch } = await params;
   if (!parseBranchParam(branch)) return <NotFound />;
   return (
-    <Suspense
-      fallback={
-        <PageContainer gap="md" aria-busy="true" {...loadingPlaceholder}>
-          <div className="h-5 w-40 animate-pulse rounded bg-white/10 motion-reduce:animate-none" />
-          <div className="h-10 w-72 animate-pulse rounded bg-white/10 motion-reduce:animate-none" />
-          <div className="h-64 animate-pulse rounded-2xl bg-white/[0.04] motion-reduce:animate-none" />
-        </PageContainer>
-      }
-    >
+    <PageSuspense as="main">
       <BranchContent params={params} />
-    </Suspense>
+    </PageSuspense>
   );
 }
 

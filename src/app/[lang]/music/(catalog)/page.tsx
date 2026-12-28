@@ -1,16 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Suspense } from 'react';
 
 import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { MusicFacetBar } from '@/components/MusicFacetBar/MusicFacetBar';
 import { MusicGrid, type MusicGridShortcut } from '@/components/MusicGrid/MusicGrid';
 import { MusicPagination } from '@/components/MusicPagination/MusicPagination';
 import { MusicSearchForm } from '@/components/MusicSearchForm/MusicSearchForm';
+import { PageSuspense } from '@/components/PageLoading/PageSuspense';
 import { SongMatch, type SongMatchData } from '@/components/SongMatch/SongMatch';
 import { SongRankingCard, type SongRankingRow } from '@/components/SongRankingCard/SongRankingCard';
 import { TalentMatches } from '@/components/TalentMatches/TalentMatches';
-import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { PageContainer } from '@/components/ui/PageContainer';
 import type { VideoCardData } from '@/components/VideoCard/VideoCard';
 import { ROSTER_ORDER } from '@/data/roster-order';
@@ -121,24 +120,9 @@ export default async function MusicPage({ params, searchParams }: PageProps) {
         ])}
       />
       <h1 className="sr-only">{dict.music.title}</h1>
-      <Suspense
-        fallback={
-          <div className="flex flex-col gap-6" aria-busy="true" {...loadingPlaceholder}>
-            <div className="h-[72px] animate-pulse border-accent border-b-2 bg-white/5 motion-reduce:animate-none" />
-            <div className="h-24 animate-pulse rounded-2xl bg-white/[0.04] motion-reduce:animate-none" />
-            <div className="grid gap-5 md:grid-cols-3">
-              {['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id) => (
-                <div
-                  key={id}
-                  className="h-[84px] animate-pulse rounded-lg bg-surface md:aspect-video md:h-auto motion-reduce:animate-none"
-                />
-              ))}
-            </div>
-          </div>
-        }
-      >
+      <PageSuspense>
         <MusicCatalog locale={locale} dict={dict} searchParams={searchParams} />
-      </Suspense>
+      </PageSuspense>
     </PageContainer>
   );
 }
@@ -376,7 +360,12 @@ async function MusicCatalog({
     <div className="flex flex-col gap-10">
       {backdrop ? <Backdrop art={[backdrop]} /> : null}
       <div>
-        <MusicSearchForm lang={locale} filter={filter} labels={dict.music.search} />
+        <MusicSearchForm
+          lang={locale}
+          filter={filter}
+          labels={dict.music.search}
+          result={fillTemplate(dict.music.results.videos, { count: number.format(totalCount) })}
+        />
         {/* The sibling collection: this page lists videos, that one lists the
             songs they are versions of (docs/OOUI_MODEL.md §3.2). */}
         <Link

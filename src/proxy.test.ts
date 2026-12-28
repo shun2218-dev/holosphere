@@ -2,6 +2,9 @@ import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server';
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { songKeyFromTag, songKeySegment } from '@/domain/song/song-key';
+import { SYNONYM_GROUPS } from '@/ingestion/tags';
+
 import { config, proxy } from './proxy';
 
 const USER = 'designer';
@@ -129,6 +132,10 @@ describe('another spelling of a known tag (#383)', () => {
     expect(proxy(request('/ja/tags/Corpse%20Party%202'))).toBeUndefined();
     expect(proxy(request('/ja/tags/Prey%20(2017)'))).toBeUndefined();
     expect(proxy(request('/ja/tags'))).toBeUndefined();
+    // Not a locale: only the locale redirect.
+    expect(proxy(request('/fr/tags/tetris99'))?.headers.get('location')).toBe(
+      'http://localhost/en/fr/tags/tetris99',
+    );
     expect(proxy(request('/ja/tags/%E0%A4'))).toBeUndefined(); // malformed: left to the page
   });
 });
@@ -159,7 +166,7 @@ describe('retired /{lang}/music/talents/{id}', () => {
   it('leaves the surviving music routes alone', () => {
     expect(proxy(request('/en/music'))).toBeUndefined();
     expect(proxy(request('/en/music/songs'))).toBeUndefined();
-    expect(proxy(request('/en/music/songs/phony'))).toBeUndefined();
+    expect(proxy(request('/en/music/songs/stellar-stellar'))).toBeUndefined();
     // Not the retired shape: an extra segment below the talent.
     expect(proxy(request('/en/music/talents/sora/extra'))).toBeUndefined();
   });
@@ -219,5 +226,44 @@ describe('proxy — matcher', () => {
 
   it('still runs on the pages', () => {
     for (const url of ['/', '/ja', '/ja/talents', '/xx']) expect(runs(url)).toBe(true);
+  });
+});
+
+describe('another spelling of a known song (#200, #618)', () => {
+  const songUrl = (key: string) => `/ja/music/songs/${encodeURIComponent(key)}`;
+
+  it("answers with a 308 to the song's own key, keeping the query", () => {
+    const res = proxy(request('/ja/music/songs/phony?sort=views'));
+    expect(res?.status).toBe(308);
+    expect(res?.headers.get('location')).toBe(`http://localhost${songUrl('フォニイ')}?sort=views`);
+  });
+
+  it("leaves a song's own key, an unknown key and a malformed one to the page", () => {
+    expect(proxy(request(songUrl('フォニイ')))).toBeUndefined();
+    expect(proxy(request('/ja/music/songs/no-such-song'))).toBeUndefined();
+    expect(proxy(request('/ja/music/songs/%E0%A4'))).toBeUndefined();
+  });
+
+  it('leaves an unsupported locale to the locale redirect', () => {
+    expect(proxy(request('/fr/music/songs/phony'))?.headers.get('location')).toBe(
+      'http://localhost/en/fr/music/songs/phony',
+    );
+  });
+
+  it('never redirects twice', () => {
+    let redirects = 0;
+    for (const { canonical, aliases } of SYNONYM_GROUPS) {
+      for (const tag of [canonical, ...aliases]) {
+        const key = songKeyFromTag(tag);
+        const location = proxy(request(`/ja/music/songs/${songKeySegment(key)}`))?.headers.get(
+          'location',
+        );
+        if (!location) continue;
+        redirects += 1;
+        const { pathname } = new URL(location);
+        expect(proxy(request(pathname)), `${tag} → ${pathname}`).toBeUndefined();
+      }
+    }
+    expect(redirects).toBeGreaterThan(0);
   });
 });

@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
-import { cache, Suspense } from 'react';
+import { cache } from 'react';
 
 import { Backdrop } from '@/components/Backdrop/Backdrop';
 import {
   CrossBranchCovers,
   type CrossBranchGroupView,
 } from '@/components/CrossBranchCovers/CrossBranchCovers';
+import { PageSuspense } from '@/components/PageLoading/PageSuspense';
 import { SongHero } from '@/components/SongHero/SongHero';
 import { type SongLiveItem, SongLives } from '@/components/SongLives/SongLives';
 import {
@@ -14,7 +15,6 @@ import {
   SongVideos,
   shownSongVideos,
 } from '@/components/SongVideos/SongVideos';
-import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { formatMusicDate } from '@/components/VideoCard/VideoCard';
 import { getMusicCatalog, getTalents } from '@/db/queries';
@@ -202,25 +202,9 @@ export default async function SongHubPage({ params, searchParams }: PageProps) {
   const resolved = await resolveSongHub(songKey);
   if (!resolved) return <NotFound />;
   return (
-    <Suspense
-      fallback={
-        <PageContainer gap="md" aria-busy="true" {...loadingPlaceholder}>
-          <div className="h-5 w-40 animate-pulse rounded bg-white/10 motion-reduce:animate-none" />
-          <div className="h-10 w-72 animate-pulse rounded bg-white/10 motion-reduce:animate-none" />
-          <div className="h-11 w-96 max-w-full animate-pulse bg-white/5 motion-reduce:animate-none" />
-          <div className="flex flex-col gap-4">
-            {['a', 'b', 'c'].map((id) => (
-              <div
-                key={id}
-                className="h-32 animate-pulse rounded-2xl border border-white/10 bg-white/[0.03] motion-reduce:animate-none"
-              />
-            ))}
-          </div>
-        </PageContainer>
-      }
-    >
+    <PageSuspense as="main">
       <SongHubContent params={params} searchParams={searchParams} resolved={resolved} />
-    </Suspense>
+    </PageSuspense>
   );
 }
 
@@ -240,7 +224,8 @@ async function SongHubContent({
 
   // An alias URL is served at its canonical address instead (#200): one hub,
   // one public URL — search engines and shared links converge on the
-  // canonical key. 308 keeps the view params via `songHubHref`.
+  // canonical key. The proxy does this first, as a real 308; no link on the site has an
+  // alias. This stays for a request that didn't go through it.
   if (key !== requestedKey) {
     permanentRedirect(songHubHref(locale, key, view));
   }
