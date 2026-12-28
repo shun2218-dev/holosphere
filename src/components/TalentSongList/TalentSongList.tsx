@@ -1,5 +1,6 @@
 'use client';
 
+import Form from 'next/form';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -88,6 +89,8 @@ export interface TalentSongListProps {
     submit: string;
     /** Names the × that empties the box. */
     clearText: string;
+    /** What the search found, read out when it changes. */
+    result?: string;
   };
   columns: { song: string; views: string; gain: string; milestone: string };
   /** 「この7日」 after a phone row's gain, and what 「—」 reads out as. */
@@ -116,7 +119,7 @@ const FOCUS =
 
 /**
  * A talent's songs (#428), one tab at a time. The tabs, chips, sort and search are
- * links and a GET form, so the URL holds the view; they stick to the top while the
+ * links and a GET form (`next/form`), so the URL holds the view; they stick to the top while the
  * list scrolls, and stay mounted when the view changes, so focus stays on them.
  * The rows below start over with each view (see {@link SongRows}).
  */
@@ -147,9 +150,10 @@ export function TalentSongList({
   // One form in the tab row on a PC, and one below it on a phone, opened by the
   // search button. Only one of them is ever displayed.
   const searchForm = (phone: boolean) => (
-    <form
+    <Form
       action={search.action}
-      method="get"
+      // Stay at the list, as the tabs and the chips beside it do.
+      scroll={false}
       role="search"
       id={phone ? 'talent-songs-search-phone' : undefined}
       data-testid={phone ? 'talent-songs-search-phone' : 'talent-songs-search'}
@@ -166,6 +170,7 @@ export function TalentSongList({
         placeholder={search.label}
         aria-label={search.label}
         clearLabel={search.clearText}
+        result={search.result}
         className="min-h-11 text-sm placeholder:text-muted focus:outline-none"
       />
       <button
@@ -174,7 +179,7 @@ export function TalentSongList({
       >
         {search.submit}
       </button>
-    </form>
+    </Form>
   );
 
   return (

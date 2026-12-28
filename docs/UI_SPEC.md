@@ -501,7 +501,7 @@ Decided by the owner on 2026-12-28: no skeletons, and every page loads the same 
   and forward the browser changes it first.
 - **A first visit or a reload:** the site header, then `PageLoading`: empty, a full screen
   tall so the footer stays below the window, with `aria-busy`. What a page has before its
-  data, such as a title, shows at once. No bars, boxes or pulsing.
+  data, such as a title or a talent's song count, shows at once. No bars, boxes or pulsing.
 - Wrap what waits in `PageSuspense`, once per page, after checking the id (an id checked
   under it can't be a 404). Don't add a `loading.tsx`, a `key` on it, or another boundary
   inside it. `loading-placeholder.test.ts` checks the first two, and that each fallback is in
@@ -510,6 +510,14 @@ Decided by the owner on 2026-12-28: no skeletons, and every page loads the same 
   boundary further up, finds none, and a Transition (which Next's router uses) keeps what
   is on the screen. Both are documented in React's `<Suspense>` reference. After an update
   of Next or React, `e2e/page-switch.spec.ts` shows whether it still holds.
+- **Two things to avoid,** because the page freezes until the content arrives: an urgent
+  context update above `PageSuspense` while it waits, and a client component inside it that
+  suspends outside a Transition. Use `startTransition` for both.
+- **Searches** use `next/form`, so they go to their results as a link does. The box keeps
+  its text and focus (on a touch screen it lets go, to close the keyboard) and follows the
+  address after back or a cleared search. What was found is read out (`SearchField`'s
+  `result`). Without JavaScript they are plain `GET` forms. The bar and the dimming show the
+  wait; the button has no ring.
 - **When the data doesn't come:** a failed request makes Next load the page from the
   server, and an error shows `PageError`. If there is no answer at all, the old page
   stops being dimmed after 20 seconds and can be used.

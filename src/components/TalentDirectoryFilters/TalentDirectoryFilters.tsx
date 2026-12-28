@@ -1,3 +1,4 @@
+import Form from 'next/form';
 import Link from 'next/link';
 
 import { LinkPendingRing } from '@/components/LinkPendingRing/LinkPendingRing';
@@ -14,7 +15,7 @@ import { cn } from '@/utils/cn';
  * The `/talents` directory's controls (epic #222, issue #224): a name search and
  * the branch chips. A Server Component with no client code of its own (only the
  * ring a pressed chip shows while its page loads, #490, and the × in the box, #525): the search
- * is a plain `GET` form and every chip is a real `<Link>`, so the URL stays the
+ * is a `GET` form (`next/form`, so it goes there as a link does, #618) and every chip is a real `<Link>`, so the URL stays the
  * single source of truth and back/forward and shared links just work. Same
  * grammar and the same trade-offs as the music catalog's controls.
  *
@@ -40,6 +41,8 @@ export interface TalentDirectoryFiltersProps {
    * active talent is. Above 0, a note under the tabs says so. Defaults to 0.
    */
   onlyEnded?: number;
+  /** What the search found, read out when it changes (`SearchField`). */
+  result?: string;
   /** Locale-resolved strings. Defaults to English so the component stands alone. */
   labels?: TalentDirectoryFiltersLabels;
   /** Active locale — drives `Intl` number formatting of the counts. */
@@ -71,11 +74,11 @@ export function TalentDirectoryFilters({
   filter,
   counts,
   onlyEnded = 0,
+  result,
   labels = DEFAULT_LABELS,
   locale = 'en',
   className,
 }: TalentDirectoryFiltersProps) {
-  const inputId = 'talent-search-q';
   const format = (n: number) => new Intl.NumberFormat(locale).format(n);
   const withCount = (label: string, count: number) =>
     labels.withCount.replace('{label}', label).replace('{count}', format(count));
@@ -83,8 +86,7 @@ export function TalentDirectoryFilters({
 
   return (
     <div className={className}>
-      <form
-        method="GET"
+      <Form
         action={`/${lang}/talents`}
         role="search"
         aria-label={labels.searchLabel}
@@ -94,20 +96,19 @@ export function TalentDirectoryFilters({
         {talentHiddenFormParams(filter).map(([name, value]) => (
           <input key={name} type="hidden" name={name} value={value} />
         ))}
-        <label htmlFor={inputId} className="sr-only">
-          {labels.searchLabel}
-        </label>
+        {/* Named without a <label> and an id, as in `MusicSearchForm`. */}
         <SearchField
-          id={inputId}
           name="q"
+          aria-label={labels.searchLabel}
           defaultValue={filter.q ?? ''}
           placeholder={labels.searchPlaceholder}
           clearLabel={labels.clearText}
+          result={result}
           className="pt-2 pb-3 font-light text-[30px] text-ink leading-[1.3] tracking-[-0.03em] placeholder:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4 md:text-[60px]"
           data-testid="talent-search-input"
         />
         <SearchButton label={labels.searchSubmit} />
-      </form>
+      </Form>
 
       <nav
         aria-label={labels.branchGroup}

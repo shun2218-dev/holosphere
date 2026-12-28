@@ -2,6 +2,9 @@ import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server';
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { songKeyFromTag, songKeySegment } from '@/domain/song/song-key';
+import { SYNONYM_GROUPS } from '@/ingestion/tags';
+
 import { config, proxy } from './proxy';
 
 const USER = 'designer';
@@ -159,7 +162,7 @@ describe('retired /{lang}/music/talents/{id}', () => {
   it('leaves the surviving music routes alone', () => {
     expect(proxy(request('/en/music'))).toBeUndefined();
     expect(proxy(request('/en/music/songs'))).toBeUndefined();
-    expect(proxy(request('/en/music/songs/phony'))).toBeUndefined();
+    expect(proxy(request('/en/music/songs/stellar-stellar'))).toBeUndefined();
     // Not the retired shape: an extra segment below the talent.
     expect(proxy(request('/en/music/talents/sora/extra'))).toBeUndefined();
   });
@@ -219,5 +222,38 @@ describe('proxy — matcher', () => {
 
   it('still runs on the pages', () => {
     for (const url of ['/', '/ja', '/ja/talents', '/xx']) expect(runs(url)).toBe(true);
+  });
+});
+
+describe('another spelling of a known song (#200, #618)', () => {
+  const songUrl = (key: string) => `/ja/music/songs/${encodeURIComponent(key)}`;
+
+  it("answers with a 308 to the song's own key, keeping the query", () => {
+    const res = proxy(request('/ja/music/songs/phony?sort=views'));
+    expect(res?.status).toBe(308);
+    expect(res?.headers.get('location')).toBe(`http://localhost${songUrl('フォニイ')}?sort=views`);
+  });
+
+  it("leaves a song's own key, an unknown key and a malformed one to the page", () => {
+    expect(proxy(request(songUrl('フォニイ')))).toBeUndefined();
+    expect(proxy(request('/ja/music/songs/no-such-song'))).toBeUndefined();
+    expect(proxy(request('/ja/music/songs/%E0%A4'))).toBeUndefined();
+  });
+
+  it('never redirects twice', () => {
+    let redirects = 0;
+    for (const { canonical, aliases } of SYNONYM_GROUPS) {
+      for (const tag of [canonical, ...aliases]) {
+        const key = songKeyFromTag(tag);
+        const location = proxy(request(`/ja/music/songs/${songKeySegment(key)}`))?.headers.get(
+          'location',
+        );
+        if (!location) continue;
+        redirects += 1;
+        const { pathname } = new URL(location);
+        expect(proxy(request(pathname)), `${tag} → ${pathname}`).toBeUndefined();
+      }
+    }
+    expect(redirects).toBeGreaterThan(0);
   });
 });

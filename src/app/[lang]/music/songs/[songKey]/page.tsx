@@ -224,7 +224,8 @@ async function SongHubContent({
 
   // An alias URL is served at its canonical address instead (#200): one hub,
   // one public URL — search engines and shared links converge on the
-  // canonical key. 308 keeps the view params via `songHubHref`.
+  // canonical key. The proxy does this first, as a real 308; no link on the site has an
+  // alias. This stays for a request that didn't go through it.
   if (key !== requestedKey) {
     permanentRedirect(songHubHref(locale, key, view));
   }

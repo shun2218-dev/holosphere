@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderToString } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SearchField } from './SearchField';
 
@@ -42,5 +42,63 @@ describe('<SearchField />', () => {
     expect(clear()).not.toBeNull();
     // One × only.
     expect(screen.getByRole('searchbox').className).toContain('search-cancel-button]:hidden');
+  });
+});
+
+/** A search that arrives in the same page, as `next/form` and the back button make it. */
+describe('<SearchField /> after a search in the same page', () => {
+  const field = (query: string, result = '') => (
+    <form onSubmit={(event) => event.preventDefault()}>
+      <SearchField clearLabel="Clear the text" defaultValue={query} result={result} />
+    </form>
+  );
+  const box = () => screen.getByRole('searchbox');
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('follows the address: back, forward, or a link that clears the search', () => {
+    const { rerender } = render(field(''));
+    rerender(field('miko'));
+    expect(box()).toHaveValue('miko');
+    expect(clear()).not.toBeNull();
+    rerender(field(''));
+    expect(box()).toHaveValue('');
+    expect(clear()).toBeNull();
+  });
+
+  it('keeps the text and the focus of the search that was sent', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(field(''));
+    await user.type(box(), 'miko{Enter}');
+    rerender(field('miko'));
+    expect(box()).toHaveValue('miko');
+    expect(box()).toHaveFocus();
+  });
+
+  it('leaves alone what someone types while the results load', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(field(''));
+    await user.type(box(), 'miko{Enter}');
+    await user.type(box(), ' suisei');
+    rerender(field('miko'));
+    expect(box()).toHaveValue('miko suisei');
+  });
+
+  it('reads out what was found, but nothing on arrival', () => {
+    const { rerender } = render(field('', '16 videos'));
+    expect(screen.getByRole('status')).toHaveTextContent(/^$/);
+    rerender(field('miko', '3 videos'));
+    expect(screen.getByRole('status')).toHaveTextContent('3 videos');
+  });
+
+  it.each([
+    ['closes the keyboard of a touch screen', true],
+    ['keeps the focus with a mouse', false],
+  ])('%s when the search is sent', async (_, coarse) => {
+    vi.stubGlobal('matchMedia', () => ({ matches: coarse }));
+    const user = userEvent.setup();
+    render(field(''));
+    await user.type(box(), 'miko{Enter}');
+    expect(document.activeElement === box()).toBe(!coarse);
   });
 });

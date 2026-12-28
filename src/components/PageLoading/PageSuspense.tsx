@@ -17,6 +17,10 @@ export interface PageSuspenseProps extends PageLoadingProps {
  *
  * Check an id before this boundary, not under it: under it the status is already 200
  * (#284). Don't give it a `key`, and don't nest one in another: a page has one wait.
+ *
+ * Two things freeze the page until the content arrives, instead of showing a fallback: an
+ * urgent (non-Transition) context update above this while it waits, and a client component
+ * inside it that suspends outside a Transition. Wrap such an update in `startTransition`.
  */
 export function PageSuspense({ as, children }: PageSuspenseProps) {
   return (

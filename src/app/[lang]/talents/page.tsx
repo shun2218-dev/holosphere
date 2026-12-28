@@ -281,6 +281,7 @@ async function TalentDirectory({
           counts={counts}
           // Every tab says 0 when only the last section has results: say where they are.
           onlyEnded={sections.branches.length === 0 ? sections.ended.length : 0}
+          result={matches.length === 0 ? t.empty : countLabel(matches.length)}
           labels={t.filters}
           locale={locale}
           className={cn(TALENT_GUTTER, 'pt-2.5 pb-6 md:pt-3 md:pb-11')}

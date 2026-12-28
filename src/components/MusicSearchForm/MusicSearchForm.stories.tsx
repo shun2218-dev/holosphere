@@ -29,7 +29,8 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const form = canvas.getByTestId('music-search-form');
-    await expect(form).toHaveAttribute('method', 'GET');
+    // No `method`: a form is a GET without one, and `next/form` doesn't take it.
+    await expect((form as HTMLFormElement).method).toBe('get');
     await expect(form).toHaveAttribute('action', '/en/music');
     // The visible input owns q; it is labelled for screen readers.
     const input = canvas.getByRole('searchbox', { name: 'Search music' });

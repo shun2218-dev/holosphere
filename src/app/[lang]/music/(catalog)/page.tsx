@@ -360,7 +360,12 @@ async function MusicCatalog({
     <div className="flex flex-col gap-10">
       {backdrop ? <Backdrop art={[backdrop]} /> : null}
       <div>
-        <MusicSearchForm lang={locale} filter={filter} labels={dict.music.search} />
+        <MusicSearchForm
+          lang={locale}
+          filter={filter}
+          labels={dict.music.search}
+          result={fillTemplate(dict.music.results.videos, { count: number.format(totalCount) })}
+        />
         {/* The sibling collection: this page lists videos, that one lists the
             songs they are versions of (docs/OOUI_MODEL.md §3.2). */}
         <Link

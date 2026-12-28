@@ -116,18 +116,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  *
  * An unknown id is checked against the cached roster before anything streams,
  * so it gets a real 404 status (#284): once the response streams, the status is
- * fixed at 200. That is also why the wait is a `PageSuspense` here, not a
- * `loading.tsx`, which would wrap the check too.
+ * fixed at 200. That is also why there is no `loading.tsx`, which would wrap the check
+ * too. Everything but the tabs and the list is the same for every query, so a first visit
+ * shows it at once; only the list, which reads the query, is under `PageSuspense` (#618).
  */
 export default async function TalentMusicPage({ params, searchParams }: PageProps) {
   const { talentId: rawId } = await params;
   const talentId = talentIdOf(rawId);
   if (talentId === null || !(await isOnRoster(talentId))) return <NotFound />;
-  return (
-    <PageSuspense as="main">
-      <TalentMusicContent params={params} searchParams={searchParams} />
-    </PageSuspense>
-  );
+  return <TalentMusicContent params={params} searchParams={searchParams} />;
 }
 
 /** The segment as a talent id; one that can't be decoded matches no talent. */
@@ -286,12 +283,14 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
           {showsSteps ? (
             <SongSteps heading={t.steps.heading} steps={steps} empty={t.steps.empty} />
           ) : null}
-          <TalentSongListSection
-            locale={locale}
-            dict={dict}
-            searchParams={searchParams}
-            data={data}
-          />
+          <PageSuspense>
+            <TalentSongListSection
+              locale={locale}
+              dict={dict}
+              searchParams={searchParams}
+              data={data}
+            />
+          </PageSuspense>
           <footer className="flex flex-col gap-4 text-[13px] text-muted leading-[1.8]">
             {catalogLink}
             <div>
@@ -410,6 +409,12 @@ async function TalentSongListSection({
         label: l.search,
         submit: l.searchSubmit,
         clearText: l.clearText,
+        result:
+          total === 0
+            ? l.empty
+            : fillTemplate(total === 1 ? l.yearCountOne : l.yearCount, {
+                count: format.number(total),
+              }),
       }}
       columns={l.columns}
       gainLabels={{ window: l.gainWindow, none: l.gainNone }}

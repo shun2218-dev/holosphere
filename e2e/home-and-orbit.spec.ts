@@ -12,7 +12,10 @@ test.describe('Home hub', () => {
     await page.getByTestId('music-search-input').fill('ビビデバ');
     await page.getByTestId('music-search-input').press('Enter');
     await expect(page).toHaveURL(/\/ja\/music\?q=/);
-    await expect(page.getByTestId('music-search-input')).toHaveValue('ビビデバ');
+    // Next keeps the home page in the document, hidden, with its own box.
+    await expect(page.getByRole('searchbox', { name: '楽曲を検索', exact: true })).toHaveValue(
+      'ビビデバ',
+    );
   });
 
   test('links to every other view, and the brand returns here', async ({ page }) => {

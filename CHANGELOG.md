@@ -13,6 +13,10 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ### Changed
 
+- **Every page loads the same way** (#618). Inside the site, the page you leave stays, dimmed, until
+  the next one is ready, also after a search, a filter or Back. The grey boxes shown before a page
+  are gone: a first visit shows the header and empty space, and talent and pair pages no longer jump
+  when they appear. Another spelling of a song in an address is now a real 308 to the song's page.
 - **A song's page shows one large picture** (#616): the music video of an original, or for a song
   with only covers the video of whoever posted it first. Before, Shorts came first, and a song with
   many videos had a wall of pictures. The backdrop, the button and the summary are about the same
