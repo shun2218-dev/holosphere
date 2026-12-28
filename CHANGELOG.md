@@ -11,6 +11,14 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.35.0] - 2026-12-29
+
+### Added
+
+- **`repair-phantom-mates.ts`** looks for people stored as participants only because their links are in
+  a video's description (#336). It writes only when asked to, from a list a person has read, and can
+  be undone.
+
 ### Changed
 
 - **Every page loads the same way** (#618). Inside the site, the page you leave stays, dimmed, until
