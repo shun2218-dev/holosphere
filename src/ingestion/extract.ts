@@ -357,6 +357,11 @@ export interface ExtractOptions {
   model?: string;
   /** Counts every request, retries included, and stops at its limit. */
   budget?: GeminiCallBudget;
+  /**
+   * Throw the 422 on the first block, instead of asking again without the description.
+   * For a caller that needs an answer based on the description (#336).
+   */
+  stopOnBlock?: boolean;
 }
 
 /**
@@ -501,12 +506,14 @@ export async function extractStreamMetadata(
   video: ExtractInput,
   hostId: string,
   roster: Map<string, string>,
-  { apiKey, model, budget }: ExtractOptions,
+  { apiKey, model, budget, stopOnBlock = false }: ExtractOptions,
 ): Promise<ExtractedMetadata> {
   const modelName = resolveGeminiModel(model);
   const fullPrompt = buildExtractionPrompt(video, hostId, roster);
   const strippedPrompt = buildExtractionPrompt({ ...video, description: '' }, hostId, roster);
-  const attempts = [fullPrompt, strippedPrompt, ...Array(BLOCK_PLAIN_RETRIES).fill(fullPrompt)];
+  const attempts = stopOnBlock
+    ? [fullPrompt]
+    : [fullPrompt, strippedPrompt, ...Array(BLOCK_PLAIN_RETRIES).fill(fullPrompt)];
 
   let blockReason: string | undefined;
   for (const prompt of attempts) {

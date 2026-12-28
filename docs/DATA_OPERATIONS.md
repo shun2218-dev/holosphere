@@ -79,6 +79,48 @@ npx tsx src/scripts/repair-shared-channel.ts --revert <apply file>
 
 実行するたびに、変更の前と後の値を別々の JSON ファイルに残します。本番では、最初の実行で出たファイルをオーナーに見てもらい、承認されたファイルを `--apply` に渡します。データがそのあと変わっていて同じ変更にならないときは、何も書かずに止まります。`--revert` は、直したときのままの動画だけを元に戻します。タレントごとの再生数などは、次の夜の集計で変わります。
 
+### 間違って登録された同期（#336）
+
+説明文に並ぶ同期の SNS リンクのせいで、出ていない同期が参加者として登録された動画があります。`repair-phantom-mates.ts` は、その人を**外すだけ**で、だれも足しません。最初の対象は、2022年8月1日（日本時間）以降に、佐命が参加者として登録された、ほかの人の動画です。日付は動画を選ぶためだけに使います。その動画にいる、配信者のほかの同期も、1人ずつ別に調べます。フワワとモココの共有チャンネルの動画は対象外です。
+
+外すのは、次の3つがそろった人だけです。
+
+1. 題名に名前（愛称も）がなく、グループやコラボを表す言葉も、ほかのタレントの名前もない。
+2. 説明文に名前がないか、同じ配信者のほかの動画でもくり返される定型文の中にだけある。定型文と見なすのは、日付の近い対象動画（最大20本）のうち5本以上、かつ半分以上に、14日以上にわたって、前後を含む3行以上がまったく同じ形であるときだけです。定型文ではない行に、グループやコラボを表す言葉があれば外しません。
+3. 取り込みと同じ指示で Gemini に2回聞き、2回とも出演者に入らない。
+
+見つからない、非公開、ブロックされた、失敗した、判断できない、のどれかなら変えません。Gemini が説明文つきの質問をブロックしたときも、説明文なしで聞き直さず、変えません。
+
+オーナーが自分のターミナルで、上から順に実行します。**承認は手順ごとに別々です。**
+
+```bash
+# 1. Approval: read production. Counts only; asks neither YouTube nor Gemini, writes nothing.
+npx tsx src/scripts/repair-phantom-mates.ts --env .env.production
+
+# 2. Approval: read production, and use YouTube and Gemini. Writes only local files.
+npx tsx src/scripts/repair-phantom-mates.ts --env .env.production --preview
+
+# 3. No command: read phantom-mates-plan.….txt. Put whoever must stay in
+#    phantom-mates-veto.txt, one a line: "<video id>" or "<video id> <talent id>".
+
+# 4. Approval: write to production. Exactly the reviewed plan, minus the veto list:
+npx tsx src/scripts/repair-phantom-mates.ts --env .env.production \
+  --apply phantom-mates-plan.<…>.json --veto phantom-mates-veto.txt
+
+# Only if it must be undone. The first shows it; the second needs approval to write:
+npx tsx src/scripts/repair-phantom-mates.ts --env .env.production --revert phantom-mates-apply.<…>.json
+npx tsx src/scripts/repair-phantom-mates.ts --env .env.production --revert phantom-mates-apply.<…>.json --write
+```
+
+残したい人がいなければ、`--veto` を付けずに実行します。一覧に、計画にない動画や人が書かれていると、書きまちがいと見て止まります。
+
+- **上限:** YouTube は50単位（`--max-youtube`）、Gemini は1,000回（`--max-gemini`）で、再試行も数えます。上限か割り当てに達すると止まります。そのときのファイルは名前に `PARTIAL-not-for-apply` が付き、`--apply` に渡しても断られます。
+- **書き込み:** 1つのトランザクションで書きます。題名、配信者、参加者、`kind` のどれかがプレビューのあとで1本でも変わっていたら、何も書かずに止まります。配信者だけが残る動画は `solo` になります。
+- **元に戻す:** 書き込む前に、変更の前と後の値を `phantom-mates-apply.….json` に残します。`--revert` は、直したときのままの動画だけを戻します。
+- **ファイル:** `phantom-mates-*` は `.gitignore` に入っています。説明文も、データベースのホスト名も入れません。画面にもホスト名は出しません。
+- タレントごとの数などは、次の夜の集計で変わります。
+- ほかの期に使うときは `--talent` と `--from` で選びます。愛称の一覧（`_phantom-mate-names.ts`）にない人は、外しません。
+
 ### ほかのチャンネルが投稿した動画
 
 チャンネルの RSS には、ほかのチャンネルが投稿したコラボ動画が入ることがあります。poll と `seed-historical.ts` は、見つけた場所ではなく、**投稿したチャンネル**（`videos.list` の `snippet.channelId`）のタレントを配信者として保存します（[#583](https://github.com/shun2218-dev/holosphere/issues/583)）。

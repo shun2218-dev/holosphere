@@ -190,6 +190,20 @@ describe('extractStreamMetadata (title-only fallback on content block)', () => {
     expect(String(fetchMock.mock.calls[0]?.[1]?.body)).toContain(DESCRIPTION);
   });
 
+  it('with stopOnBlock, never asks without the description (#336)', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(blocked).mockResolvedValueOnce(valid);
+    vi.stubGlobal('fetch', fetchMock);
+
+    const error = await extractStreamMetadata(video, 'pekora', roster, {
+      ...opts,
+      stopOnBlock: true,
+    }).catch((e) => e);
+
+    expect(isExtractionContentFailure(error)).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0]?.[1]?.body)).toContain(DESCRIPTION);
+  });
+
   it('retries once title-only when the first attempt is content-blocked', async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(blocked).mockResolvedValueOnce(valid);
     vi.stubGlobal('fetch', fetchMock);

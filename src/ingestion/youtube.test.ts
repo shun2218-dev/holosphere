@@ -8,6 +8,7 @@ import {
   fetchChannelRssVideoIds,
   fetchChannelStats,
   fetchVideoDetails,
+  fetchVideoDetailsBatch,
   fetchVideoStats,
   fetchVideoUploaders,
   isoDurationToMinutes,
@@ -16,6 +17,8 @@ import {
   parseRetryAfter,
   YOUTUBE_MAX_RETRY_AFTER_MS,
   YouTubeApiError,
+  YouTubeCallBudget,
+  YouTubeCallBudgetExceededError,
   youtubeLimitOf,
 } from './youtube';
 
@@ -1181,6 +1184,56 @@ describe('fetchVideoDetails', () => {
 
     expect(await fetchVideoDetails([], 'key')).toEqual({ videos: [], failedCount: 0 });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('fetchVideoDetailsBatch (#336)', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('reads one batch, and throws when the call fails', async () => {
+    const items = [
+      { id: 'v0', snippet: { title: 'T', channelId: 'UCa' }, contentDetails: { duration: 'PT1H' } },
+    ];
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ items }) })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 403,
+        statusText: '',
+        text: async () => 'quotaExceeded',
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect(await fetchVideoDetailsBatch(['v0', 'v1'], 'key')).toMatchObject([
+      { id: 'v0', channelId: 'UCa', durationMin: 60 },
+    ]);
+    const error = await fetchVideoDetailsBatch(['v0'], 'key').catch((e) => e);
+    expect(youtubeLimitOf(error)).toBe('daily-quota');
+    await expect(fetchVideoDetailsBatch(Array(51).fill('v'), 'key')).rejects.toThrow('batch limit');
+  });
+
+  it('counts retries in the budget, and sends nothing once it is spent', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn(async () => new Response('busy', { status: 503 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const budget = new YouTubeCallBudget(2);
+
+    const result = fetchVideoDetailsBatch(['v0'], 'key', { budget }).catch((e) => e);
+    await vi.runAllTimersAsync();
+
+    expect(await result).toBeInstanceOf(YouTubeCallBudgetExceededError);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(budget.used).toBe(2);
+    expect(() => new YouTubeCallBudget(-1)).toThrow(RangeError);
   });
 });
 
