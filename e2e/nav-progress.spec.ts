@@ -21,8 +21,8 @@ async function slowRsc(page: Page) {
 
 /**
  * Holds back by `DELAY_MS` only the requests that load a page's data, not the
- * prefetches. The new route then commits at once from its prefetched shell and
- * shows its skeleton until the data arrives, as it does in production (#497).
+ * prefetches. The router then has the new route's prefetched shell at once, as it does
+ * in production, and only the data is missing (#497).
  */
 async function slowPageData(page: Page) {
   await page.route(
@@ -50,56 +50,69 @@ async function hydrated(page: Page, link = 'talent-view-collab') {
 
 /**
  * Clicks `selector` and follows the bar until it has shown and gone: whether it was
- * shown while a skeleton was in `<main>`, how many skeletons were left when it
- * stopped (visible ones only), and whether the new page was still dimmed 0.1s after its route committed
- * (React takes a moment to hear of the commit). Watched in the page, so no change is
- * missed between Playwright's checks.
+ * shown, over the dimmed page being left, until the new page took its place; the most
+ * placeholders seen on the way and the number left at the end (visible ones only); and
+ * whether the new page was still dimmed 0.1s after its route committed (React takes a
+ * moment to hear of the commit). Watched in the page, so no change is missed between
+ * Playwright's checks.
  */
 async function followNavigation(page: Page, selector: string) {
   return page.evaluate(
     (target) =>
-      new Promise<{ shownOverSkeleton: boolean; leftWhenDone: number; dimmedAfterCommit: boolean }>(
-        (resolve, reject) => {
-          const bar = document.querySelector<HTMLElement>('[data-testid="nav-progress"]');
-          const link = document.querySelector<HTMLElement>(target);
-          if (!bar || !link) return reject(new Error('missing element'));
-          const from = location.href;
-          // Only the ones shown: Next keeps up to 3 earlier pages in the document,
-          // hidden by <Activity> (`display: none`), skeletons and all.
-          const skeletons = () =>
-            [
-              ...document.querySelectorAll(
-                'main [data-loading-placeholder], main[data-loading-placeholder]',
-              ),
-            ].filter((element) => element.checkVisibility()).length;
-          let shown = false;
-          let shownOverSkeleton = false;
-          let dimmedAfterCommit = false;
-          let sawCommit = false;
-          const check = () => {
-            const state = bar.dataset.state;
-            const committed = location.href !== from;
-            if (committed && !sawCommit) {
-              sawCommit = true;
-              setTimeout(() => {
-                if (skeletons() > 0 && document.documentElement.hasAttribute('data-nav-pending')) {
-                  dimmedAfterCommit = true;
-                }
-              }, 100);
-            }
-            if (state === 'shown') shown = true;
-            if (state === 'shown' && committed && skeletons() > 0) shownOverSkeleton = true;
-            if (shown && state !== 'shown') {
-              observer.disconnect();
-              resolve({ shownOverSkeleton, leftWhenDone: skeletons(), dimmedAfterCommit });
-            }
-          };
-          const observer = new MutationObserver(check);
-          observer.observe(document, { subtree: true, childList: true, attributes: true });
-          setTimeout(() => reject(new Error('the bar did not show and go in 10s')), 10_000);
-          link.click();
-        },
-      ),
+      new Promise<{
+        shownUntilCommit: boolean;
+        placeholdersSeen: number;
+        leftWhenDone: number;
+        dimmedAfterCommit: boolean;
+      }>((resolve, reject) => {
+        const bar = document.querySelector<HTMLElement>('[data-testid="nav-progress"]');
+        const link = document.querySelector<HTMLElement>(target);
+        if (!bar || !link) return reject(new Error('missing element'));
+        const from = location.href;
+        const isDimmed = () => document.documentElement.hasAttribute('data-nav-pending');
+        // Only the ones shown: Next keeps up to 3 earlier pages in the document,
+        // hidden by <Activity> (`display: none`), placeholders and all.
+        const placeholders = () =>
+          [
+            ...document.querySelectorAll(
+              'main [data-loading-placeholder], main[data-loading-placeholder]',
+            ),
+          ].filter((element) => element.checkVisibility()).length;
+        let shown = false;
+        // How it was just before the commit, from the last change before it.
+        let before = false;
+        let shownUntilCommit = false;
+        let placeholdersSeen = 0;
+        let dimmedAfterCommit = false;
+        let sawCommit = false;
+        const check = () => {
+          const state = bar.dataset.state;
+          placeholdersSeen = Math.max(placeholdersSeen, placeholders());
+          if (location.href === from) {
+            before = state === 'shown' && isDimmed();
+          } else if (!sawCommit) {
+            sawCommit = true;
+            shownUntilCommit = before;
+            setTimeout(() => {
+              dimmedAfterCommit = isDimmed();
+            }, 100);
+          }
+          if (state === 'shown') shown = true;
+          if (shown && state === 'idle') {
+            observer.disconnect();
+            resolve({
+              shownUntilCommit,
+              placeholdersSeen,
+              leftWhenDone: placeholders(),
+              dimmedAfterCommit,
+            });
+          }
+        };
+        const observer = new MutationObserver(check);
+        observer.observe(document, { subtree: true, childList: true, attributes: true });
+        setTimeout(() => reject(new Error('the bar did not show and go in 10s')), 10_000);
+        link.click();
+      }),
     selector,
   );
 }
@@ -231,12 +244,12 @@ test.describe('Feedback while a page loads', () => {
     await expect(page.locator('html')).not.toHaveAttribute('data-nav-pending');
   });
 
-  test('the bar goes on while the new page shows its skeleton, and ends when it has gone (#497)', async ({
+  test('the bar goes on until the new page has its data, over the page being left (#497, #618)', async ({
     page,
   }) => {
     await page.goto('/ja/music');
     await hydrated(page, 'nav-talents');
-    // Let the links' prefetches finish, so the routes commit from their shells.
+    // Let the links' prefetches finish, so the router has the routes' shells.
     await page.waitForLoadState('networkidle');
     await slowPageData(page);
 
@@ -244,7 +257,8 @@ test.describe('Feedback while a page loads', () => {
     const toTalents = await followNavigation(page, '[data-testid="nav-talents"]');
     await expect(page).toHaveURL(/\/ja\/talents$/);
     expect(toTalents).toEqual({
-      shownOverSkeleton: true,
+      shownUntilCommit: true,
+      placeholdersSeen: 0,
       leftWhenDone: 0,
       dimmedAfterCommit: false,
     });
@@ -258,7 +272,8 @@ test.describe('Feedback while a page loads', () => {
     const toTalent = await followNavigation(page, `[data-testid="talent-card-${talentId}"]`);
     await expect(page).toHaveURL(new RegExp(`/ja/talents/${talentId}$`));
     expect(toTalent).toEqual({
-      shownOverSkeleton: true,
+      shownUntilCommit: true,
+      placeholdersSeen: 0,
       leftWhenDone: 0,
       dimmedAfterCommit: false,
     });

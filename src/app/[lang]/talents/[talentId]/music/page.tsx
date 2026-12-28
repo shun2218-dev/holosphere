@@ -1,19 +1,18 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { cache, Suspense } from 'react';
+import { cache } from 'react';
 import { Backdrop } from '@/components/Backdrop/Backdrop';
+import { PageSuspense } from '@/components/PageLoading/PageSuspense';
 import { SongSteps, type SongStepView } from '@/components/SongSteps/SongSteps';
 import { TalentMusicEmpty } from '@/components/TalentMusicEmpty/TalentMusicEmpty';
 import { TalentMusicHeader } from '@/components/TalentMusicHeader/TalentMusicHeader';
-import { TalentMusicSkeleton } from '@/components/TalentMusicHeader/TalentMusicSkeleton';
 import {
   TalentSongList,
   type TalentSongListProps,
 } from '@/components/TalentSongList/TalentSongList';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { Icon } from '@/components/ui/Icon';
-import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { getLatestStreamDate, getTalentRecentStreams, getTalents } from '@/db/queries';
@@ -117,17 +116,17 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  *
  * An unknown id is checked against the cached roster before anything streams,
  * so it gets a real 404 status (#284): once the response streams, the status is
- * fixed at 200. That is also why the skeleton is a `<Suspense>` fallback here,
- * not a `loading.tsx`, which would wrap the check too.
+ * fixed at 200. That is also why the wait is a `PageSuspense` here, not a
+ * `loading.tsx`, which would wrap the check too.
  */
 export default async function TalentMusicPage({ params, searchParams }: PageProps) {
   const { talentId: rawId } = await params;
   const talentId = talentIdOf(rawId);
   if (talentId === null || !(await isOnRoster(talentId))) return <NotFound />;
   return (
-    <Suspense fallback={<TalentMusicSkeleton />}>
+    <PageSuspense as="main">
       <TalentMusicContent params={params} searchParams={searchParams} />
-    </Suspense>
+    </PageSuspense>
   );
 }
 
@@ -287,14 +286,12 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
           {showsSteps ? (
             <SongSteps heading={t.steps.heading} steps={steps} empty={t.steps.empty} />
           ) : null}
-          <Suspense fallback={<div className="h-96" aria-busy="true" {...loadingPlaceholder} />}>
-            <TalentSongListSection
-              locale={locale}
-              dict={dict}
-              searchParams={searchParams}
-              data={data}
-            />
-          </Suspense>
+          <TalentSongListSection
+            locale={locale}
+            dict={dict}
+            searchParams={searchParams}
+            data={data}
+          />
           <footer className="flex flex-col gap-4 text-[13px] text-muted leading-[1.8]">
             {catalogLink}
             <div>

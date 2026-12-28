@@ -9,10 +9,11 @@ import { LOADING_PLACEHOLDER_ATTR } from '@/components/ui/loading-placeholder';
  * `waiting` goes straight back to `idle`. A navigation that never ends (Next gave
  * up, or went to the page already shown) is let go after `giveUpMs`.
  *
- * It ends once the new route has committed and its data has arrived (#497): with
- * Cache Components the route commits at once with its static shell, and the data
- * streams into placeholders after it. `commit` says the route committed and how to
- * wait for the rest; the phase does not change then, but `isCommitted` does.
+ * It ends once the new route has committed and its data has arrived (#497). The pages
+ * wait for their data before they commit (`PageSuspense`, #618), so both are usually the
+ * same moment. A boundary that shows its placeholder in the browser commits first and
+ * streams the data in after: `commit` says the route committed and how to wait for the
+ * rest; the phase does not change then, but `isCommitted` does.
  *
  * Plain timers and no DOM, so the timing can be tested on its own.
  */

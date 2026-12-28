@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { cache, Suspense } from 'react';
+import { cache } from 'react';
 
+import { PageSuspense } from '@/components/PageLoading/PageSuspense';
 import { TalentPair, type TalentPairPerson } from '@/components/TalentPair/TalentPair';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
-import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { getLatestStreamDate, getTalentPairData, getTalents } from '@/db/queries';
@@ -119,16 +119,9 @@ export default async function TalentPairPage({ params, searchParams }: PageProps
   const { talentId, partnerId } = await params;
   if (!(await findPair(talentId, partnerId))) return <NotFound />;
   return (
-    <Suspense
-      fallback={
-        <PageContainer gap="md" aria-busy="true" {...loadingPlaceholder}>
-          <div className="h-5 w-40 animate-pulse rounded bg-white/10 motion-reduce:animate-none" />
-          <div className="h-64 animate-pulse rounded-2xl bg-white/[0.04] motion-reduce:animate-none" />
-        </PageContainer>
-      }
-    >
+    <PageSuspense as="main">
       <TalentPairContent params={params} searchParams={searchParams} />
-    </Suspense>
+    </PageSuspense>
   );
 }
 

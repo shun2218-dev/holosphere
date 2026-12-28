@@ -263,9 +263,7 @@ than 0.02 MB.
 params is under `<Suspense>`, so the prerendered part has the names of the views, but
 not their links. The links replace the names when they stream in, so a prerendered
 link would lose keyboard focus. The names look the same, can't be focused and are
-hidden from screen readers. The content's placeholder is empty and a full screen tall,
-because the prerendered part is the same for all three views. If the roster is slow
-to load, boxes the size of the search and the first pictures show until it's ready.
+hidden from screen readers. The content waits as on every page (§1.7).
 
 ### 1.3 Official penlight colours
 
@@ -296,7 +294,7 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
 ### 1.4 Controls
 
 - **Anything you press has square corners** (#522): buttons, filters, search boxes and
-  page numbers, and their placeholders while a page loads. Rounded corners are for
+  page numbers. Rounded corners are for
   pictures and panels, circles for アバター. `rounded-label` (4px) is only for labels you
   can't press and the focus ring of the nav's and footer's links.
 - **A filled filter that is chosen has the accent as its background, `on-accent` text and a
@@ -459,6 +457,30 @@ So do small additions inside a component whose main content or text is on the sa
 as the partners in `TalentSummary` or the guests in `LiveHeader`.
 
 ---
+
+### 1.7 While a page loads (#618)
+
+Decided by the owner on 2026-12-28: no skeletons, and every page loads the same way.
+
+- **Going to another page of the site** (a link, a filter, back or forward): the page being
+  left stays, dimmed, with the bar at the top (`NavProgress`) and the ring where someone
+  pressed (#490). When the new page is ready, all of it takes the old one's place. There is
+  no skeleton and no empty screen in between. The address changes with the page; with back
+  and forward the browser changes it first.
+- **A first visit or a reload:** the site header, then `PageLoading`: empty, a full screen
+  tall so the footer stays below the window, with `aria-busy`. What a page has before its
+  data, such as a title, shows at once. No bars, boxes or pulsing.
+- Wrap what waits in `PageSuspense`, once per page, after checking the id (an id checked
+  under it can't be a 404). Don't add a `loading.tsx`, a `key` on it, or another boundary
+  inside it. `loading-placeholder.test.ts` checks the first two, and that each fallback is in
+  `OnlyInServerHtml`.
+- **How it works:** in the browser the fallback itself waits. React then looks for a
+  boundary further up, finds none, and a Transition (which Next's router uses) keeps what
+  is on the screen. Both are documented in React's `<Suspense>` reference. After an update
+  of Next or React, `e2e/page-switch.spec.ts` shows whether it still holds.
+- **When the data doesn't come:** a failed request makes Next load the page from the
+  server, and an error shows `PageError`. If there is no answer at all, the old page
+  stops being dimmed after 20 seconds and can be used.
 
 ## 2. Target audiences
 
@@ -689,7 +711,7 @@ video's picture is the backdrop, as on `/music`.
 - Links to talents are at least 44px high. A host who isn't in the roster is plain
   text. With no known talents, one line says so, without a 0 or the note on the order. The
   heading still counts the hosts.
-- The loading placeholder has no links: the real page would replace them and lose focus.
+- The placeholder of a first visit is empty (§1.7), so no link in it can lose focus.
 
 ### 3.6 Growth & trend charts (rich) — Persona B
 
@@ -1003,8 +1025,8 @@ Constraints (all from `ARCHITECTURE.md` §3–4 and `YOUTUBE_ANALYTICS_SPEC.md`)
   stores the results (§3.3).
 - **`getAnalyticsSnapshots()` reads all of `analytics_snapshots`**, including the rows for
   other boards. Those boards use their own one-row reads.
-- **Separate reads.** Milestones and growth are separate reads, each streamed in its own
-  `<Suspense>`, rather than part of `getTalentPageData`.
+- **Separate reads.** Milestones and growth are separate reads, side by side, rather than
+  part of `getTalentPageData`. The page still appears whole (§1.7).
 - **Cache refresh.** After the nightly job, `POST /api/revalidate-analytics` revalidates only
   `ANALYTICS_TAG`. Growth and the snapshots have that tag. Milestones and terms don't, and
   nothing revalidates `talentTag(id)`, so the job's new values for them appear on their

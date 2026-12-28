@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
 import { Backdrop } from '@/components/Backdrop/Backdrop';
+import { OnlyInServerHtml } from '@/components/PageLoading/OnlyInServerHtml';
+import { PageSuspense } from '@/components/PageLoading/PageSuspense';
 import { TalentCard, type TalentCardProps } from '@/components/TalentCard/TalentCard';
 import { TalentDirectoryFilters } from '@/components/TalentDirectoryFilters/TalentDirectoryFilters';
 import { TalentGroupHeader } from '@/components/TalentGroupHeader/TalentGroupHeader';
@@ -14,7 +16,6 @@ import {
   TalentViewSwitch,
   TalentViewSwitchFallback,
 } from '@/components/TalentViewSwitch/TalentViewSwitch';
-import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { ENDED_IDS } from '@/data/ended-activities';
 import { ROSTER_ORDER } from '@/data/roster-order';
@@ -122,14 +123,20 @@ export default async function TalentsDirectoryPage({ params, searchParams }: Pag
     <main className="flex w-full flex-1 flex-col text-ink">
       {/* Stays bright while the view under it loads (#490). */}
       <div className="mx-auto w-full max-w-[1280px] px-5 pt-1.5 md:px-10 md:pt-7" data-nav-keep="">
-        <Suspense fallback={<TalentViewSwitchFallback labels={{ views: dict.talents.views }} />}>
+        <Suspense
+          // Not `PageSuspense`: a first visit shows the views' names at once (§1.2).
+          fallback={
+            <OnlyInServerHtml>
+              <TalentViewSwitchFallback labels={{ views: dict.talents.views }} />
+            </OnlyInServerHtml>
+          }
+        >
           <SelectedViewSwitch locale={locale} dict={dict} searchParams={searchParams} />
         </Suspense>
       </div>
-      {/* Empty, to suit every view, and a full screen tall, as most of them are. */}
-      <Suspense fallback={<div className="min-h-dvh" aria-busy="true" {...loadingPlaceholder} />}>
+      <PageSuspense>
         <SelectedView locale={locale} dict={dict} searchParams={searchParams} />
-      </Suspense>
+      </PageSuspense>
     </main>
   );
 }
@@ -179,35 +186,8 @@ async function SelectedView({ locale, dict, searchParams }: ViewProps) {
       />
       <Backdrop art={[TALENTS_BACKDROP]} />
       <h1 className="sr-only">{dict.talents.heading}</h1>
-      <Suspense fallback={<DirectoryFallback />}>
-        <TalentDirectory locale={locale} dict={dict} filter={parseTalentSearchParams(sp)} />
-      </Suspense>
+      <TalentDirectory locale={locale} dict={dict} filter={parseTalentSearchParams(sp)} />
     </>
-  );
-}
-
-/** The same heights as the search, the branches and the first heading, then the first pictures. */
-function DirectoryFallback() {
-  return (
-    <div
-      className="mx-auto min-h-dvh w-full max-w-[1280px]"
-      aria-busy="true"
-      {...loadingPlaceholder}
-    >
-      <div className={cn(TALENT_GUTTER, 'pt-2.5 pb-6 md:pt-3 md:pb-11')}>
-        <div className="h-[61px] border-accent border-b-2 md:h-[100px]" />
-        <div className="mt-3 h-11" />
-      </div>
-      <div className="h-[48px] md:h-[63px]" />
-      <div className={TALENT_GRID}>
-        {Array.from({ length: EAGER_PICTURES }, (_, index) => `picture-${index}`).map((id) => (
-          <div
-            key={id}
-            className="aspect-square animate-pulse bg-surface motion-reduce:animate-none sm:aspect-[3/4]"
-          />
-        ))}
-      </div>
-    </div>
   );
 }
 

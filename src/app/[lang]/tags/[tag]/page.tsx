@@ -1,11 +1,9 @@
 import type { Metadata } from 'next';
-import { Suspense } from 'react';
-
 import { Backdrop } from '@/components/Backdrop/Backdrop';
+import { PageSuspense } from '@/components/PageLoading/PageSuspense';
 import { TagTalents } from '@/components/TagTalents/TagTalents';
 import { TagVideos } from '@/components/TagVideos/TagVideos';
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
-import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { getStreams, getTalents } from '@/db/queries';
 import { tagFromParam, tagSegment } from '@/domain/tag/tag-url';
 import { buildTagView } from '@/domain/tag/tag-view';
@@ -62,27 +60,16 @@ const HEAD = 'px-5 pt-5 md:px-10 md:pt-8';
  * memory by a pure builder: no new query, no request-path fetching. The whole
  * body is `<Suspense>`-bound because the params only exist at request time
  * (Cache Components' blocking-route rule), and because the `getStreams()` read
- * is the heavy one — the frame paints while it resolves. The placeholder has no
- * links: the real ones replace it, so a link in it would lose keyboard focus.
+ * is the heavy one: the site header paints while it resolves.
  *
  * **No-shaming:** the talent list is in roster order and carries no rank. See
  * `buildTagView`'s ordering note.
  */
 export default function TagPage({ params }: PageProps) {
   return (
-    <Suspense
-      fallback={
-        <main className={MAIN} aria-busy="true" {...loadingPlaceholder}>
-          <div className={HEAD}>
-            <div className="h-5 w-40 animate-pulse rounded bg-white/10 motion-reduce:animate-none" />
-            <div className="mt-5 h-16 w-72 max-w-full animate-pulse rounded bg-white/10 motion-reduce:animate-none md:h-28" />
-          </div>
-          <div className="mt-28 h-dvh animate-pulse bg-white/[0.04] motion-reduce:animate-none md:mt-36" />
-        </main>
-      }
-    >
+    <PageSuspense as="main">
       <TagContent params={params} />
-    </Suspense>
+    </PageSuspense>
   );
 }
 

@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
-import { cache, type ReactNode, Suspense } from 'react';
+import { cache, type ReactNode } from 'react';
 
 import { Backdrop } from '@/components/Backdrop/Backdrop';
+import { PageSuspense } from '@/components/PageLoading/PageSuspense';
 import { RecentVideos } from '@/components/RecentVideos/RecentVideos';
 import { ScrollToHash } from '@/components/ScrollToHash/ScrollToHash';
 import { TalentCollabs } from '@/components/TalentCollabs/TalentCollabs';
@@ -26,7 +27,6 @@ import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { TalentToc } from '@/components/TalentToc/TalentToc';
 import { TalentUnitMates } from '@/components/TalentUnitMates/TalentUnitMates';
 import { TalentViews } from '@/components/TalentViews/TalentViews';
-import { loadingPlaceholder } from '@/components/ui/loading-placeholder';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { ENDED_ACTIVITIES } from '@/data/ended-activities';
 import { LIVE_SETLISTS } from '@/data/live-setlists';
@@ -193,25 +193,11 @@ export async function generateMetadata({ params, searchParams }: PageParams): Pr
   });
 }
 
-/** Placeholder for a card whose data streams in behind `<Suspense>`; honors reduced motion. */
-function CardSkeleton() {
-  return (
-    <div
-      aria-busy="true"
-      {...loadingPlaceholder}
-      className="h-56 animate-pulse rounded-xl bg-white/[0.04] motion-reduce:animate-none"
-    />
-  );
-}
-
 /*
- * Streamed board contents. Each reads only its own scoped, cached, per-talent slice and
- * is mounted inside a `<Suspense>` so the page's header/stats/mix (which need only
- * `getTalentPageData`) paint immediately instead of waiting on the slowest read. Since
- * #190 the growth series is a single precomputed `talent_growth` row rather than a sort
- * over the unbounded `video_stats_history`, so the gap has narrowed — the boundaries stay
- * because the reads are still independent and streaming keeps a slow one from holding the
- * page. Shared reads (`getTalentGrowth`, `getDevotionIndex`) are `use cache`, so reading
+ * Board contents. Each reads only its own scoped, cached, per-talent slice, in a component
+ * of its own so the reads run side by side. They aren't streamed one by one: the page has
+ * one wait and appears whole (#618). On production they were ready within 0.03s of the
+ * rest. Shared reads (`getTalentGrowth`, `getDevotionIndex`) are `use cache`, so reading
  * them from two components resolves one query.
  */
 
@@ -255,7 +241,7 @@ const TOP_VIDEOS = 10;
 /**
  * The 再生数 section (#386). The weekly gains come from the growth rollup the page
  * already read for the summary, so the summary and the headline are one number;
- * only the list of their most-viewed videos streams in.
+ * only the list of their most-viewed videos is read here.
  */
 async function ViewsContent({
   talentId,
@@ -288,25 +274,16 @@ async function ViewsContent({
 /**
  * An unknown id is checked against the cached roster before anything streams, so
  * it gets a real 404 status (#284): once the response streams, the status is
- * fixed at 200. The page itself streams in under `<Suspense>`, because it waits
- * for the request (`connection()`, for "today"). The fallback is a minimal
- * skeleton in the page's frame.
+ * fixed at 200. The page itself is under `PageSuspense`, because it waits for the
+ * request (`connection()`, for "today").
  */
 export default async function TalentAnalyticsPage({ params }: PageParams) {
   const { talentId } = await params;
   if (!(await isOnRoster(talentId))) return <NotFound />;
   return (
-    <Suspense
-      fallback={
-        <PageContainer gap="md" aria-busy="true" {...loadingPlaceholder}>
-          <div className="h-5 w-40 animate-pulse rounded bg-white/10" />
-          <div className="h-10 w-72 animate-pulse rounded bg-white/10" />
-          <div className="h-64 animate-pulse rounded-2xl bg-white/[0.04]" />
-        </PageContainer>
-      }
-    >
+    <PageSuspense as="main">
       <TalentAnalytics params={params} />
-    </Suspense>
+    </PageSuspense>
   );
 }
 
@@ -729,7 +706,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
         />
 
         <TalentToc items={toc} label={f.toc.aria} />
-        {/* A shared `…#moments` link: the sections stream in after the browser has
+        {/* A shared `…#moments` link: the page streams in after the browser has
           looked for the id, so this scrolls there once they have (#398). */}
         <ScrollToHash ids={toc.map((item) => item.id)} />
 
@@ -849,16 +826,14 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
               state until the growth rollup has points. */}
             {shows.has('views') ? (
               <PageSection id="views" labelledBy="views-heading">
-                <Suspense fallback={<CardSkeleton />}>
-                  <ViewsContent
-                    talentId={talentId}
-                    gains={viewGains}
-                    videoCount={growth.videoCount}
-                    pendingReason={pendingReason}
-                    dict={dict}
-                    locale={locale}
-                  />
-                </Suspense>
+                <ViewsContent
+                  talentId={talentId}
+                  gains={viewGains}
+                  videoCount={growth.videoCount}
+                  pendingReason={pendingReason}
+                  dict={dict}
+                  locale={locale}
+                />
               </PageSection>
             ) : null}
 
@@ -870,17 +845,15 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
               </div>
             ) : null}
 
-            {/* 盛り上がった動画 (#387): comment spikes and records in one list, streamed. */}
+            {/* 盛り上がった動画 (#387): comment spikes and records in one list. */}
             {shows.has('moments') ? (
               <PageSection id="moments" labelledBy="moments-heading">
-                <Suspense fallback={<CardSkeleton />}>
-                  <MomentsContent
-                    talentId={talentId}
-                    talentName={talent.name}
-                    dict={dict}
-                    locale={locale}
-                  />
-                </Suspense>
+                <MomentsContent
+                  talentId={talentId}
+                  talentName={talent.name}
+                  dict={dict}
+                  locale={locale}
+                />
               </PageSection>
             ) : null}
 

@@ -1,31 +1,23 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
-import { render } from '@testing-library/react';
-import { createElement, type ReactElement } from 'react';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
-import { LOADING_PLACEHOLDER_ATTR, loadingPlaceholder } from './loading-placeholder';
-import { PageContainer } from './PageContainer';
-
-/**
- * Each component a fallback hands the mark to as a prop, rendered with it: the guard
- * can't see whether a component passes the prop on, so this checks that it reaches
- * the DOM. A component handed the mark that isn't listed here fails the test.
- */
-const GIVEN_THE_MARK: Record<string, () => ReactElement> = {
-  PageContainer: () => createElement(PageContainer, { gap: 'md', ...loadingPlaceholder }),
-};
+import { LOADING_PLACEHOLDER_ATTR } from './loading-placeholder';
 
 /**
  * Guard for #497: every placeholder a page shows while its data streams in carries
  * `data-loading-placeholder`, because the bar at the top keeps going until none is
  * left in `<main>`. A placeholder without it ends the bar while the page still waits.
  *
+ * Guard for #618 too: each of them is inside `<OnlyInServerHtml>`, so a navigation keeps
+ * the page being left and never shows it. There is no `loading.tsx`, which Next would
+ * show on every navigation.
+ *
  * The source is parsed with TypeScript, not searched with a regex: each `<Suspense>`
- * in `src/app` and `src/components`, and each `loading.tsx`, is followed to the
- * outermost element its placeholder renders. That element must have
+ * in `src/app` and `src/components` must have `<OnlyInServerHtml>` as its fallback, and
+ * what is in it is followed to the outermost element it renders. That element must have
  * `{...loadingPlaceholder}` or the attribute itself. A fallback that is a component
  * is followed to its `function` (in the same file, or the file it is imported from).
  * A fallback written any other way (a variable, a condition) fails, so it can't slip
@@ -138,22 +130,16 @@ function returnedElements(name: string, file: ts.SourceFile): (Element | null)[]
   return found;
 }
 
-/** The components that are handed the mark as a prop, e.g. `<PageContainer {...loadingPlaceholder}>`. */
-const givenTheMark = new Set<string>();
-
 /**
  * Whether a placeholder carries the mark, following a component to what it renders:
- * every `return` of it must be marked. A component handed the mark as a prop is
- * noted in `givenTheMark`, and a render test checks that it reaches the DOM.
+ * every `return` of it must be marked. The mark on a component is only a prop, which it
+ * may not pass on, so there it doesn't count.
  */
 function marked(element: Element, file: ts.SourceFile, seen = new Set<string>()): boolean {
   const tag = openingOf(element).tagName.getText();
   const isComponent = /^[A-Z]\w*$/.test(tag);
-  if (hasMark(element)) {
-    if (isComponent) givenTheMark.add(tag);
-    return true;
-  }
-  if (!isComponent || seen.has(tag)) return false;
+  if (!isComponent) return hasMark(element);
+  if (seen.has(tag)) return false;
   const home = declarationFile(tag, file);
   const inner = home ? returnedElements(tag, home) : [];
   const followed = new Set(seen).add(tag);
@@ -167,6 +153,20 @@ function marked(element: Element, file: ts.SourceFile, seen = new Set<string>())
 interface Boundary {
   where: string;
   marked: boolean;
+}
+
+const SERVER_ONLY = 'OnlyInServerHtml';
+
+/** The one element inside `<OnlyInServerHtml>`, or null when the fallback is anything else. */
+function serverOnlyPlaceholder(fallback: ts.Expression | null): Element | null {
+  if (!fallback || !ts.isJsxElement(fallback)) return null;
+  if (fallback.openingElement.tagName.getText() !== SERVER_ONLY) return null;
+  const inside = fallback.children.filter(
+    (child) => !(ts.isJsxText(child) && child.containsOnlyTriviaWhiteSpaces),
+  );
+  const [only] = inside;
+  if (inside.length !== 1) return null;
+  return ts.isJsxElement(only) || ts.isJsxSelfClosingElement(only) ? only : null;
 }
 
 function boundariesOf(file: ts.SourceFile): Boundary[] {
@@ -185,13 +185,8 @@ function boundariesOf(file: ts.SourceFile): Boundary[] {
       initializer && ts.isJsxExpression(initializer) && initializer.expression
         ? unwrap(initializer.expression)
         : null;
-    found.push({
-      where,
-      marked:
-        value !== null &&
-        (ts.isJsxElement(value) || ts.isJsxSelfClosingElement(value)) &&
-        marked(value, file),
-    });
+    const placeholder = serverOnlyPlaceholder(value);
+    found.push({ where, marked: placeholder !== null && marked(placeholder, file) });
   });
   return found;
 }
@@ -201,10 +196,12 @@ describe('loading placeholders (#497)', () => {
 
   it('finds the boundaries it checks', () => {
     // A scan that finds nothing would pass anything.
-    expect(files.flatMap((path) => boundariesOf(parse(path))).length).toBeGreaterThan(10);
+    const found = files.filter((path) => boundariesOf(parse(path)).length > 0);
+    expect(found).toContain('src/components/PageLoading/PageSuspense.tsx');
+    expect(found).toContain('src/app/[lang]/talents/page.tsx');
   });
 
-  it('marks every Suspense fallback, except the ones left out on purpose', () => {
+  it('marks every Suspense fallback and keeps it off navigations, except the ones left out on purpose', () => {
     const unmarked = new Map<string, string[]>();
     for (const path of files) {
       const missing = boundariesOf(parse(path)).filter((boundary) => !boundary.marked);
@@ -225,40 +222,27 @@ describe('loading placeholders (#497)', () => {
     }
   });
 
-  it('marks every loading.tsx', () => {
-    const loadings = sourceFiles('src/app').filter((path) => path.endsWith('/loading.tsx'));
-    expect(loadings.length).toBeGreaterThan(0);
-    for (const path of loadings) {
-      const file = parse(path);
-      const exported = file.statements.find(
-        (statement): statement is ts.FunctionDeclaration =>
-          ts.isFunctionDeclaration(statement) &&
-          (statement.modifiers?.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword) ?? false),
-      );
-      const name = exported?.name?.text;
-      const elements = name ? returnedElements(name, file) : [];
-      expect(
-        elements.length > 0 &&
-          elements.every((element) => element !== null && marked(element, file)),
-        path,
-      ).toBe(true);
-    }
+  it('has no loading.tsx: Next would show it on every navigation (#618)', () => {
+    expect(sourceFiles('src/app').filter((path) => path.endsWith('/loading.tsx'))).toEqual([]);
   });
 
-  it('puts the mark on the DOM when a component is handed it', () => {
-    givenTheMark.clear();
-    for (const path of files) boundariesOf(parse(path));
-    expect(givenTheMark.size).toBeGreaterThan(0);
-    for (const name of givenTheMark) {
-      const renderIt = GIVEN_THE_MARK[name];
-      expect(renderIt, `${name}: add it to GIVEN_THE_MARK`).toBeDefined();
-      const { container, unmount } = render(renderIt());
-      expect(container.querySelector(`[${LOADING_PLACEHOLDER_ATTR}]`), name).not.toBeNull();
-      unmount();
+  it('gives no PageSuspense a key: a filter would then start a new wait (#618)', () => {
+    const keyed: string[] = [];
+    let used = 0;
+    for (const path of files) {
+      visit(parse(path), (node) => {
+        if (!(ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node))) return;
+        const { tagName, attributes } = openingOf(node);
+        if (tagName.getText() !== 'PageSuspense') return;
+        used += 1;
+        if (attributes.properties.some((it) => it.name?.getText() === 'key')) keyed.push(path);
+      });
     }
+    expect(used).toBeGreaterThan(5);
+    expect(keyed).toEqual([]);
   });
 
-  it('catches a fallback without the mark', () => {
+  it('catches a fallback without the mark, or one a navigation would show', () => {
     const file = ts.createSourceFile(
       'probe.tsx',
       `function Skeleton() { return <div aria-busy="true" />; }
@@ -272,13 +256,16 @@ describe('loading placeholders (#497)', () => {
          const items = [1].map(() => { return <div />; });
          return <div {...loadingPlaceholder}>{items}</div>;
        }
-       const a = <Suspense fallback={<div className="h-4" />} />;
-       const b = <Suspense fallback={<Skeleton />} />;
-       const c = <Suspense fallback={<Marked />} />;
-       const d = <Suspense fallback={<div data-loading-placeholder="" />} />;
+       const a = <Suspense fallback={<OnlyInServerHtml><div className="h-4" /></OnlyInServerHtml>} />;
+       const b = <Suspense fallback={<OnlyInServerHtml><Skeleton /></OnlyInServerHtml>} />;
+       const c = <Suspense fallback={<OnlyInServerHtml><Marked /></OnlyInServerHtml>} />;
+       const d = <Suspense fallback={<OnlyInServerHtml><div data-loading-placeholder="" /></OnlyInServerHtml>} />;
        const e = <Suspense fallback={placeholder} />;
-       const f = <Suspense fallback={<HalfMarked />} />;
-       const g = <Suspense fallback={<Mapped />} />;`,
+       const f = <Suspense fallback={<OnlyInServerHtml><HalfMarked /></OnlyInServerHtml>} />;
+       const g = <Suspense fallback={<OnlyInServerHtml><Mapped /></OnlyInServerHtml>} />;
+       const h = <Suspense fallback={<Marked />} />;
+       const i = <Suspense fallback={<div {...loadingPlaceholder} />} />;
+       const j = <Suspense fallback={<OnlyInServerHtml><Skeleton {...loadingPlaceholder} /></OnlyInServerHtml>} />;`,
       ts.ScriptTarget.Latest,
       true,
     );
@@ -290,6 +277,9 @@ describe('loading placeholders (#497)', () => {
       false,
       false,
       true,
+      false,
+      false,
+      false,
     ]);
   });
 });
