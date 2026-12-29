@@ -350,13 +350,60 @@ describe('isShorts (composite, ruling D6 as amended)', () => {
 });
 
 describe('isKaraoke (composite, ruling D5)', () => {
-  it('is true via the singing_stream tag regardless of duration', () => {
-    expect(isKaraoke({ tags: ['cover', 'singing_stream'], durationMin: 4 })).toBe(true);
+  const karaoke = (tags: string[], durationMin: number, title = 'アイドル / 天音かなた(cover)') =>
+    isKaraoke({ tags, durationMin, title });
+
+  it.each([
+    'cover',
+    'original',
+    'dance',
+  ])('needs more than the tag on a %s short enough to be a release (#624)', (category) => {
+    const tags = [category, 'singing_stream'];
+    expect(karaoke(tags, 4)).toBe(false);
+    expect(karaoke(tags, SONG_RELEASE_MAX_DURATION_MIN)).toBe(false);
+    expect(karaoke(tags, SONG_RELEASE_MAX_DURATION_MIN + 1)).toBe(true);
+  });
+
+  it.each([
+    '【歌枠】ちょっとだけ歌う',
+    '【歌枠切り抜き】アイドル',
+    'Karaoke clip: KING',
+    'Short SINGING STREAM',
+    '【UNARCHIVED】sing a song',
+    'KARAOKE, very short',
+    '【カラオケ配信】アイドル',
+    '【カラオケ枠】アイドル',
+    '【ｶﾗｵｹ配信】アイドル',
+    '【ＫＡＲＡＯＫＥ】アイドル',
+  ])('believes the tag on a short cover when the title says so too: %s', (title) => {
+    expect(karaoke(['cover', 'singing_stream'], 4, title)).toBe(true);
+    // The title alone never makes one.
+    expect(karaoke(['cover'], 4, title)).toBe(false);
+  });
+
+  it.each([
+    '【KARAOKE ON-VOCAL】Sweetest Scarlet -- Nerissa Ravencroft',
+    'Song (Off Vocal / Karaoke Ver.)',
+    'Song karaoke version',
+    'Song【カラオケver】',
+    'Song（カラオケ音源）',
+    'Song【ＫＡＲＡＯＫＥ Ｖｅｒ．】',
+    '【オリジナル曲】ChocoLove/癒月ちょこ【３周年記念配信】',
+    '【Original Song】Singing in the rain',
+    '【歌ってみた】KING',
+  ])('takes a short release for a release: %s', (title) => {
+    expect(karaoke(['original', 'singing_stream'], 3, title)).toBe(false);
+  });
+
+  // `getTalentKaraokeVideos` reads exactly these in SQL, so the 歌枠 tab must agree.
+  it('believes the tag at any length without a music category (#428)', () => {
+    expect(karaoke(['singing_stream'], 1)).toBe(true);
+    expect(karaoke(['singing_stream', 'chatting'], SONG_RELEASE_MAX_DURATION_MIN)).toBe(true);
   });
 
   it('is true strictly above the duration threshold, false at it', () => {
-    expect(isKaraoke({ tags: ['cover'], durationMin: KARAOKE_MIN_DURATION_MIN + 1 })).toBe(true);
-    expect(isKaraoke({ tags: ['cover'], durationMin: KARAOKE_MIN_DURATION_MIN })).toBe(false);
+    expect(karaoke(['cover'], KARAOKE_MIN_DURATION_MIN + 1)).toBe(true);
+    expect(karaoke(['cover'], KARAOKE_MIN_DURATION_MIN)).toBe(false);
   });
 });
 
@@ -538,13 +585,29 @@ describe('buildFacetCounts', () => {
   });
 
   it('counts karaoke Shorts apart, because neither choice reveals them', () => {
-    const both = makeVideo({ tags: ['cover', 'singing_stream', 'shorts'], durationMin: 1 });
+    const both = makeVideo({
+      title: '歌枠の切り抜き',
+      tags: ['cover', 'singing_stream', 'shorts'],
+      durationMin: 1,
+    });
     const counts = buildFacetCounts([cover, both], {}, roster);
     expect([counts.shortsAdditional, counts.karaokeAdditional, counts.bothAdditional]).toEqual([
       0, 0, 1,
     ]);
     const on = { shorts: 'include', karaoke: true } as const;
     expect(filterMusicItems([cover, both], on, roster)).toEqual([cover, both]);
+  });
+
+  it('lists and counts a short cover tagged singing_stream like any other (#624)', () => {
+    const tagged = makeVideo({ tags: ['cover', 'singing_stream'], durationMin: 4 });
+    const taggedShort = makeVideo({ tags: ['cover', 'singing_stream'], durationMin: 1 });
+    const videos = [tagged, taggedShort];
+    expect(filterMusicItems(videos, {}, roster)).toEqual([tagged]);
+    const counts = buildFacetCounts(videos, {}, roster);
+    expect(counts.type.cover).toBe(1);
+    expect([counts.shortsAdditional, counts.karaokeAdditional, counts.bothAdditional]).toEqual([
+      1, 0, 0,
+    ]);
   });
 
   it('keeps the other active facets applied while counting one dimension', () => {

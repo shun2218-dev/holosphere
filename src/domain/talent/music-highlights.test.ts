@@ -82,7 +82,7 @@ describe('buildMusicHighlights', () => {
   const song = {};
   const short = { durationMin: 1 };
   const karaoke = { durationMin: 90 };
-  const karaokeShort = { durationMin: 1, tags: ['cover', 'singing_stream'] };
+  const karaokeShort = { title: '歌枠', durationMin: 1, tags: ['cover', 'singing_stream'] };
   const dance = { title: '踊ってみた' };
   const danceShort = { title: '踊ってみた', durationMin: 1 };
 
