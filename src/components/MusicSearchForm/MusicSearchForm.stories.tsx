@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, within } from 'storybook/test';
 
+import { checkSearchFocus, checkSearchSize } from '@/components/ui/search-line-checks';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import { MusicSearchForm } from './MusicSearchForm';
@@ -76,8 +77,20 @@ export const Localized: Story = {
   },
 };
 
-/** The home page's main field. */
-export const Large: Story = { args: { size: 'lg' } };
+/** Typing: as tall as every other search field, with a thicker line. */
+export const Focused: Story = {
+  args: { lang: 'ja', labels: ja.music.search },
+  play: async ({ canvasElement }) => {
+    const form = within(canvasElement).getByTestId('music-search-form');
+    await checkSearchSize(form);
+    await checkSearchFocus(form);
+  },
+};
+
+export const FocusedPhone: Story = {
+  ...Focused,
+  globals: { viewport: { value: 'mobile1' } },
+};
 
 /** A long query scrolls inside the field and never pushes the button out. */
 export const LongQuery: Story = {

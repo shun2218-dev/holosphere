@@ -13,9 +13,12 @@ import { cn } from '@/utils/cn';
 
 import { Icon } from './Icon';
 import { LiveMessage } from './LiveMessage';
+import { SEARCH_INPUT, SEARCH_INPUT_BOXED } from './search-line';
 
 export interface SearchFieldProps
-  extends Omit<ComponentProps<'input'>, 'type' | 'onChange' | 'ref'> {
+  extends Omit<ComponentProps<'input'>, 'type' | 'onChange' | 'ref' | 'className'> {
+  /** In a small box with its own border. Any other form has `SEARCH_LINE`. */
+  boxed?: boolean;
   /** The name of the × that empties the field. */
   clearLabel: string;
   /** For a field its parent controls with `value`. Emptying it calls this too. */
@@ -42,11 +45,11 @@ export interface SearchFieldProps
  * empties, while the results load is left alone.
  */
 export function SearchField({
+  boxed = false,
   clearLabel,
   onValueChange,
   inputRef,
   result,
-  className,
   ...input
 }: SearchFieldProps) {
   const own = useRef<HTMLInputElement>(null);
@@ -115,7 +118,7 @@ export function SearchField({
         className={cn(
           'min-w-0 flex-1 appearance-none bg-transparent',
           filled && '[&::-webkit-search-cancel-button]:hidden',
-          className,
+          boxed ? SEARCH_INPUT_BOXED : SEARCH_INPUT,
         )}
       />
       {filled ? (

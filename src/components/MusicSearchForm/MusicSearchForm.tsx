@@ -2,6 +2,7 @@ import Form from 'next/form';
 
 import { SearchButton } from '@/components/ui/SearchButton';
 import { SearchField } from '@/components/ui/SearchField';
+import { SEARCH_LINE } from '@/components/ui/search-line';
 import type { MusicFilter } from '@/domain/video/music';
 import { musicHiddenFormParams } from '@/domain/video/video-url';
 import type { Dictionary } from '@/i18n/types';
@@ -33,8 +34,6 @@ export interface MusicSearchFormProps {
   basePath?: string;
   /** Locale-resolved strings. Defaults to English so the component stands alone. */
   labels?: MusicSearchFormLabels;
-  /** `lg` is the home page's main field. */
-  size?: 'md' | 'lg';
   /** What the search found, read out when it changes (`SearchField`). */
   result?: string;
   className?: string;
@@ -52,7 +51,6 @@ export function MusicSearchForm({
   filter = {},
   basePath,
   labels = DEFAULT_LABELS,
-  size = 'md',
   result,
   className,
 }: MusicSearchFormProps) {
@@ -61,7 +59,7 @@ export function MusicSearchForm({
       action={basePath ?? `/${lang}/music`}
       role="search"
       aria-label={labels.label}
-      className={cn('flex w-full items-center gap-3 border-accent border-b-2', className)}
+      className={cn(SEARCH_LINE, className)}
       data-testid="music-search-form"
     >
       {musicHiddenFormParams(filter).map(([name, value]) => (
@@ -77,10 +75,6 @@ export function MusicSearchForm({
         placeholder={labels.placeholder}
         clearLabel={labels.clearText}
         result={result}
-        className={cn(
-          'pt-2 pb-3 font-light text-[30px] text-ink leading-tight tracking-[-0.03em] placeholder:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4',
-          size === 'lg' ? 'md:text-[60px]' : 'md:text-[44px]',
-        )}
         data-testid="music-search-input"
       />
       <SearchButton label={labels.submit} />

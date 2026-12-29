@@ -9,11 +9,13 @@ import { LinkPendingRing } from '@/components/LinkPendingRing/LinkPendingRing';
 import { TalentAvatar, type TalentAvatarProps } from '@/components/TalentAvatar/TalentAvatar';
 import { SearchButton } from '@/components/ui/SearchButton';
 import { SearchField } from '@/components/ui/SearchField';
+import { SEARCH_LINE, SEARCH_LINE_HEIGHT } from '@/components/ui/search-line';
 import { type LiveListChoice, livesPath } from '@/domain/live/live-url';
 import { matchesTalentQuery } from '@/domain/talent/talent-directory';
 import { talentNameColor } from '@/domain/talent/talent-theme';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
+import { cn } from '@/utils/cn';
 import { fillTemplate } from '@/utils/template';
 
 export interface FilterPerformer {
@@ -77,7 +79,10 @@ export function LivePerformerFilter({
   if (selected) {
     return (
       <div
-        className="mt-5 flex min-h-[54px] items-center gap-3.5 border-accent border-b-2 md:mt-[30px] md:min-h-16"
+        className={cn(
+          'mt-5 flex items-center gap-3.5 border-accent border-b-2 md:mt-[30px]',
+          SEARCH_LINE_HEIGHT,
+        )}
         data-testid="live-performer-selected"
       >
         <TalentAvatar picture={selected.picture} color={selected.color} />
@@ -113,7 +118,7 @@ export function LivePerformerFilter({
           // Enter chooses when only one name is left; otherwise the list is there to pick from.
           if (matches.length === 1) router.push(hrefOf(matches[0].id));
         }}
-        className="flex items-center gap-3 border-accent border-b-2"
+        className={SEARCH_LINE}
         data-testid="live-performer-search"
       >
         {choice.kind ? <input type="hidden" name="kind" value={choice.kind} /> : null}
@@ -127,13 +132,12 @@ export function LivePerformerFilter({
           name="q"
           value={query}
           onValueChange={edit}
-          placeholder={labels.label}
+          placeholder={labels.placeholder}
           clearLabel={labels.clearText}
           autoComplete="off"
-          className={`min-h-[52px] font-light text-ink text-xl placeholder:text-muted focus-visible:outline-offset-4 md:min-h-[62px] md:text-[28px] ${FOCUS}`}
           data-testid="live-performer-input"
         />
-        <SearchButton label={labels.submit} className="size-11" />
+        <SearchButton label={labels.submit} />
       </form>
 
       {matches.length > 0 ? (

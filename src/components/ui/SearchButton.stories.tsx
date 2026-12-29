@@ -23,10 +23,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     const button = within(canvasElement).getByRole('button', { name: '検索' });
-    await expect(button.getBoundingClientRect().width).toBe(48);
+    await expect(button.getBoundingClientRect().width).toBe(44);
     await expect(getComputedStyle(button).borderRadius).toBe('0px');
   },
 };
-
-/** The smallest it gets. */
-export const Small: Story = { args: { className: 'size-11' } };

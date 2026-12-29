@@ -776,6 +776,7 @@
     "metaDescription": "hololive solo lives, fes., group lives and tours, past and upcoming: dates, venues and performers, searchable by performer.",
     "filter": {
       "label": "Filter by performer",
+      "placeholder": "Performer name",
       "submit": "Search",
       "clearText": "Clear the text",
       "matchesAria": "Matching performers",

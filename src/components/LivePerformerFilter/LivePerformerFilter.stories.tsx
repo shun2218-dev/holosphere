@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, within } from 'storybook/test';
 
+import { checkSearchFocus, checkSearchSize } from '@/components/ui/search-line-checks';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
@@ -47,6 +48,27 @@ export const Empty: Story = {
   },
 };
 
+/** Typing: as tall as every other search field, with a thicker line. */
+export const Focused: Story = {
+  play: async ({ canvasElement }) => {
+    const form = within(canvasElement).getByTestId('live-performer-search');
+    await expect(within(form).getByPlaceholderText('出演者名')).toBeVisible();
+    await checkSearchSize(form);
+    await checkSearchFocus(form);
+  },
+};
+
+export const FocusedPhoneInEnglish: Story = {
+  args: { labels: en.lives.filter, locale: 'en' },
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const form = within(canvasElement).getByTestId('live-performer-search');
+    await expect(within(form).getByPlaceholderText('Performer name')).toBeVisible();
+    await checkSearchSize(form);
+    await checkSearchFocus(form);
+  },
+};
+
 /** Names in either language match, and choosing one keeps the kind. */
 export const Matches: Story = {
   args: { choice: { kind: 'solo', view: 'list', year: null } },
@@ -82,6 +104,10 @@ export const Selected: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('出演者：角巻わため')).toBeInTheDocument();
+    // As tall as the field it replaces, so the page doesn't jump.
+    await expect(canvas.getByTestId('live-performer-selected').getBoundingClientRect().height).toBe(
+      window.innerWidth >= 768 ? 64 : 54,
+    );
     await expect(canvas.getByRole('link', { name: '角巻わための絞り込みを外す' })).toBeVisible();
     await expect(canvas.getByTestId('live-performer-clear')).toHaveAttribute(
       'href',
@@ -107,6 +133,9 @@ export const SelectedPhone: Story = {
       canvasElement.ownerDocument.documentElement.clientWidth,
     );
     await expect(box.height).toBeGreaterThanOrEqual(44);
+    await expect(
+      within(canvasElement).getByTestId('live-performer-selected').getBoundingClientRect().height,
+    ).toBe(54);
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   },
 };

@@ -1021,3 +1021,38 @@ export const CountReadOutOnceOnAPhone: Story = {
   ...CountReadOutOnce,
   globals: { viewport: { value: 'mobile1' } },
 };
+
+/**
+ * Typing in the small box: one ring over its border, in the focus colour (#632). The text is 16px,
+ * so an iPhone doesn't zoom in. 「探す」 has its own ring, and then the box has none.
+ */
+export const FocusedSearch: Story = {
+  play: async ({ canvasElement }) => {
+    const form = within(canvasElement).getByTestId('talent-songs-search');
+    const field = within(form).getByRole('searchbox');
+    const height = form.getBoundingClientRect().height;
+    await userEvent.click(field);
+    await expect(getComputedStyle(field).fontSize).toBe('16px');
+    await expect(getComputedStyle(form).outlineStyle).toBe('solid');
+    await expect(getComputedStyle(field).outlineStyle).toBe('none');
+    await expect(form.getBoundingClientRect().height).toBe(height);
+    await userEvent.tab();
+    await expect(within(form).getByRole('button', { name: l.searchSubmit })).toHaveFocus();
+    await expect(getComputedStyle(form).outlineStyle).toBe('none');
+    await userEvent.click(field);
+  },
+};
+
+/** The same, opened on the narrowest phone, in English. */
+export const FocusedSearchPhoneInEnglish: Story = {
+  args: inEnglish,
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: e.search }));
+    const form = canvas.getByTestId('talent-songs-search-phone');
+    await waitFor(() => expect(within(form).getByRole('searchbox')).toHaveFocus());
+    await expect(getComputedStyle(form).outlineStyle).toBe('solid');
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
