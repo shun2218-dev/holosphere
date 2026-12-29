@@ -417,7 +417,6 @@ async function MusicCatalog({
           filter={filter}
           page={currentPage}
           totalPages={totalPages}
-          totalCount={totalCount}
           labels={dict.music.pagination}
           locale={locale}
         />

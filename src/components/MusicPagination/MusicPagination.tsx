@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Icon } from '@/components/ui/Icon';
 import type { MusicFilter } from '@/domain/video/music';
 import { musicHrefAt, paginationItems } from '@/domain/video/video-url';
 import type { Locale } from '@/i18n/config';
@@ -14,10 +15,10 @@ import { fillTemplate } from '@/utils/template';
  *   serializes bare — `musicCatalogHref` owns that rule).
  * - The number window comes from the pure `paginationItems` helper (unit
  *   tested): first/last/±1 around the current page with ellipsis gaps.
- * - The current page is a non-link with `aria-current="page"`; ends render
- *   disabled text instead of dead links.
- * - A status line ("Page 2 of 14, 322 results") states the whole-result count —
- *   a catalog fact, not a talent comparison.
+ * - The current page is a non-link with `aria-current="page"`; at the ends, a
+ *   dim icon replaces the previous / next link.
+ * - The status line says only "Page 2 of 14". The result count is already above
+ *   the list (#630).
  */
 export type MusicPaginationLabels = Dictionary['music']['pagination'];
 
@@ -33,8 +34,6 @@ export interface MusicPaginationProps {
   /** Current (already clamped) 1-based page. */
   page: number;
   totalPages: number;
-  /** Whole filtered-result count, for the status line. */
-  totalCount: number;
   /** Locale-resolved strings. Defaults to English so the component stands alone. */
   labels?: MusicPaginationLabels;
   /** Active locale — drives `Intl` number formatting. */
@@ -44,14 +43,61 @@ export interface MusicPaginationProps {
 
 export const DEFAULT_LABELS: MusicPaginationLabels = {
   aria: 'Catalog pages',
-  previous: 'Previous',
-  next: 'Next',
+  previous: 'Previous page',
+  next: 'Next page',
   pageAria: 'Page {page}',
-  status: 'Page {page} of {total}, {count} results',
+  status: 'Page {page} of {total}',
 };
 
-const CHIP_BASE =
-  'inline-flex min-w-8 items-center justify-center px-3 py-1 text-sm tabular-nums transition motion-reduce:transition-none';
+const FOCUS =
+  'focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus';
+
+// Tight on phones, so that page 50 of 100 stays on one row, even at 320px (#630).
+const NUMBER =
+  'inline-flex min-w-6 items-center justify-center px-1 py-1 text-sm tabular-nums transition min-[360px]:px-2 md:min-w-8 md:px-3 motion-reduce:transition-none';
+
+const STEP = 'grid size-11 place-items-center';
+
+/** Previous or next: a link, or a dim icon with a hidden name when there is no such page. */
+function Step({
+  direction,
+  href,
+  label,
+}: {
+  direction: 'previous' | 'next';
+  href: string | null;
+  label: string;
+}) {
+  const icon = <Icon name={direction === 'previous' ? 'caret-left' : 'caret-right'} size="md" />;
+  if (href === null) {
+    return (
+      <span
+        aria-disabled="true"
+        className={cn(STEP, 'text-muted/60')}
+        data-testid={`pagination-${direction}-disabled`}
+      >
+        {icon}
+        {/* `aria-label` isn't valid on a plain span. */}
+        <span className="sr-only">{label}</span>
+      </span>
+    );
+  }
+  return (
+    <Link
+      href={href}
+      aria-label={label}
+      title={label}
+      className={cn(
+        STEP,
+        FOCUS,
+        'text-ink transition-[color] hover:text-accent motion-reduce:transition-none',
+      )}
+      data-testid={`pagination-${direction}`}
+    >
+      {icon}
+    </Link>
+  );
+}
 
 export function MusicPagination({
   lang,
@@ -59,7 +105,6 @@ export function MusicPagination({
   filter,
   page,
   totalPages,
-  totalCount,
   labels = DEFAULT_LABELS,
   locale = 'en',
   className,
@@ -73,28 +118,22 @@ export function MusicPagination({
 
   return (
     <nav aria-label={labels.aria} className={className} data-testid="music-pagination">
-      <ul className="flex flex-wrap items-center justify-center gap-1.5">
+      <ul className="flex flex-wrap items-center justify-center md:gap-1.5">
         <li>
-          {page > 1 ? (
-            <Link
-              href={musicHrefAt(base, filter, page - 1)}
-              className={cn(CHIP_BASE, 'text-ink hover:bg-inset')}
-              data-testid="pagination-previous"
-            >
-              {labels.previous}
-            </Link>
-          ) : (
-            <span aria-disabled="true" className={cn(CHIP_BASE, 'text-muted/60')}>
-              {labels.previous}
-            </span>
-          )}
+          <Step
+            direction="previous"
+            href={page > 1 ? musicHrefAt(base, filter, page - 1) : null}
+            label={labels.previous}
+          />
         </li>
 
         {items.map((item, index) =>
           item === 'ellipsis' ? (
             // biome-ignore lint/suspicious/noArrayIndexKey: at most two structural ellipsis slots; position is their identity.
             <li key={`ellipsis-${index}`} aria-hidden="true">
-              <span className={cn(CHIP_BASE, 'text-muted')}>…</span>
+              <span className="inline-flex min-h-11 w-3.5 items-center justify-center text-muted text-sm md:w-9">
+                …
+              </span>
             </li>
           ) : (
             <li key={item}>
@@ -105,7 +144,7 @@ export function MusicPagination({
                 // and the status line below restates "Page X of Y" in words.
                 <span
                   aria-current="page"
-                  className={cn(CHIP_BASE, 'bg-accent font-medium text-on-accent')}
+                  className={cn(NUMBER, 'bg-accent font-medium text-on-accent')}
                   data-testid={`pagination-page-${item}`}
                 >
                   {format(item)}
@@ -114,10 +153,11 @@ export function MusicPagination({
                 <Link
                   href={musicHrefAt(base, filter, item)}
                   aria-label={fillTemplate(labels.pageAria, { page: item })}
-                  className={cn(CHIP_BASE, 'text-ink hover:bg-inset')}
+                  // 44px to tap, while the fill stays as low as the current page's.
+                  className={cn(FOCUS, 'group flex min-h-11 items-center text-ink')}
                   data-testid={`pagination-page-${item}`}
                 >
-                  {format(item)}
+                  <span className={cn(NUMBER, 'group-hover:bg-inset')}>{format(item)}</span>
                 </Link>
               )}
             </li>
@@ -125,19 +165,11 @@ export function MusicPagination({
         )}
 
         <li>
-          {page < totalPages ? (
-            <Link
-              href={musicHrefAt(base, filter, page + 1)}
-              className={cn(CHIP_BASE, 'text-ink hover:bg-inset')}
-              data-testid="pagination-next"
-            >
-              {labels.next}
-            </Link>
-          ) : (
-            <span aria-disabled="true" className={cn(CHIP_BASE, 'text-muted/60')}>
-              {labels.next}
-            </span>
-          )}
+          <Step
+            direction="next"
+            href={page < totalPages ? musicHrefAt(base, filter, page + 1) : null}
+            label={labels.next}
+          />
         </li>
       </ul>
 
@@ -145,7 +177,6 @@ export function MusicPagination({
         {fillTemplate(labels.status, {
           page: format(page),
           total: format(totalPages),
-          count: format(totalCount),
         })}
       </p>
     </nav>

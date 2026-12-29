@@ -17,6 +17,12 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   the videos on a list the owner checked, all from after her graduation. It only reads the database,
   and also shows what it left out and which videos with her aren't on the list (#336).
 
+### Changed
+
+- **The pager of `/music` and `/music/songs`** has icons for the previous and the next page, and no
+  longer repeats the count that is above the list. On phones its numbers stay on one row at 390px
+  (#630).
+
 ### Fixed
 
 - **`repair-phantom-mates.ts`** keeps everyone when a line of only that video, such as "Starring:",

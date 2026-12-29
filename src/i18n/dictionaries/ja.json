@@ -203,10 +203,10 @@
     },
     "pagination": {
       "aria": "カタログのページ",
-      "previous": "前へ",
-      "next": "次へ",
+      "previous": "前のページ",
+      "next": "次のページ",
       "pageAria": "{page}ページ目",
-      "status": "{page}/{total}ページ、{count}件"
+      "status": "{page}/{total}ページ"
     },
     "footer": {
       "dataAsOf": "楽曲の再生数は{date}に更新。",
