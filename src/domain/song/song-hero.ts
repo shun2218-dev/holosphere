@@ -26,15 +26,17 @@ const word = (pattern: string) => `(?<![a-z0-9])(?:${pattern})(?![a-z0-9])`;
 const MUSIC_VIDEO = new RegExp(`${word('m/?v|music ?videos?')}|ミュージックビデオ`);
 
 /**
- * Teasers, 3D lives, fan cams and clips: normal videos, but not the song's own. 「予告状」 and
+ * Teasers, 3D lives, live versions, fan cams and clips: normal videos, but not the song's own. 「予告状」 and
  * 「推しカメレオン」 are other words, and "music clip" is not a clip of something. "3D LIVE" can be
- * inside a hashtag, with a year after it (#ReGLOSS3DLIVE, #3DLIVE2024).
+ * inside a hashtag, with a year after it (#ReGLOSS3DLIVE, #3DLIVE2024). "Live" alone may be the
+ * song's name, so it needs "ver" or "version" after it.
  */
 const NOT_THE_RELEASE = new RegExp(
   [
     '予告(?!状)|ティー?ザー',
     word('teasers?|trailers?'),
     '3d ?(?:(?:birthday|生誕|誕生日|周年) ?)?(?:ライブ|live(?![a-z]))',
+    word('live[ _-]?ver(?:sion)?'),
     `推しカメ(?:ラ|(?![ァ-ー]))|${word('fan ?cam')}`,
     `切り?抜き|${word('(?<!music )clips?')}`,
   ].join('|'),
