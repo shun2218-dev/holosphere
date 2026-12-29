@@ -222,6 +222,7 @@ describe('titleSign', () => {
     ['【Civilization V】 One more turn', 'civilization'],
     ['Doodling and Hanging Out', 'hanging out'],
     ['Rainy day karaoke', 'karaoke'],
+    ['Team2 practice', 'team'],
     ['【NEW OUTFIT REVEAL】', 'reveal'],
     ['【Cover Release】 New one', 'cover'],
     ['【歌ってみた】 新しい曲', '歌ってみた'],
@@ -588,6 +589,18 @@ describe('descriptionSign', () => {
     expect(own('tsukumosana', KRONII)).toBe(false);
   });
 
+  it('keeps someone whose link leads to their stream, also below a heading for links', () => {
+    const live = 'https://www.youtube.com/@KaelaKovalskia/live';
+    const block = ['Hello', 'Links', '【Kaela Kovalskia】', live, 'Bye'];
+    expect(
+      sign(
+        ['Week 99', ...block],
+        KAELA,
+        weekly(10, () => block),
+      ),
+    ).toBe('description-names-them');
+  });
+
   it('does not take a post for their page', () => {
     const link = 'https://x.com/kaelakovalskia/status/1';
     const block = ['Hello', 'Links', '【Kaela Kovalskia】', link, 'Bye'];
@@ -670,8 +683,18 @@ describe('descriptionSign', () => {
       'Guests',
       "Tonight's stars",
       'Calli and me',
+      'Voices',
+      'Appearing',
+      'Starring:',
+      'The gang',
     ])('keeps everyone when "%s" is above the heading', (above) => {
-      for (const between of [[], ['https://example.com/page']]) {
+      const gaps = [
+        [],
+        ['https://example.com/page'],
+        ['🎮'],
+        ['🎮', '✿', 'Art: #example', 'https://example.com/page', 'Be kind', 'Rules'],
+      ];
+      for (const between of gaps) {
         const block = [above, ...between, 'Twitter', PAGE, '@ceresfauna', ROW, ...list()];
         for (const reason of all(block)) expect(reason).not.toBeNull();
       }
@@ -728,6 +751,25 @@ describe('descriptionSign', () => {
         const compared = weekly(10, () => usual);
         expect(sign(['New', ...block], id, compared, FAUNA)).not.toBeNull();
       }
+    });
+
+    it('is not stopped by ordinary text above the heading', () => {
+      const top = [
+        'Be kind to each other',
+        'No spam, please',
+        'Members only streams: Fridays',
+        '🎮',
+      ];
+      expect(all([...top, ...HOST, ROW, ...list()])).toEqual(NOBODY);
+    });
+
+    it.each([
+      'https://www.youtube.com/@ourokronii/live',
+      'https://www.youtube.com/@ourokronii/streams',
+      'https://www.youtube.com/c/OuroKronii/live?x=1',
+    ])('keeps Kronii when her link leads to her stream: %s', (url) => {
+      const block = [...HOST, ROW, ...list().with(4, `[YouTube] ${url}`)];
+      for (const reason of all(block)) expect(reason).not.toBeNull();
     });
 
     it('keeps everyone with a guest word anywhere in the repeated text', () => {
@@ -795,7 +837,15 @@ describe('descriptionSign', () => {
       ['Streamed after confirming with the girls', 'with'],
       ['I can confirm I streamed with a mystery caller', 'with'],
       ['Streamed with permission, playing with the gang', 'with'],
+      [
+        'This game is being streamed after confirming with two mystery callers that they can play',
+        'with',
+      ],
+      ['This game is being streamed and monetized after confirming with two callers', 'with'],
+      ['This game is being streamed after confirming with Bob', 'with'],
       ['Team B, go', 'team'],
+      ['Team2 practice', 'team'],
+      ['Team170 practice', 'team'],
       ['Open VC, hop in', 'open vc'],
       ['All four are in the call', 'in the call'],
       ['Voice chat is on', 'voice chat'],
@@ -1093,6 +1143,28 @@ describe('ownerList', () => {
       [],
     );
     expect(text).toMatch(/3件: .*\n {4}うち2件: b\n {4}うち1件: a/);
+  });
+
+  it('has one entry for a video, with who goes and who stays', () => {
+    const FAUNA = 'ceres-fauna';
+    const both = [
+      { ...decision('v2', SANA, 'removed'), note: 'note A' },
+      { ...decision('v2', FAUNA, 'removed'), note: 'note B' },
+      { ...decision('v1', SANA, 'removed'), note: 'note A' },
+    ];
+    const streams = [
+      stream('v2', [SANA, FAUNA, KRONII, 'mori-calliope']),
+      stream('v1', [SANA, KRONII]),
+    ];
+    const repairs = planMateRepairs(streams, both);
+    const text = ownerList({ id: 'p', complete: true, decisions: both, repairs }, ROSTER, []);
+    expect(text).toContain('外す人（動画 2本、3件）');
+    expect(text.match(/watch\?v=v2/g)).toHaveLength(1);
+    expect(text).toMatch(
+      /外す人: .*tsukumo-sana）、.*ceres-fauna）\n {3}残る人: .*mori-calliope）\n/,
+    );
+    expect(text).toMatch(/根拠（.*tsukumo-sana））: note A\n {3}根拠（.*ceres-fauna））: note B/);
+    expect(text).toMatch(/残る人: 配信者だけ（1人の配信になる）\n {3}根拠: note A/);
   });
 
   it('has the date in Japan, the link, the person and the counts, in plain text', () => {

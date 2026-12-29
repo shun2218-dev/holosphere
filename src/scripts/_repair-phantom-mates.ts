@@ -21,6 +21,7 @@ import {
   descriptionCollabWord,
   type HeadingDoubt,
   headingDoubt,
+  introducesPeople,
   isAfterGraduation,
   isBareName,
   isOwnHandle,
@@ -208,7 +209,11 @@ export const MIN_BLOCK_LINES = 3;
 /** A link to a video this close below a name can be that person's view of the stream. */
 const VIDEO_LINK_LINES = 4;
 
-const VIDEO_LINK = /youtu\.be\/|youtube\.com\/(?:watch|live\/|shorts\/)/i;
+/** `youtube.com/@name/live` is that person's stream too, not only their page. */
+const VIDEO_LINK =
+  /youtu\.be\/|youtube\.com\/(?:watch|live\/|shorts\/|(?:[^/\s?#]+\/){1,2}(?:live|streams)(?![\w-]))/i;
+/** How many lines of text above the heading of a list of mates are read. */
+const LINES_ABOVE_HEADING = 4;
 /** A link to a person's page. A bare "@name" isn't one: that is how guests are called. */
 const PROFILE_LINK =
   /(?:twitter|x|instagram|tiktok|facebook|twitch)\.(?:com|tv)\/|youtube\.com\/(?:channel\/|c\/|user\/|@)|(?:twitter|instagram|tiktok|facebook|twitch|youtube)\s*[:：]\s*(?:@|\/)/i;
@@ -372,7 +377,7 @@ export function descriptionSign(
 
   let fewest = near.length;
   for (const at of named) {
-    const list = listAround(raw, at, mate, hostId, roster);
+    const list = listAround(raw, at, mate, hostId, roster, (i) => repeats(i) > 0);
     if ('reason' in list) return { ...because(list.reason), detail: list.detail };
     const count = repeats(at, list.start, list.end);
     if (count === 0) return because('block-heading-changes');
@@ -396,6 +401,7 @@ function listAround(
   mate: RosterTalent,
   hostId: string,
   roster: readonly RosterTalent[],
+  isRepeatedLine: (at: number) => boolean,
 ): Run | { reason: Reason; detail?: string } {
   const notLinks = (doubt: keyof typeof LIST_DOUBTS) => ({
     reason: 'block-not-links' as const,
@@ -411,7 +417,7 @@ function listAround(
   const viewBelow = raw.slice(at, at + 1 + VIDEO_LINK_LINES).some((line) => VIDEO_LINK.test(line));
   const mates = matesList(raw, at, mate, hostId, roster);
   if (mates) {
-    const top = topOfMatesList(raw, mates.start, hostId, roster);
+    const top = topOfMatesList(raw, mates.start, hostId, roster, isRepeatedLine);
     if (top !== null) {
       return viewBelow ? { reason: 'description-names-them' } : { start: top, end: mates.end };
     }
@@ -505,14 +511,15 @@ function matesList(
 /**
  * The first line above such a list that must be repeated with it, or `null` when that part
  * may be about guests. What a host writes above it is a heading of only the platform, a
- * link to their own page there, and often their bare "@name". The first text above the
- * heading must not be about people either: "Playing with", then "Twitter".
+ * link to their own page there, and often their bare "@name". The text above the heading
+ * must not be about people either: "Playing with", a row of emoji, then "Twitter".
  */
 function topOfMatesList(
   raw: readonly string[],
   start: number,
   hostId: string,
   roster: readonly RosterTalent[],
+  isRepeatedLine: (at: number) => boolean,
 ): number | null {
   const host = roster.find(({ id }) => id === hostId);
   if (!host) return null;
@@ -528,10 +535,14 @@ function topOfMatesList(
   const twitter = raw.slice(heading + 1, start).filter(isTwitterLink);
   if (twitter.length === 0 || !twitter.every((line) => isPageOf(urlOf(line), host))) return null;
 
-  const above = raw[pastLinks(heading - 1)];
-  if (above !== undefined) {
-    if (descriptionCollabWord(above) !== null || saysOccasion(above)) return null;
-    if (roster.some((person) => person.id !== hostId && mentions(above, person))) return null;
+  // Lines of only this video are searched for collabs and names elsewhere.
+  let left = LINES_ABOVE_HEADING;
+  for (let at = pastLinks(heading - 1); at >= 0 && left > 0; at = pastLinks(at - 1)) {
+    const line = raw[at];
+    if (!/[\p{L}\p{N}×✕╳✗]/u.test(line) || !isRepeatedLine(at)) continue;
+    if (introducesPeople(line)) return null;
+    if (roster.some((person) => person.id !== hostId && mentions(line, person))) return null;
+    left -= 1;
   }
   return Math.max(0, heading - 1);
 }
@@ -725,7 +736,7 @@ export const TOOL = 'repair-phantom-mates';
  * Raise this whenever the rules change. A plan made with other rules can't be applied: it
  * could remove someone whom the rules keep now. Files without it are from the first rules.
  */
-export const RULES_VERSION = 3;
+export const RULES_VERSION = 4;
 
 /** A short fingerprint. Files and output get shared, so they never have the text itself. */
 export const fingerprint = (text: string): string =>
@@ -881,12 +892,34 @@ export function ownerList(
     const talent = roster.find((person) => person.id === id);
     return `${talent?.nameJp ?? talent?.name ?? id}（${id}）`;
   };
-  const entry = (d: Decision, n: number, who: string): string[] => [
+  const video = (d: Decision, n: number): string[] => [
     `${n}. ${d.title.replace(/\s+/g, ' ')}`,
     `   日付: ${DAY_IN_JAPAN.format(new Date(d.startedAt))}`,
     `   URL: https://www.youtube.com/watch?v=${d.streamId}`,
     `   配信者: ${nameOf(d.hostId)}`,
-    `   ${who}: ${nameOf(d.talentId)}`,
+  ];
+  /** One video, with everyone who goes and everyone who stays. */
+  const removal = ({ streamId, before, after, removed }: MateRepair, n: number): string[] => {
+    const mine = removals.filter((d) => d.streamId === streamId);
+    const stay = after.participantIds.filter((id) => id !== after.hostId);
+    const alone = before.kind === 'collab' && after.kind === 'solo';
+    const notes = [...new Set(mine.map(({ note }) => note))].filter(Boolean);
+    const whose = (note: string): string =>
+      mine
+        .filter((d) => d.note === note)
+        .map((d) => nameOf(d.talentId))
+        .join('、');
+    return [
+      ...video(mine[0], n),
+      `   外す人: ${removed.map(nameOf).join('、')}`,
+      `   残る人: ${stay.length > 0 ? stay.map(nameOf).join('、') : '配信者だけ'}${alone ? '（1人の配信になる）' : ''}`,
+      ...notes.map((note) => `   根拠${notes.length > 1 ? `（${whose(note)}）` : ''}: ${note}`),
+      '',
+    ];
+  };
+  const example = (d: Decision, n: number): string[] => [
+    ...video(d, n),
+    `   残す人: ${nameOf(d.talentId)}`,
     `   理由: ${REASONS[d.reason].text}${d.detail ? `（${d.detail}）` : ''}${d.note ? `。${d.note}` : ''}`,
     '',
   ];
@@ -911,11 +944,12 @@ export function ownerList(
       ...countDetails(decisions, reason).map(([detail, n]) => `    うち${n}件: ${detail}`),
     ]),
     '',
-    `■ 外す人（${removals.length}件）`,
+    `■ 外す人（動画 ${repairs.length}本、${removals.length}件）`,
+    `どれも: ${REASONS.removed.text}`,
     '',
-    ...removals.flatMap((d, i) => entry(d, i + 1, '外す人')),
+    ...repairs.flatMap((r, i) => removal(r, i + 1)),
     `■ 変えないものの例（${examples.length}件）`,
     '',
-    ...examples.flatMap((d, i) => entry(d, i + 1, '残す人')),
+    ...examples.flatMap((d, i) => example(d, i + 1)),
   ].join('\n');
 }

@@ -282,7 +282,7 @@ const PARTICIPATION =
 
 /** Weaker ones. They count in a title and in text that is only on this video. */
 const COMPANY =
-  /(?<![a-z])with(?![a-z])|(?<![a-z])w\/|[×✕╳✗]|together|一緒|いっしょ|みんな|全員|(?:[2-9]|二|三|四|五)人|ふたり|お?泊まり|お泊り|おとまり|sleepover|(?<![a-z])visit|friends?(?![a-z])|友達|teman|(?<![a-z])party(?![a-z])|(?<![a-z])(?<!opti ?fine )team(?![a-z\d])|ちーむ|めんばー(?!しっぷ|限定)|members(?! ?-?only)|everyone|(?<![a-z])(?:vs|versus)(?![a-z])|対決|対戦|co-?op|multiplayer|(?<![a-z])players?(?![a-z])|りれー|(?<![a-z])relay|合同|とあそぶ|と遊ぶ/;
+  /(?<![a-z])with(?![a-z])|(?<![a-z])w\/|[×✕╳✗]|together|一緒|いっしょ|みんな|全員|(?:[2-9]|二|三|四|五)人|ふたり|お?泊まり|お泊り|おとまり|sleepover|(?<![a-z])visit|friends?(?![a-z])|友達|teman|(?<![a-z])party(?![a-z])|(?<![a-z])(?<!opti ?fine )team(?![a-z]|17(?!\d))|ちーむ|めんばー(?!しっぷ|限定)|members(?! ?-?only)|everyone|(?<![a-z])(?:vs|versus)(?![a-z])|対決|対戦|co-?op|multiplayer|(?<![a-z])players?(?![a-z])|りれー|(?<![a-z])relay|合同|とあそぶ|と遊ぶ/;
 
 /** Events that others usually take part in, and units. Only for titles. */
 const EVENT =
@@ -385,6 +385,13 @@ export function lineHintsAtCollab(line: string): boolean {
   return wordIn(foldText(line), [GROUP, PARTICIPATION, COMPANY, CALL]) !== null;
 }
 
+/** Words that show who was asked: a company, or someone who can give the rights. */
+const COMPANY_OR_RIGHTS =
+  /moneti[sz]|permission|permitted|approval|licen[sc]|copyright|©|(?<![a-z])rights(?![a-z])|guidelines?|(?<![a-z])terms(?![a-z])|(?<![a-z])(?:games|studios?|interactive|entertainment|software|publish(?:er|ing)|developers?|inc|ltd|llc|corp|corporation|company|team17|nintendo)(?![a-z])/;
+/** What is asked of people, not of a company. */
+const ASKS_PEOPLE =
+  /(?<![a-z])(?:they|we|callers?|people|guys|girls|boys|gang|play(?:s|ing)?|join(?:s|ing)?|two|three|four|five)(?![a-z])/;
+
 /**
  * The "with" of a notice about the rights to a game or music. Only whole phrases that say
  * nothing else: "streamed after confirming with the girls" is about people, and only "This
@@ -411,9 +418,17 @@ const RIGHTS_WITH = new RegExp(
  * also another "with".
  */
 export function descriptionCollabWord(line: string): string | null {
-  const rest = foldText(line).replace(RIGHTS_WITH, '\n');
+  const text = foldText(line);
+  const isNotice = COMPANY_OR_RIGHTS.test(text) && !ASKS_PEOPLE.test(text);
+  const rest = isNotice ? text.replace(RIGHTS_WITH, '\n') : text;
   return wordIn(rest, [GROUP, PARTICIPATION, COMPANY, CALL]);
 }
+
+const INTRODUCES = /(?<![a-z])(?:voices?|appearing|starring|the gang)(?![a-z])/;
+
+/** Whether a line above a list may say that the people in it take part. */
+export const introducesPeople = (line: string): boolean =>
+  descriptionCollabWord(line) !== null || saysOccasion(line) || INTRODUCES.test(foldText(line));
 
 const PLATFORM_OR_LINK = new Set(
   (
