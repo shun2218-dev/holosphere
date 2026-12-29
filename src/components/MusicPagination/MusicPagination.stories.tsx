@@ -56,7 +56,7 @@ export const Default: Story = {
       'href',
       '/en/music?type=cover&page=6',
     );
-    await expect(canvas.getByTestId('pagination-status')).toHaveTextContent('Page 5 of 14');
+    await expect(canvas.getByTestId('pagination-status').textContent).toBe('Page 5 of 14');
   },
 };
 
@@ -122,7 +122,8 @@ async function expectOneRow(canvasElement: HTMLElement) {
   for (const link of canvasElement.querySelectorAll('a')) {
     const { width, height } = link.getBoundingClientRect();
     await expect(height).toBeGreaterThanOrEqual(44);
-    await expect(width).toBeGreaterThanOrEqual(24);
+    const isIcon = link.querySelector('svg') !== null;
+    await expect(width).toBeGreaterThanOrEqual(isIcon ? 44 : 24);
   }
   await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
 }

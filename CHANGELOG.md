@@ -11,6 +11,12 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Changed
+
+- **The pager of `/music` and `/music/songs`** has icons for the previous and the next page, and no
+  longer repeats the count that is above the list. On phones its numbers stay on one row at 390px
+  (#630).
+
 ## [1.36.0] - 2026-12-30
 
 ### Added
