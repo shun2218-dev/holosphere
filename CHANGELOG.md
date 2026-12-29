@@ -11,6 +11,8 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.36.0] - 2026-12-30
+
 ### Added
 
 - Hakui Koyori 1st Live “Dream Spark” has a setlist: the 19 of its 21 songs that the official report
@@ -22,7 +24,8 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   longer takes the "with" of a rights notice for a collab, and has a title rule for Tsukumo Sana alone,
   after her graduation. More title words keep people (Minecraft, servers, open VC, holoEN…), only a
   person's own account counts as their page, and the list says which word matched. Plans made before
-  this can't be applied (#336).
+  this can't be applied (#336). The first run in production, on 2026-12-30, took 272 people out of
+  89 videos.
 
 ### Fixed
 
