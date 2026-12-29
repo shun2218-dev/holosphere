@@ -11,6 +11,11 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Added
+
+- Hakui Koyori 1st Live “Dream Spark” has a setlist: the 19 of its 21 songs that the official report
+  names (#621).
+
 ## [1.35.0] - 2026-12-29
 
 ### Added
