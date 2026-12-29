@@ -328,12 +328,13 @@ export const usageLines = (youtube: YouTubeCallBudget, gemini: GeminiCallBudget)
 
 // ---- Writing ------------------------------------------------------------------------
 
-type Row = Pick<SavedStream, 'id' | 'title' | 'description'> & Credits;
+type Row = Pick<SavedStream, 'id' | 'title' | 'description' | 'startedAt'> & Credits;
 
 /** Read the videos, with the transaction that last wrote each `streams` row. */
 async function readRows(client: DbClient, ids: string[]): Promise<Array<Row & { xmin: string }>> {
   const { rows } = await client.query(
-    `SELECT s.id, s.title, s.description, s.host_id AS "hostId", s.kind, s.xmin::text AS xmin,
+    `SELECT s.id, s.title, s.description, s.started_at AS "startedAt", s.host_id AS "hostId",
+            s.kind, s.xmin::text AS xmin,
             ARRAY(SELECT sp.talent_id FROM stream_participants sp
                    WHERE sp.stream_id = s.id ORDER BY sp.talent_id) AS "participantIds"
        FROM streams s
@@ -341,7 +342,7 @@ async function readRows(client: DbClient, ids: string[]): Promise<Array<Row & { 
       ORDER BY s.started_at DESC, s.id`,
     [ids],
   );
-  return rows;
+  return rows.map((row) => ({ ...row, startedAt: new Date(row.startedAt).toISOString() }));
 }
 
 /**
@@ -480,10 +481,14 @@ export async function revertRun(
     const now = await readRows(client, ids);
     const untouched = now.filter(({ xmin }) => wroteLast(applied.transaction, xmin));
     const { reverts, skipped } = planRevert(applied.repairs, untouched);
-    const hashes = new Map(applied.repairs.map((r) => [r.streamId, r.descriptionHash]));
+    const saved = new Map(applied.repairs.map((r) => [r.streamId, r]));
     const plan = {
       skipped,
-      reverts: reverts.map((r) => ({ ...r, descriptionHash: hashes.get(r.streamId) ?? '' })),
+      reverts: reverts.map((r) => ({
+        ...r,
+        descriptionHash: saved.get(r.streamId)?.descriptionHash ?? '',
+        startedAt: saved.get(r.streamId)?.startedAt,
+      })),
     };
     if (!writes || plan.reverts.length === 0) {
       await client.query('ROLLBACK');

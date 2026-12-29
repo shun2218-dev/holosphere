@@ -173,9 +173,9 @@ describe('titleSign', () => {
     ['【SKYRIM】Exploring【Kobo Kanaeru】', null],
     ['Kobo Kanaeru & hololive ID 3rd Gen', 'title-collab-word'],
     ['Mabar bareng holoH3ro', 'title-collab-word'],
-    ['Minecraft w/ friends', 'title-collab-word'],
-    ['【コラボ】マイクラ', 'title-collab-word'],
-    ['同期とマイクラ', 'title-collab-word'],
+    ['Skyrim w/ friends', 'title-collab-word'],
+    ['【コラボ】スカイリム', 'title-collab-word'],
+    ['同期とスカイリム', 'title-collab-word'],
     ['Kobo × ???', 'title-collab-word'],
     ['My 3D birthday', 'title-collab-word'],
     ['Kaela teaches me to mine', 'title-names-them'],
@@ -188,10 +188,10 @@ describe('titleSign', () => {
     ['ここからスカイリム', null],
     ['ロボットさん', null],
     ['Peko peko', 'title-names-other'],
-    ['Minecraft デュエット', 'title-collab-word'],
-    ['Karaoke Duet', 'title-collab-word'],
-    ['2人でマイクラ', 'title-collab-word'],
-    ['ふたりでマイクラ', 'title-collab-word'],
+    ['Skyrim デュエット', 'title-collab-word'],
+    ['Evening Duet', 'title-collab-word'],
+    ['2人でスカイリム', 'title-collab-word'],
+    ['ふたりでスカイリム', 'title-collab-word'],
     ['【逆凸】誰か来て', 'title-collab-word'],
     ['お泊まり雑談', 'title-collab-word'],
     ['【It Takes Two】 Part 1', 'title-collab-word'],
@@ -265,20 +265,30 @@ describe('titleSign', () => {
     });
 
     it.each([
-      ['【MINECRAFT】 Council server', 'title-collab-word'],
-      ['【PALWORLD】 EN SERVER', 'title-collab-word'],
-      ['holoEN Minecraft', 'title-collab-word'],
-      ['Birthday cover song', 'title-collab-word'],
-      ['【歌ってみた】 誕生日', 'title-collab-word'],
-      ['1 YEAR ANNIVERSARY with a cake', 'title-collab-word'],
-      ['The Debut (and more)', 'title-collab-word'],
-      ['Minecraft collab', 'title-collab-word'],
-      ['Birthday with special guests', 'title-collab-word'],
-      ['Minecraft with friends', 'title-collab-word'],
-      ["Minecraft: Sana's Tower", 'title-names-them'],
-      ['Minecraft with Calli', 'title-names-other'],
-    ])('still keeps her for "%s"', (title, reason) => {
-      expect(of(title, SANA, KRONII, LATER)).toBe(reason);
+      ['【MINECRAFT】 Council server', 'council'],
+      ['【PALWORLD】 EN SERVER', 'en'],
+      ['holoEN Minecraft', 'holoen'],
+      ['Birthday cover', 'cover'],
+      ['【歌ってみた】 誕生日', '歌ってみた'],
+      ['1 YEAR ANNIVERSARY with a cake', 'anniversa'],
+      ['The Debut (and more)', 'debut'],
+      ['Minecraft collab', 'collab'],
+      ['Birthday with special guests', 'guest'],
+      ['Minecraft with friends', 'friends'],
+      ['Birthday, and all are in the call', 'in the call'],
+      ['Birthday totsu', 'totsu'],
+      ['BIRTHDAY surprise calls', 'surprise calls'],
+    ])('still keeps her for "%s", because of "%s"', (title, detail) => {
+      const stream = { title, startedAt: LATER, hostId: KRONII };
+      expect(titleSign(stream, person(SANA), ROSTER)).toEqual({
+        reason: 'title-collab-word',
+        detail,
+      });
+    });
+
+    it('still keeps her for her name, and for the names of others', () => {
+      expect(of("Minecraft: Sana's Tower", SANA, KRONII, LATER)).toBe('title-names-them');
+      expect(of('Minecraft with Calli', SANA, KRONII, LATER)).toBe('title-names-other');
     });
 
     it('is about nobody else, and has the day of the announcement', () => {
@@ -291,6 +301,7 @@ describe('titleSign', () => {
       const lines = ['Minecraft with a friend'];
       expect(sign(lines, SANA, [], KRONII)).toBe('description-collab-word');
       expect(sign(['Sana was here'], SANA, others(), KRONII)).toBe('description-names-them');
+      expect(sign(['Open VC, hop in'], SANA, [], KRONII)).toBe('description-collab-word');
     });
   });
 
@@ -604,7 +615,10 @@ describe('descriptionSign', () => {
       `[Twitter] https://twitter.com/${HANDLES[id]}`,
     ];
     const ROW = '━━━━━━━━';
-    const HOST = ['Twitter', 'https://twitter.com/ceresfauna'];
+    const PAGE = 'https://twitter.com/ceresfauna';
+    // The shape on real pages, with invented words: another section, a heading of only the
+    // platform, the link, the bare handle, a row of symbols.
+    const HOST = ['Hashtags', 'Art: #example', '', '✿ Twitter ✿', PAGE, '@ceresfauna', ''];
     const list = (ids = MATES) => ids.flatMap(entry);
     const all = (block: string[], intro = ['Relaxing today']) =>
       MATES.map((id) =>
@@ -619,12 +633,59 @@ describe('descriptionSign', () => {
 
     it('is known by its shape, below the own page of the host', () => {
       expect(all([...HOST, ROW, ...list(), ROW, 'Thanks for reading'])).toEqual(NOBODY);
-      expect(all(['Twitter', 'https://short.example/me', ROW, ...list()])).toEqual(NOBODY);
-      expect(all(['Be kind', '[Twitter] https://x.com/ceresfauna', ROW, ...list()])).toEqual(
-        NOBODY,
-      );
-      // Nothing but links up to the first line of the video itself: that line is new.
-      expect(all(['[Twitter] https://x.com/ceresfauna', ROW, ...list()])).not.toContain(null);
+      expect(all(['Be kind', 'TWITTER', PAGE, ROW, ...list()])).toEqual(NOBODY);
+      expect(all(['Be kind', 'My links', PAGE, '@ceresfauna', ...list()])).toEqual(NOBODY);
+    });
+
+    it.each([
+      ['no page of the host', ['Be kind', 'Twitter']],
+      ['only a short link', ['Be kind', 'Twitter', 'https://short.example/me']],
+      ['the page of someone else', ['Be kind', 'Twitter', 'https://twitter.com/event']],
+      ['the handle of someone else', ['Be kind', 'Twitter', PAGE, '@event']],
+      ['no heading', ['Be kind', PAGE]],
+      ['nothing above', [PAGE]],
+    ])('is not one with %s above it', (_, top) => {
+      for (const reason of all([...top, ROW, ...list()])) expect(reason).not.toBeNull();
+    });
+
+    it.each([
+      'VC Twitter',
+      'On stream:',
+      'Playing in the server (Twitter)',
+      'Voices (Twitter)',
+      'Council Twitter',
+      'Follow the girls on Twitter',
+    ])('needs a heading of only the platform, not "%s"', (heading) => {
+      for (const reason of all(['Be kind', heading, PAGE, '@ceresfauna', ROW, ...list()])) {
+        expect(reason).not.toBeNull();
+      }
+    });
+
+    it.each([
+      'Playing with',
+      'With me today',
+      'My friends',
+      'In the call',
+      'Council',
+      'Guests',
+      "Tonight's stars",
+      'Calli and me',
+    ])('keeps everyone when "%s" is above the heading', (above) => {
+      for (const between of [[], ['https://example.com/page']]) {
+        const block = [above, ...between, 'Twitter', PAGE, '@ceresfauna', ROW, ...list()];
+        for (const reason of all(block)) expect(reason).not.toBeNull();
+      }
+    });
+
+    it.each([
+      'https://instagram.com/ourokronii/?next=https://x.com/event',
+      'https://x.com/event?next=https://twitter.com/ourokronii',
+      'https://x.com/event(https://twitter.com/ourokronii',
+      'https://x.com.example.com/ourokronii',
+      'https://twitter.com/ourokronii/status/1',
+    ])('reads the host and the account of each link: %s', (url) => {
+      const block = [...HOST, ROW, ...list().with(5, `[Twitter] ${url}`)];
+      for (const reason of all(block)) expect(reason).not.toBeNull();
     });
 
     it('needs four different mates in a row', () => {
@@ -679,7 +740,7 @@ describe('descriptionSign', () => {
       const usual = [...HOST, ROW, ...list()];
       const compared = weekly(10, () => usual);
       const swapped = [...HOST, ROW, ...list([...MATES].reverse())];
-      const other = ['Instagram', ...usual.slice(1)];
+      const other = usual.with(1, 'Art: #another');
       for (const id of MATES) {
         expect(sign(['New', ...swapped], id, compared, FAUNA)).not.toBeNull();
         expect(sign(['New', ...other], id, compared, FAUNA)).toBe('block-heading-changes');
@@ -713,10 +774,14 @@ describe('descriptionSign', () => {
 
   it('ignores the "with" of a rights notice, and no other word', () => {
     for (const line of [
-      'This game is streamed and monetized after confirming with Example Games.',
+      'This game is being streamed and monetized after confirming with Example Games.',
+      'This game is being streamed after confirming with team17.',
+      'This game has been confirmed with © 2020 Example Games Inc.',
       'Music used with permission.',
       'Music used with the kind permission of Example Records',
+      'Streamed with approval from Example Games',
       'Streamed in accordance with the guidelines of Example Games',
+      'Mod by the OptiFine Team',
     ]) {
       expect(descriptionCollabWord(line), line).toBeNull();
       expect(sign([line, '', ...FOOTER], KAELA), line).toBeNull();
@@ -725,8 +790,15 @@ describe('descriptionSign', () => {
       ['Playing with a pal', 'with'],
       ['Playing with Bob, used with permission', 'with'],
       ['Playing with Bob used with permission', 'with'],
-      ['Collab streamed after confirming with Example Games', 'collab'],
-      ['Streamed together after confirming with Example Games', 'together'],
+      ['Collab! This game is being streamed after confirming with Example Games', 'collab'],
+      ['This game is being streamed after confirming with the girls', 'with'],
+      ['Streamed after confirming with the girls', 'with'],
+      ['I can confirm I streamed with a mystery caller', 'with'],
+      ['Streamed with permission, playing with the gang', 'with'],
+      ['Team B, go', 'team'],
+      ['Open VC, hop in', 'open vc'],
+      ['All four are in the call', 'in the call'],
+      ['Voice chat is on', 'voice chat'],
       ['Art by my friends, used with permission', 'friends'],
       ['Confirming with Bob that we play', 'with'],
     ]) {
@@ -864,6 +936,8 @@ describe('the plan', () => {
   it('sees which videos changed and which are done', () => {
     const rows = streams.slice(0, 2);
     expect(compareWithNow(repairs, rows)).toEqual({ changed: [], done: [] });
+    const moved = [{ ...rows[0], startedAt: '2022-07-31T14:00:00.000Z' }, rows[1]];
+    expect(compareWithNow(repairs, moved).changed).toEqual(['v1']);
     expect(compareWithNow(repairs, [{ ...rows[0], title: 'New' }])).toEqual({
       changed: ['v1', 'v2'],
       done: [],
@@ -906,6 +980,17 @@ describe('the plan', () => {
       expect(() => read({ rules: undefined })).toThrow('other rules');
       const old = { mode: 'apply', transaction: '42', rules: undefined };
       expect(read(old, 'apply').transaction).toBe('42');
+    });
+
+    it('is refused without the start of a video, or with another one than was reviewed', () => {
+      const [first, ...rest] = repairs;
+      expect(first.startedAt).toBe('2023-01-31T20:00:00.000Z');
+      for (const startedAt of [undefined, '2022-07-31T00:00:00.000Z']) {
+        const change = { repairs: [{ ...first, startedAt }, ...rest] };
+        expect(() => read(change)).toThrow('reviewed list');
+        // But the file of an older run can still be undone.
+        expect(read({ ...change, mode: 'apply', transaction: '42' }, 'apply').id).not.toBe('');
+      }
     });
 
     it('is refused when it is partial, or of another run or database', () => {

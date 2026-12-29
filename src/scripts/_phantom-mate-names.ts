@@ -282,11 +282,11 @@ const PARTICIPATION =
 
 /** Weaker ones. They count in a title and in text that is only on this video. */
 const COMPANY =
-  /(?<![a-z])with(?![a-z])|(?<![a-z])w\/|[×✕╳✗]|together|一緒|いっしょ|みんな|全員|(?:[2-9]|二|三|四|五)人|ふたり|お?泊まり|お泊り|おとまり|sleepover|(?<![a-z])visit|friends?(?![a-z])|友達|teman|(?<![a-z])(?:team|party)(?![a-z])|ちーむ|めんばー(?!しっぷ|限定)|members(?! ?-?only)|everyone|(?<![a-z])(?:vs|versus)(?![a-z])|対決|対戦|co-?op|multiplayer|(?<![a-z])players?(?![a-z])|りれー|(?<![a-z])relay|合同|とあそぶ|と遊ぶ/;
+  /(?<![a-z])with(?![a-z])|(?<![a-z])w\/|[×✕╳✗]|together|一緒|いっしょ|みんな|全員|(?:[2-9]|二|三|四|五)人|ふたり|お?泊まり|お泊り|おとまり|sleepover|(?<![a-z])visit|friends?(?![a-z])|友達|teman|(?<![a-z])party(?![a-z])|(?<![a-z])(?<!opti ?fine )team(?![a-z\d])|ちーむ|めんばー(?!しっぷ|限定)|members(?! ?-?only)|everyone|(?<![a-z])(?:vs|versus)(?![a-z])|対決|対戦|co-?op|multiplayer|(?<![a-z])players?(?![a-z])|りれー|(?<![a-z])relay|合同|とあそぶ|と遊ぶ/;
 
 /** Events that others usually take part in, and units. Only for titles. */
 const EVENT =
-  /(?<![a-z])x(?![a-z])|anniversa|versary|周年|(?<![a-z\d])3d(?![a-z])|showcase|debut|でびゅー|reveal|お?披露目|concert|(?<![a-z])fes|tournament|大会|marathon|まらそん|karaoke|からおけ|歌枠|graduation|卒業|farewell|reunion|sports|運動会|hang(?:ing|s)? ?out|holo ?(?:en|id|jp)(?![a-z])|(?<![a-z])en(?![a-z])|(?<![a-z])en ?reco|enigmatic/;
+  /(?<![a-z])x(?![a-z])|anniversa|versary|周年|(?<![a-z\d])3d(?![a-z])|showcase|debut|でびゅー|reveal|お?披露目|concert|(?<![a-z])fes|tournament|大会|marathon|まらそん|karaoke|からおけ|歌枠|graduation|卒業|farewell|reunion|sports|運動会|hang(?:ing|s)? ?out|(?<![a-z])totsu(?![a-z])|(?:surprise|phone) calls?|(?<![a-z])call-?ins?(?![a-z])|holo ?(?:en|id|jp)(?![a-z])|(?<![a-z])en(?![a-z])|(?<![a-z])en ?reco|enigmatic/;
 
 /** A song can have the voice of someone who isn't in the video, or who left long ago. */
 const RECORDING =
@@ -297,6 +297,10 @@ const BIRTHDAY = /birthday|誕生|生誕|joubi/;
 /** Games that people often play together, and places where they meet. */
 const GAME =
   /(?:nintendo|switch) (?:switch )?sports|it takes two|among ?us|a way out|split fiction|overcooked|まりおぱーてぃ|まりおかーと|まりか|mario (?:party|kart|bros)|party animals|gartic|jackbox|fall guys|goose goose duck|phasmophobia|lethal company|content warning|valorant|(?<![a-z])apex(?![a-z])|人狼|桃鉄|(?<![a-z])rust(?![a-z])|overwatch|おーばーうぉっち|palworld|ぱるわーるど|(?<![a-z])dota|(?<![a-z])unite(?![a-z])|ゆないと|game ?night|trivia|mine ?craft|まいくら|まいんくらふと|holo ?cure|ほろきゅあ|civilization|construction sim|geo ?guessr|terraria|valheim|splatoon|すぷらとぅーん|smash bros|すまぶら|monster hunter|もんはん|dead by daylight|(?<![a-z])gta(?![a-z])|(?<![a-z])(?:open ?)?vc(?![a-z])|voice chat|ぼいすちゃっと|ぼいちゃ|(?<![a-z])servers?(?![a-z])|さーばー|鯖/;
+
+/** A call that others can be in. Also for the description. */
+const CALL =
+  /(?<![a-z])(?:open ?)?vc(?![a-z])|voice ?(?:chat|call)|(?<![a-z])(?:in|on|join) (?:the|a|my|our) call(?![a-z])|discord call|ぼいすちゃっと|ぼいちゃ|通話/;
 
 /** The heading of a list of links. "Support", but not "Support them": that is about someone. */
 const LINK_HEADING =
@@ -370,6 +374,7 @@ export function titleCollabWord(title: string, afterGraduation = false): string 
     RECORDING,
     BIRTHDAY,
     GAME,
+    CALL,
   ]);
 }
 
@@ -377,15 +382,28 @@ export const titleHintsAtCollab = (title: string): boolean => titleCollabWord(ti
 
 /** The same for a line of the description. */
 export function lineHintsAtCollab(line: string): boolean {
-  return wordIn(foldText(line), [GROUP, PARTICIPATION, COMPANY]) !== null;
+  return wordIn(foldText(line), [GROUP, PARTICIPATION, COMPANY, CALL]) !== null;
 }
 
-/** What a notice about the rights to a game or music is about… */
-const RIGHTS =
-  /permission|permitted|licen[sc]e|copyright|guidelines?|(?<![a-z])rights(?![a-z])|moneti[sz]|(?<![a-z])streamed(?![a-z])/;
-/** …and the "with" in it: "after confirming with X", "in accordance with", "with permission". */
-const RIGHTS_WITH =
-  /(?<=(?<![a-z])(?:confirm(?:ed|ing|ation)?|permission|accordance|compliance|agreement)(?: (?!with )[\p{L}\p{N}'’-]+){0,4} )with(?![a-z])|(?<![a-z])with(?= (?:(?!with )[\p{L}\p{N}'’-]+ ){0,3}(?:permission|licen[sc]e)(?![a-z]))/gu;
+/**
+ * The "with" of a notice about the rights to a game or music. Only whole phrases that say
+ * nothing else: "streamed after confirming with the girls" is about people, and only "This
+ * game is being streamed …" is the notice. A phrase we don't know keeps people in.
+ */
+const RIGHTS_WITH = new RegExp(
+  [
+    // "This game is being streamed and monetized after confirming with Example Games."
+    /(?<=(?<![a-z])this (?:game|content) is being streamed (?:and moneti[sz]ed )?after confirming )with(?! (?:the|a|my|our|your|some|all|every\w*|them|him|her|you|both)(?![a-z]))/,
+    // "This game has been confirmed with © 2020 Example Games"
+    /(?<=(?<![a-z])confirmed )with(?= ?(?:©|\(c\)))/,
+    // "used with the kind permission of", "with approval from"
+    /(?<![a-z])with(?= (?:(?:the|their|kind|official|full|express|explicit|written|prior|special) )*(?:permission|approval)(?![a-z]))/,
+    /(?<=(?<![a-z])in (?:accordance|compliance) )with(?![a-z])/,
+  ]
+    .map(({ source }) => source)
+    .join('|'),
+  'g',
+);
 
 /**
  * The word in a line of the description that hints at a collab, or `null`. The "with" of a
@@ -393,14 +411,24 @@ const RIGHTS_WITH =
  * also another "with".
  */
 export function descriptionCollabWord(line: string): string | null {
-  const text = foldText(line);
-  const rest = RIGHTS.test(text) ? text.replace(RIGHTS_WITH, '\n') : text;
-  return wordIn(rest, [GROUP, PARTICIPATION, COMPANY]);
+  const rest = foldText(line).replace(RIGHTS_WITH, '\n');
+  return wordIn(rest, [GROUP, PARTICIPATION, COMPANY, CALL]);
 }
 
-/** A heading for the host's own page on a platform, such as "Twitter". */
-export const namesPlatform = (text: string): boolean =>
-  /(?<![a-z])(?:twitter|youtube|instagram|tiktok|facebook|twitch)(?![a-z])/.test(foldText(text));
+const PLATFORM_OR_LINK = new Set(
+  (
+    'twitter x youtube instagram tiktok facebook twitch sns social socials media link links ' +
+    'follow me my on official りんく 公式'
+  ).split(' '),
+);
+
+/** A heading of only platform or link words, such as "≪Twitter≫". "VC Twitter" isn't one. */
+export function isPlatformHeading(line: string): boolean {
+  const words = foldText(line.toLowerCase())
+    .split(/[^\p{L}\p{N}ー]+/u)
+    .filter(Boolean);
+  return words.length > 0 && words.every((word) => PLATFORM_OR_LINK.has(word));
+}
 
 /** Whether a line is this person's full name and nothing else but symbols. */
 export function isBareName(line: string, { name, nameJp }: NamedTalent): boolean {

@@ -24,13 +24,13 @@ import {
   isAfterGraduation,
   isBareName,
   isOwnHandle,
+  isPlatformHeading,
   lineHintsAtCollab,
   mentions,
   type NamedTalent,
   NICKNAMES,
   nameIn,
   namesGroup,
-  namesPlatform,
   saysOccasion,
   saysParticipation,
   titleCollabWord,
@@ -41,6 +41,11 @@ import { type Credits, type SharedChannelRepair, sameCredits } from './_repair-s
 export interface MateRepair extends SharedChannelRepair {
   /** See {@link descriptionHash}. */
   descriptionHash: string;
+  /**
+   * When the video started, as it was at the preview: `AFTER_GRADUATION` depends on it.
+   * Missing only in the files of runs before this was saved, which can still be undone.
+   */
+  startedAt?: string;
 }
 
 export interface RosterTalent extends NamedTalent {
@@ -145,7 +150,7 @@ export const LIST_DOUBTS: Readonly<
   'no-link-word': '見出しにリンクを表す言葉がない',
   'doubtful-heading': '見出しにリンクを表す言葉があるが、参加や「今日」などを表す言葉もある',
   'no-profile-link': '名前の下に、その人のページだと確かめられるリンクがない',
-  'mates-heading': '同期のリンクが並ぶ形だが、その上が配信者のページやリンクの見出しではない',
+  'mates-heading': '同期のリンクが並ぶ形だが、その上がサイト名の見出しと配信者のページではない',
 };
 
 // ---- 1. The title -------------------------------------------------------------------
@@ -443,7 +448,12 @@ export const MIN_MATES_IN_ROW = 4;
 /** A link and nothing else but the name of its platform, such as `[YouTube] https://…`. */
 const ONLY_LINK =
   /^[^\p{L}\p{N}]*(?:(?:youtube|twitter|x|instagram|tiktok|facebook|twitch)[^\p{L}\p{N}]+)?https?:\/\/\S+\s*$/iu;
-const TWITTER_LINK = /https?:\/\/(?:(?:www|m|mobile)\.)?(?:twitter|x)\.com\//i;
+const TWITTER_HOST = /^(?:(?:www|m|mobile)\.)?(?:twitter|x)\.com$/;
+
+/** The one address in such a line, whole: another one can hide in its query. */
+const urlOf = (line: string): string => /https?:\/\/\S+/i.exec(line)?.[0] ?? '';
+const isTwitterLink = (line: string): boolean =>
+  TWITTER_HOST.test(URL.parse(urlOf(line))?.hostname ?? '');
 
 /**
  * The list of links that a host has of their whole generation, known by its shape: at
@@ -467,8 +477,8 @@ function matesList(
     let end = start;
     while (end + 1 < raw.length && ONLY_LINK.test(raw[end + 1])) end += 1;
     const links = raw.slice(start + 1, end + 1);
-    const twitter = links.filter((line) => TWITTER_LINK.test(line));
-    const isTheirs = twitter.length > 0 && twitter.every((line) => linksTo(line, who));
+    const twitter = links.filter(isTwitterLink);
+    const isTheirs = twitter.length > 0 && twitter.every((line) => isPageOf(urlOf(line), who));
     return isTheirs && !links.some((line) => VIDEO_LINK.test(line)) ? { id: who.id, end } : null;
   };
 
@@ -494,8 +504,9 @@ function matesList(
 
 /**
  * The first line above such a list that must be repeated with it, or `null` when that part
- * may be about guests. Only two things are clear enough: the host's own page right above
- * the names, or a heading for links or for a platform, with nothing but links in between.
+ * may be about guests. What a host writes above it is a heading of only the platform, a
+ * link to their own page there, and often their bare "@name". The first text above the
+ * heading must not be about people either: "Playing with", then "Twitter".
  */
 function topOfMatesList(
   raw: readonly string[],
@@ -504,15 +515,25 @@ function topOfMatesList(
   roster: readonly RosterTalent[],
 ): number | null {
   const host = roster.find(({ id }) => id === hostId);
-  const above = start - 1;
-  const isHostPage = above >= 0 && host !== undefined && linksTo(raw[above], host);
-  let heading = above;
-  while (heading >= 0 && ONLY_LINK.test(raw[heading])) heading -= 1;
-  if (heading < 0) return isHostPage ? 0 : null;
-  const line = raw[heading];
-  if (lineHintsAtCollab(line) || saysOccasion(line)) return null;
-  if (roster.some((person) => person.id !== hostId && mentions(line, person))) return null;
-  return isHostPage || namesPlatform(line) || headingDoubt(line) === null ? heading : null;
+  if (!host) return null;
+  const isHandle = (line: string) => /^\s*@/.test(line) && isOwn(line.trim(), host);
+  const pastLinks = (from: number): number => {
+    let at = from;
+    while (at >= 0 && (ONLY_LINK.test(raw[at]) || isHandle(raw[at]))) at -= 1;
+    return at;
+  };
+  const heading = pastLinks(start - 1);
+  if (heading < 0 || !isPlatformHeading(raw[heading])) return null;
+  // Every Twitter link in between must be the host's, and there must be one.
+  const twitter = raw.slice(heading + 1, start).filter(isTwitterLink);
+  if (twitter.length === 0 || !twitter.every((line) => isPageOf(urlOf(line), host))) return null;
+
+  const above = raw[pastLinks(heading - 1)];
+  if (above !== undefined) {
+    if (descriptionCollabWord(above) !== null || saysOccasion(above)) return null;
+    if (roster.some((person) => person.id !== hostId && mentions(above, person))) return null;
+  }
+  return Math.max(0, heading - 1);
 }
 
 /** The longest stretch around both places where the two texts have the same lines. */
@@ -583,7 +604,7 @@ export function planMateRepairs(
   streams: readonly SavedStream[],
   decisions: readonly Decision[],
 ): MateRepair[] {
-  return streams.flatMap(({ id, title, description, hostId, kind, participantIds }) => {
+  return streams.flatMap(({ id, title, description, startedAt, hostId, kind, participantIds }) => {
     const removed = decisions
       .filter((d) => d.streamId === id && REASONS[d.reason].outcome === 'remove')
       .map((d) => d.talentId);
@@ -591,7 +612,8 @@ export function planMateRepairs(
     const before: Credits = { hostId, kind, participantIds };
     const after = without(before, removed);
     const hash = descriptionHash(description);
-    return [{ streamId: id, title, before, after, added: [], removed, descriptionHash: hash }];
+    const change = { streamId: id, title, startedAt, before, after, added: [], removed };
+    return [{ ...change, descriptionHash: hash }];
   });
 }
 
@@ -647,17 +669,18 @@ export function applyVetoes(repairs: readonly MateRepair[], vetoes: readonly Vet
 /** Where the approved changes stand against the database now. */
 export function compareWithNow(
   repairs: readonly MateRepair[],
-  now: ReadonlyArray<Pick<SavedStream, 'id' | 'title' | 'description'> & Credits>,
+  now: ReadonlyArray<Pick<SavedStream, 'id' | 'title' | 'description' | 'startedAt'> & Credits>,
 ): { changed: string[]; done: string[] } {
   const rows = new Map(now.map((row) => [row.id, row]));
   const changed: string[] = [];
   const done: string[] = [];
-  for (const { streamId, title, before, after, descriptionHash: hash } of repairs) {
+  for (const { streamId, title, startedAt, before, after, descriptionHash: hash } of repairs) {
     const row = rows.get(streamId);
     if (row && sameCredits(row, after)) done.push(streamId);
     else if (
       !row ||
       row.title !== title ||
+      row.startedAt !== startedAt ||
       descriptionHash(row.description) !== hash ||
       !sameCredits(row, before)
     ) {
@@ -702,7 +725,7 @@ export const TOOL = 'repair-phantom-mates';
  * Raise this whenever the rules change. A plan made with other rules can't be applied: it
  * could remove someone whom the rules keep now. Files without it are from the first rules.
  */
-export const RULES_VERSION = 2;
+export const RULES_VERSION = 3;
 
 /** A short fingerprint. Files and output get shared, so they never have the text itself. */
 export const fingerprint = (text: string): string =>
@@ -754,9 +777,9 @@ function followsDecisions({ decisions, repairs }: MateRecord): boolean {
   if (!decisions.every((d) => Object.hasOwn(REASONS, d.reason))) return false;
   const reviewed = decisions
     .filter((d) => REASONS[d.reason].outcome === 'remove')
-    .map((d) => pair(d.streamId, d.talentId, d.hostId, d.title));
+    .map((d) => pair(d.streamId, d.talentId, d.hostId, d.title, d.startedAt));
   const planned = repairs.flatMap((r) =>
-    r.removed.map((id) => pair(r.streamId, id, r.before.hostId, r.title)),
+    r.removed.map((id) => pair(r.streamId, id, r.before.hostId, r.title, r.startedAt ?? '')),
   );
   return (
     planned.length === reviewed.length &&
