@@ -34,7 +34,8 @@ export type IconName =
   | 'cake' // anniversary
   | 'music-note' // thumbnail placeholder
   | 'arrow-right' // after a link's words: where it goes
-  | 'caret-right' // beside a count that is a link
+  | 'caret-left' // the previous page of a list
+  | 'caret-right' // beside a count that is a link; the next page of a list
   | 'arrow-left' // "back to the parent" breadcrumb
   | 'arrow-up-right' // a link that leaves the site (a YouTube channel)
   | 'check' // selected facet / filter chip
@@ -126,6 +127,8 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
   // weaker than the ▲ it replaces.
   'caret-up': <path d="M4 16l8-8 8 8" />,
   'caret-down': <path d="M4 8l8 8 8-8" />,
+  // Exact mirrors (x → 24−x): the pager shows them as a pair (#630).
+  'caret-left': <path d="M16 4l-8 8 8 8" />,
   'caret-right': <path d="M8 4l8 8-8 8" />,
 };
 

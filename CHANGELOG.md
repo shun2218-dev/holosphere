@@ -23,6 +23,9 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   the one on `/lives`. While someone types, the underline gets thicker instead of a box showing. The
   field on `/lives` says "Performer name", and the one in a talent's song list has larger text and a
   clear focus ring (#632).
+- **The pager of `/music` and `/music/songs`** has icons for the previous and the next page, and no
+  longer repeats the count that is above the list. On phones its numbers stay on one row at 390px
+  (#630).
 
 ### Fixed
 
