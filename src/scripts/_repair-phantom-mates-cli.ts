@@ -147,7 +147,10 @@ export function safeError(error: unknown, url = ''): string {
   }
   return text
     .replace(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g, '<address>')
-    .replace(/(?:[\da-f]{0,4}:){2,7}[\da-f]{0,4}/gi, '<address>');
+    .replace(/(?:[\da-f]{0,4}:){2,7}[\da-f]{0,4}/gi, (found) =>
+      // A time like 18:38:00 has too few parts for an address.
+      /^(?:[01]?\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(found) ? found : '<address>',
+    );
 }
 
 /** The clients' warnings end with " — ", the URL and the response body. Show none of it. */

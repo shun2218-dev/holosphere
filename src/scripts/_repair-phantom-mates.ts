@@ -4,10 +4,11 @@
  *
  * Someone is removed only when ALL of these hold; anything else leaves the video alone:
  *
- *   1. The title doesn't name them, and has no word for a group or a collab.
- *   2. The description doesn't name them, or only in a list of links, under a heading
- *      that says so, which the host repeats in other videos. No other line hints at a
- *      collab or names another talent.
+ *   1. The title doesn't name them, and has no word for a group or a collab. For one
+ *      person who left, some of these words don't count: see `AFTER_GRADUATION`.
+ *   2. The description doesn't name them, or only in a list of links which the host
+ *      repeats in other videos. Its heading must say so, or it must have the shape in
+ *      `matesList`. No other line hints at a collab or names another talent.
  *   3. Gemini leaves them out twice, reading the description. `_repair-phantom-mates-run`
  *      asks it, and only about people who passed 1 and 2.
  *
@@ -17,17 +18,22 @@
 import { createHash } from 'node:crypto';
 
 import {
+  descriptionCollabWord,
   type HeadingDoubt,
   headingDoubt,
+  isAfterGraduation,
+  isBareName,
+  isOwnHandle,
   lineHintsAtCollab,
   mentions,
   type NamedTalent,
   NICKNAMES,
   nameIn,
   namesGroup,
+  namesPlatform,
   saysOccasion,
   saysParticipation,
-  titleHintsAtCollab,
+  titleCollabWord,
 } from './_phantom-mate-names';
 import { type Credits, type SharedChannelRepair, sameCredits } from './_repair-shared-channel';
 
@@ -126,33 +132,45 @@ export interface Decision {
   reason: Reason;
   /** Numbers only, such as how many videos repeat the block. Never a description. */
   note: string;
-  /** A finer cause to count by: one of `LIST_DOUBTS`, or a name from our own lists. */
+  /** A finer cause to count by: one of `LIST_DOUBTS`, or a name or word from our own lists. */
   detail?: string;
 }
 
 /** Why a repeated block isn't clearly a list of links. Only the kind, never the text. */
 export const LIST_DOUBTS: Readonly<
-  Record<HeadingDoubt | 'no-heading' | 'no-profile-link', string>
+  Record<HeadingDoubt | 'no-heading' | 'no-profile-link' | 'mates-heading', string>
 > = {
   'no-heading': '名前の上に見出しがない',
   'group-heading': '見出しがグループの名前で、リンクを表す言葉がない',
   'no-link-word': '見出しにリンクを表す言葉がない',
   'doubtful-heading': '見出しにリンクを表す言葉があるが、参加や「今日」などを表す言葉もある',
-  'no-profile-link': '名前の下に、その人のページへのリンクがない',
+  'no-profile-link': '名前の下に、その人のページだと確かめられるリンクがない',
+  'mates-heading': '同期のリンクが並ぶ形だが、その上が配信者のページやリンクの見出しではない',
 };
 
 // ---- 1. The title -------------------------------------------------------------------
 
-/** Why the title keeps this person, or `null`. */
+export interface TitleSign {
+  reason: Reason | null;
+  /** The word or the name from our own lists that decided it. */
+  detail?: string;
+  /** The word that would keep anyone else: see `AFTER_GRADUATION`. */
+  ignored?: string;
+}
+
+/** Why the title keeps this person, or `null` for no reason. */
 export function titleSign(
-  title: string,
+  { title, startedAt, hostId }: Pick<SavedStream, 'title' | 'startedAt' | 'hostId'>,
   mate: NamedTalent,
-  hostId: string,
   roster: readonly RosterTalent[],
-): Reason | null {
-  if (mentions(title, mate)) return 'title-names-them';
-  if (titleHintsAtCollab(title)) return 'title-collab-word';
-  return otherNameIn(title, mate, hostId, roster) === null ? null : 'title-names-other';
+): TitleSign {
+  if (mentions(title, mate)) return { reason: 'title-names-them' };
+  const word = titleCollabWord(title, isAfterGraduation(mate.id, startedAt));
+  if (word !== null) return { reason: 'title-collab-word', detail: word };
+  const other = otherNameIn(title, mate, hostId, roster);
+  if (other !== null) return { reason: 'title-names-other', detail: other };
+  const ignored = titleCollabWord(title);
+  return { reason: null, ...(ignored !== null && { ignored }) };
 }
 
 /** The name of anyone but the host and this person that the text has, or `null`. */
@@ -202,22 +220,26 @@ const LABELLED_HANDLE =
  * theirs. A link to an event's account below a name says nothing about why it is there,
  * whatever else that link has in it.
  */
-function linksTo(line: string, mate: NamedTalent): boolean {
+function linksTo(line: string, mate: RosterTalent): boolean {
   const urls = line.match(URLS) ?? [];
   if (urls.length > 0) return urls.some((url) => isPageOf(url, mate));
   const handle = LABELLED_HANDLE.exec(line)?.[1];
-  return handle !== undefined && mentions(handle, mate);
+  return handle !== undefined && isOwn(handle, mate);
 }
 
-function isPageOf(text: string, mate: NamedTalent): boolean {
+const isOwn = (handle: string, { name, generation }: RosterTalent): boolean =>
+  isOwnHandle(handle, name, generation);
+
+function isPageOf(text: string, mate: RosterTalent): boolean {
   const url = URL.parse(/^https?:/i.test(text) ? text : `https://${text}`);
   if (!url) return false;
   const [first = '', second = ''] = url.pathname.split('/').slice(1);
-  if (PROFILE_HOST.test(url.hostname)) return mentions(first, mate);
+  // A post is on their account too, but it isn't their page.
+  if (PROFILE_HOST.test(url.hostname)) return second === '' && isOwn(first, mate);
   if (!YOUTUBE_HOST.test(url.hostname)) return false;
   if (first === 'channel') return second !== '' && second === mate.channelId;
-  if (first === 'c' || first === 'user') return mentions(second, mate);
-  return first.startsWith('@') && mentions(first, mate);
+  if (first === 'c' || first === 'user') return isOwn(second, mate);
+  return first.startsWith('@') && isOwn(first, mate);
 }
 
 /** Case and spaces don't matter. Everything else does, so a changed line is a new line. */
@@ -287,9 +309,9 @@ function runsIn(a: readonly string[], b: readonly string[]): Array<Run | null> {
  */
 export function descriptionSign(
   video: ComparedVideo,
-  mate: NamedTalent,
+  mate: RosterTalent,
   hostId: string,
-  roster: readonly NamedTalent[],
+  roster: readonly RosterTalent[],
   others: readonly ComparedVideo[],
 ): DescriptionSign {
   const time = Date.parse(video.startedAt);
@@ -334,17 +356,18 @@ export function descriptionSign(
     if (repeats(i) > 0) {
       // A guest list that the host repeats is still a guest list.
       if (saysParticipation(line)) return because('block-is-guest-list');
-    } else if (lineHintsAtCollab(line)) return because('description-collab-word');
-    else if (otherNameIn(line, mate, hostId, roster) !== null) {
-      return because('description-names-other');
+      continue;
     }
+    const word = descriptionCollabWord(line);
+    if (word !== null) return { ...because('description-collab-word'), detail: word };
+    if (otherNameIn(line, mate, hostId, roster) !== null) return because('description-names-other');
   }
   if (named.length === 0) return { reason: null, note: '説明文に名前がない' };
   if (named.some((i) => repeats(i) === 0)) return because('description-names-them');
 
   let fewest = near.length;
   for (const at of named) {
-    const list = listAround(raw, at, mate, roster);
+    const list = listAround(raw, at, mate, hostId, roster);
     if ('reason' in list) return { ...because(list.reason), detail: list.detail };
     const count = repeats(at, list.start, list.end);
     if (count === 0) return because('block-heading-changes');
@@ -359,13 +382,15 @@ export function descriptionSign(
 /**
  * The part of a list of links that must be the same elsewhere: from the line above its
  * heading to this person's link. A reason when it isn't clearly such a list: the first
- * line above the names that is neither a name nor a link must be a heading for links.
+ * line above the names that is neither a name nor a link must be a heading for links,
+ * unless the list has the shape in `matesList`.
  */
 function listAround(
   raw: readonly string[],
   at: number,
-  mate: NamedTalent,
-  roster: readonly NamedTalent[],
+  mate: RosterTalent,
+  hostId: string,
+  roster: readonly RosterTalent[],
 ): Run | { reason: Reason; detail?: string } {
   const notLinks = (doubt: keyof typeof LIST_DOUBTS) => ({
     reason: 'block-not-links' as const,
@@ -378,6 +403,15 @@ function listAround(
   if (lineHintsAtCollab(raw[at]) || saysOccasion(raw[at])) {
     return { reason: 'block-is-guest-list' };
   }
+  const viewBelow = raw.slice(at, at + 1 + VIDEO_LINK_LINES).some((line) => VIDEO_LINK.test(line));
+  const mates = matesList(raw, at, mate, hostId, roster);
+  if (mates) {
+    const top = topOfMatesList(raw, mates.start, hostId, roster);
+    if (top !== null) {
+      return viewBelow ? { reason: 'description-names-them' } : { start: top, end: mates.end };
+    }
+  }
+
   let heading = at - 1;
   while (heading >= 0 && (isLink(raw[heading]) || names(raw[heading]))) {
     if (lineHintsAtCollab(raw[heading]) || saysOccasion(raw[heading])) {
@@ -387,7 +421,7 @@ function listAround(
   }
   if (heading < 0) return notLinks('no-heading');
   const doubt = headingDoubt(raw[heading]);
-  if (doubt) return notLinks(doubt);
+  if (doubt) return notLinks(mates ? 'mates-heading' : doubt);
 
   // This person's own links: up to the next name, or the first line that isn't a link.
   let end = at;
@@ -399,11 +433,86 @@ function listAround(
     end += 1;
   }
   const own = raw.slice(at, end + 1);
-  if (raw.slice(at, at + 1 + VIDEO_LINK_LINES).some((line) => VIDEO_LINK.test(line))) {
-    return { reason: 'description-names-them' };
-  }
+  if (viewBelow) return { reason: 'description-names-them' };
   if (!own.some((line) => linksTo(line, mate))) return notLinks('no-profile-link');
   return { start: Math.max(0, heading - 1), end };
+}
+
+/** So many different generation-mates in a row are a list of the generation. */
+export const MIN_MATES_IN_ROW = 4;
+/** A link and nothing else but the name of its platform, such as `[YouTube] https://…`. */
+const ONLY_LINK =
+  /^[^\p{L}\p{N}]*(?:(?:youtube|twitter|x|instagram|tiktok|facebook|twitch)[^\p{L}\p{N}]+)?https?:\/\/\S+\s*$/iu;
+const TWITTER_LINK = /https?:\/\/(?:(?:www|m|mobile)\.)?(?:twitter|x)\.com\//i;
+
+/**
+ * The list of links that a host has of their whole generation, known by its shape: at
+ * least four different mates in a row, each a bare name and then only links, one of them
+ * to that person's own Twitter. Four guests would also look like this, so the caller needs
+ * `topOfMatesList` and the same lines in enough other videos. `null` when this person's
+ * line isn't in such a list.
+ */
+function matesList(
+  raw: readonly string[],
+  at: number,
+  mate: RosterTalent,
+  hostId: string,
+  roster: readonly RosterTalent[],
+): Run | null {
+  const generation = roster.find(({ id }) => id === hostId)?.generation;
+  const members = roster.filter((person) => person.generation === generation);
+  const entryAt = (start: number): { id: string; end: number } | null => {
+    const who = start < raw.length && members.find((person) => isBareName(raw[start], person));
+    if (!who || lineHintsAtCollab(raw[start])) return null;
+    let end = start;
+    while (end + 1 < raw.length && ONLY_LINK.test(raw[end + 1])) end += 1;
+    const links = raw.slice(start + 1, end + 1);
+    const twitter = links.filter((line) => TWITTER_LINK.test(line));
+    const isTheirs = twitter.length > 0 && twitter.every((line) => linksTo(line, who));
+    return isTheirs && !links.some((line) => VIDEO_LINK.test(line)) ? { id: who.id, end } : null;
+  };
+
+  for (let start = 0; start <= at; start += 1) {
+    const ids: string[] = [];
+    let owner: string | null = null;
+    let end = start - 1;
+    for (let entry = entryAt(start); entry; entry = entryAt(end + 1)) {
+      if (end < at && at <= entry.end) owner = entry.id;
+      ids.push(entry.id);
+      end = entry.end;
+    }
+    if (ids.length === 0) continue;
+    const mates = ids.filter((id) => id !== hostId);
+    if (owner === mate.id && new Set(ids).size === ids.length && mates.length >= MIN_MATES_IN_ROW) {
+      return { start, end };
+    }
+    // The next look starts below this row, so a part of a refused one never counts.
+    start = end;
+  }
+  return null;
+}
+
+/**
+ * The first line above such a list that must be repeated with it, or `null` when that part
+ * may be about guests. Only two things are clear enough: the host's own page right above
+ * the names, or a heading for links or for a platform, with nothing but links in between.
+ */
+function topOfMatesList(
+  raw: readonly string[],
+  start: number,
+  hostId: string,
+  roster: readonly RosterTalent[],
+): number | null {
+  const host = roster.find(({ id }) => id === hostId);
+  const above = start - 1;
+  const isHostPage = above >= 0 && host !== undefined && linksTo(raw[above], host);
+  let heading = above;
+  while (heading >= 0 && ONLY_LINK.test(raw[heading])) heading -= 1;
+  if (heading < 0) return isHostPage ? 0 : null;
+  const line = raw[heading];
+  if (lineHintsAtCollab(line) || saysOccasion(line)) return null;
+  if (roster.some((person) => person.id !== hostId && mentions(line, person))) return null;
+  return isHostPage || namesPlatform(line) || headingDoubt(line) === null ? heading : null;
 }
 
 /** The longest stretch around both places where the two texts have the same lines. */
@@ -564,6 +673,8 @@ export type RunMode = 'preview' | 'apply' | 'revert';
 
 export interface MateRecord {
   tool: typeof TOOL;
+  /** See {@link RULES_VERSION}. */
+  rules: number;
   /** See {@link recordId}. The owner's list has it too. */
   id: string;
   mode: RunMode;
@@ -587,6 +698,12 @@ export interface MateRecord {
 
 export const TOOL = 'repair-phantom-mates';
 
+/**
+ * Raise this whenever the rules change. A plan made with other rules can't be applied: it
+ * could remove someone whom the rules keep now. Files without it are from the first rules.
+ */
+export const RULES_VERSION = 2;
+
 /** A short fingerprint. Files and output get shared, so they never have the text itself. */
 export const fingerprint = (text: string): string =>
   createHash('sha256').update(text).digest('hex').slice(0, 16);
@@ -595,8 +712,8 @@ export const fingerprint = (text: string): string =>
 export const recordId = ({ id: _, ...content }: MateRecord): string =>
   fingerprint(JSON.stringify(content));
 
-export function newRecord(content: Omit<MateRecord, 'id' | 'tool'>): MateRecord {
-  const record: MateRecord = { tool: TOOL, id: '', ...content };
+export function newRecord(content: Omit<MateRecord, 'id' | 'tool' | 'rules'>): MateRecord {
+  const record: MateRecord = { tool: TOOL, rules: RULES_VERSION, id: '', ...content };
   return { ...record, id: recordId(record) };
 }
 
@@ -664,6 +781,10 @@ export function parseMateRecord(text: string, mode: RunMode, target: string): Ma
   }
   if (record.complete !== true) {
     throw new Error('This preview stopped before the end, so it can not be applied.');
+  }
+  // Only for plans: a run can always be undone, whatever its rules were.
+  if (mode === 'preview' && record.rules !== RULES_VERSION) {
+    throw new Error('This plan was made with other rules. Do another preview.');
   }
   if (record.target !== target) throw new Error('This file is for another database.');
   const ids = record.repairs.map((repair) => repair?.streamId);

@@ -30,7 +30,6 @@ import {
   isSoundAnswer,
   type MateRepair,
   matesOn,
-  otherNameIn,
   type Reason,
   type RosterTalent,
   type SavedStream,
@@ -135,8 +134,7 @@ export function estimate(
   const withMates = streams.filter((stream) => matesOn(stream, roster).length > 0);
   const open = withMates.filter((stream) =>
     matesOn(stream, roster).some(
-      (mate) =>
-        hasNicknames(mate.id) && titleSign(stream.title, mate, stream.hostId, roster) === null,
+      (mate) => hasNicknames(mate.id) && titleSign(stream, mate, roster).reason === null,
     ),
   );
   return {
@@ -300,16 +298,18 @@ function signOf(
   others: readonly ComparedVideo[],
 ): DescriptionSign {
   if (!hasNicknames(mate.id)) return { reason: 'no-nicknames', note: '' };
+  let ignored: string | undefined;
   for (const title of new Set([video.title, stream.title])) {
-    const reason = titleSign(title, mate, stream.hostId, roster);
-    if (reason === 'title-names-other') {
-      const detail = otherNameIn(title, mate, stream.hostId, roster) ?? undefined;
-      return { reason, note: '', detail };
-    }
-    if (reason) return { reason, note: '' };
+    const sign = titleSign({ ...stream, title }, mate, roster);
+    if (sign.reason) return { reason: sign.reason, note: '', detail: sign.detail };
+    ignored ??= sign.ignored;
   }
-  const check = (description: string) =>
-    descriptionSign({ ...stream, description }, mate, stream.hostId, roster, others);
+  const check = (description: string): DescriptionSign => {
+    const sign = descriptionSign({ ...stream, description }, mate, stream.hostId, roster, others);
+    if (sign.reason || ignored === undefined) return sign;
+    // The owner must see where the rule for one person decided.
+    return { ...sign, note: `${sign.note}。題名の「${ignored}」は、卒業後の動画なので数えない` };
+  };
   const now = check(video.description);
   if (now.reason) return now;
   // The prompt cuts the description there, so an answer says nothing about the rest.

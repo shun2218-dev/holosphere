@@ -49,7 +49,7 @@ const FOOTER = [
 
 const saved = (n: number, change: Partial<SavedStream> = {}): SavedStream => ({
   id: `v${n}`,
-  title: `【Minecraft】 Building number ${n}`,
+  title: `【Skyrim】 Quest number ${n}`,
   description: null,
   hostId: KRONII,
   kind: 'collab',
@@ -129,7 +129,7 @@ describe('preview', () => {
       saved(1, { description: 'Sana came over to play' }),
       ...STREAMS.slice(2),
     ];
-    const fetchBatch = async () => streams.map((s) => details(s, { title: 'Minecraft' }));
+    const fetchBatch = async () => streams.map((s) => details(s, { title: 'Skyrim' }));
     const { decisions } = await run({ fetchBatch }, streams).result;
     expect(reasons(decisions)).toMatchObject({
       v0: 'title-names-them',
@@ -183,9 +183,36 @@ describe('preview', () => {
   });
 
   it('says which name in the title stopped it', async () => {
-    const streams = [saved(0, { title: 'Minecraft | Matsuri' }), ...STREAMS.slice(1)];
+    const streams = [saved(0, { title: 'Skyrim | Matsuri' }), ...STREAMS.slice(1)];
     const { decisions } = await run({}, streams).result;
     expect(decisions[0]).toMatchObject({ reason: 'title-names-other', detail: 'Matsuri' });
+  });
+
+  it('says which word in a title or a description stopped it', async () => {
+    const streams = [saved(0, { title: 'A collab' }), ...STREAMS.slice(1)];
+    const fetchBatch = async () =>
+      streams.map((s) => details(s, s.id === 'v1' ? { description: 'Secret plans together' } : {}));
+    const { decisions } = await run({ fetchBatch }, streams).result;
+    expect(decisions[0]).toMatchObject({ reason: 'title-collab-word', detail: 'collab' });
+    expect(decisions[1]).toMatchObject({ reason: 'description-collab-word', detail: 'together' });
+    expect(JSON.stringify(decisions)).not.toContain('Secret');
+  });
+
+  it('tells the owner which title word did not count for Sana, and asks Gemini twice', async () => {
+    const streams = STREAMS.map((s) => ({
+      ...s,
+      title: '【MINECRAFT】 Digging',
+      participantIds: [FAUNA, KRONII, SANA],
+    }));
+    const { ask, result } = run({}, streams);
+    const { decisions } = await result;
+    for (const { talentId, reason, note, detail } of decisions) {
+      if (talentId === SANA)
+        expect([reason, note]).toEqual(['removed', expect.stringContaining('「minecraft」')]);
+      else expect([reason, detail]).toEqual(['title-collab-word', 'minecraft']);
+    }
+    expect(ask).toHaveBeenCalledTimes(16);
+    expect(estimate(streams, ROSTER).geminiRequests).toBe(16);
   });
 
   it('leaves alone a video Gemini blocks or answers badly, in either run', async () => {
