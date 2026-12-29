@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { LinkPendingRing } from '@/components/LinkPendingRing/LinkPendingRing';
 import { SearchButton } from '@/components/ui/SearchButton';
 import { SearchField } from '@/components/ui/SearchField';
+import { SEARCH_LINE } from '@/components/ui/search-line';
 import type { TalentDirectoryFilter } from '@/domain/talent/talent-directory';
 import { talentHiddenFormParams, talentsHref } from '@/domain/talent/talent-url';
 import { BRANCH_LABELS, BRANCHES, type BranchId } from '@/domain/types';
@@ -90,7 +91,7 @@ export function TalentDirectoryFilters({
         action={`/${lang}/talents`}
         role="search"
         aria-label={labels.searchLabel}
-        className="flex w-full items-center gap-3 border-accent border-b-2"
+        className={SEARCH_LINE}
         data-testid="talent-search-form"
       >
         {talentHiddenFormParams(filter).map(([name, value]) => (
@@ -104,7 +105,6 @@ export function TalentDirectoryFilters({
           placeholder={labels.searchPlaceholder}
           clearLabel={labels.clearText}
           result={result}
-          className="pt-2 pb-3 font-light text-[30px] text-ink leading-[1.3] tracking-[-0.03em] placeholder:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4 md:text-[60px]"
           data-testid="talent-search-input"
         />
         <SearchButton label={labels.searchSubmit} />

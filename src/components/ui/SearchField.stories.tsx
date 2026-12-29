@@ -4,6 +4,8 @@ import { expect, userEvent, within } from 'storybook/test';
 
 import { SearchButton } from './SearchButton';
 import { SearchField } from './SearchField';
+import { SEARCH_LINE } from './search-line';
+import { checkSearchFocus, checkSearchSize } from './search-line-checks';
 
 const meta = {
   title: 'UI/SearchField',
@@ -12,15 +14,11 @@ const meta = {
     'aria-label': '楽曲を検索',
     placeholder: '曲名・タレント名',
     clearLabel: '入力を消す',
-    className: 'py-2 text-[30px] font-light',
   },
   decorators: [
     (Story) => (
       <div className="p-8">
-        <form
-          className="flex items-center gap-3 border-accent border-b-2"
-          onSubmit={(event) => event.preventDefault()}
-        >
+        <form role="search" className={SEARCH_LINE} onSubmit={(event) => event.preventDefault()}>
           <Story />
           <SearchButton label="検索" />
         </form>
@@ -37,6 +35,22 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).queryByRole('button', { name: '入力を消す' })).toBeNull();
   },
+};
+
+/** Typing: the underline is thicker, with no box round the text. */
+export const Focused: Story = {
+  args: { defaultValue: 'ぺこ' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('button', { name: '入力を消す' });
+    await checkSearchSize(canvas.getByRole('search'));
+    await checkSearchFocus(canvas.getByRole('search'));
+  },
+};
+
+export const FocusedPhone: Story = {
+  ...Focused,
+  globals: { viewport: { value: 'mobile1' } },
 };
 
 /** The × is 44px each way and clear of the search button. */

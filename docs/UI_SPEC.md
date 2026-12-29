@@ -313,6 +313,13 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
 - A search is sent with a filled square (`SearchButton`). Its box (`SearchField`) has an
   × while there is text. The same × takes out a chosen person (`ClearChoiceLink`). All are
   at least 44px each way (#525).
+- The underlined search fields have one size, from `search-line.ts` (#632): 28px text in a
+  64px field from `md`, 20px in 54px on a phone, and a 44px button, on the home page too.
+  While someone types, the underline goes from 2px to 5px, with no box round the text and
+  nothing moving; the × and the button keep their own rings, and the line stays thin. The
+  placeholder names what is searched (「曲名・タレント名」, 「出演者名」). The small box in a
+  talent's song list has 16px text (an iPhone zooms in below that) and a 2px ring in the
+  focus colour. Forced colours show an outline on each.
 - A plain text link that can be narrower than 44px uses `focus-box` (#521), not
   `min-w-11`: the link stays as wide as its text, so a row still starts at the page's left
   edge, and the box to tap and the focus ring are centred on the text.

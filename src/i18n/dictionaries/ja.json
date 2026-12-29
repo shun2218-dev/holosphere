@@ -776,6 +776,7 @@
     "metaDescription": "ホロライブのソロライブ、fes.、グループの公演、ツアーの予定と記録。日付、会場、出演者をまとめ、出演者名で探せます。",
     "filter": {
       "label": "出演者名で絞り込む",
+      "placeholder": "出演者名",
       "submit": "検索",
       "clearText": "入力を消す",
       "matchesAria": "名前の合う出演者",

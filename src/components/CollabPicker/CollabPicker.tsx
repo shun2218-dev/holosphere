@@ -7,6 +7,7 @@ import { LinkPendingRing } from '@/components/LinkPendingRing/LinkPendingRing';
 import { TalentAvatar, type TalentAvatarProps } from '@/components/TalentAvatar/TalentAvatar';
 import { SearchButton } from '@/components/ui/SearchButton';
 import { SearchField } from '@/components/ui/SearchField';
+import { SEARCH_LINE } from '@/components/ui/search-line';
 import { matchesTalentQuery } from '@/domain/talent/talent-directory';
 import { talentNameColor } from '@/domain/talent/talent-theme';
 import { talentCollabHref, talentViewHref } from '@/domain/talent/talent-view';
@@ -46,8 +47,8 @@ export interface CollabPickerProps {
    */
   intro?: string;
   /**
-   * Beside the empty map on a PC (#491): a smaller search box, and five avatars to a row
-   * (four rows before 「すべて見る」). A phone and a tablet are the same either way.
+   * Beside the empty map on a PC (#491): five avatars to a row (four rows
+   * before 「すべて見る」). A phone and a tablet are the same either way.
    */
   compact?: boolean;
   labels: CollabPickerLabels;
@@ -162,7 +163,7 @@ export function CollabPicker({
         role="search"
         aria-label={labels.searchLabel}
         onSubmit={(event) => event.preventDefault()}
-        className="flex w-full items-center gap-3 border-accent border-b-2"
+        className={SEARCH_LINE}
       >
         <input type="hidden" name="view" value="collab" />
         {selectedId ? <input type="hidden" name="talent" value={selectedId} /> : null}
@@ -177,13 +178,9 @@ export function CollabPicker({
           placeholder={labels.searchPlaceholder}
           clearLabel={labels.clearText}
           autoComplete="off"
-          className={cn(
-            'pt-2 pb-1.5 font-light text-[36px] text-ink leading-[1.3] tracking-[-0.03em] placeholder:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4 md:pb-2.5 md:text-[64px] md:leading-[1.15]',
-            compact && 'lg:pb-1.5 lg:text-[36px] lg:leading-[1.3]',
-          )}
           data-testid="collab-picker-input"
         />
-        <SearchButton label={labels.searchSubmit} className="size-11 md:size-12" />
+        <SearchButton label={labels.searchSubmit} />
       </form>
 
       {intro ? <p className="mt-2.5 text-muted text-sm md:mt-3.5 md:text-[15px]">{intro}</p> : null}

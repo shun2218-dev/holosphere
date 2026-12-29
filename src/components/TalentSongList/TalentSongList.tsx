@@ -157,7 +157,8 @@ export function TalentSongList({
       role="search"
       id={phone ? 'talent-songs-search-phone' : undefined}
       data-testid={phone ? 'talent-songs-search-phone' : 'talent-songs-search'}
-      className="flex items-center gap-2 border border-white/25 pl-3 focus-within:border-white/60 lg:w-[280px]"
+      // The ring covers the border, so there is one line. The × and the button have their own.
+      className="flex items-center gap-2 border border-white/25 pl-3 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-focus has-[input:focus-visible]:-outline-offset-1 lg:w-[280px]"
     >
       {search.hidden.map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
@@ -171,7 +172,7 @@ export function TalentSongList({
         aria-label={search.label}
         clearLabel={search.clearText}
         result={search.result}
-        className="min-h-11 text-sm placeholder:text-muted focus:outline-none"
+        boxed
       />
       <button
         type="submit"
