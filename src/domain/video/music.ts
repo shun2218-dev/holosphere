@@ -8,7 +8,8 @@
  *   - **Shorts / karaoke composite predicates (rulings D5/D6).** The `shorts`
  *     and `singing_stream` tags under-cover reality (measured: 1,253 tagged vs
  *     2,841 ≤1-minute videos), so both predicates OR the tag with a duration
- *     threshold. Thresholds are exported constants, fixed by tests.
+ *     threshold. `singing_stream` also over-covers (#624), so on a short music video
+ *     the tag needs support. Thresholds are exported constants, fixed by tests.
  *   - **cover ∩ original → original (ruling D8).** A video carrying both
  *     category tags (measured: 2 rows) counts once, as an original — double
  *     counting would make totals lie.
@@ -57,6 +58,13 @@ export const SHORTS_MAX_DURATION_MIN = 1;
 
 /** > this many minutes counts as a karaoke live even without the tag (D5). */
 export const KARAOKE_MIN_DURATION_MIN = 60;
+
+/**
+ * Title words that say a video is a singing stream, or a clip of one. "KARAOKE ON-VOCAL"
+ * and "Karaoke Ver." name a released track, so they don't count.
+ */
+const KARAOKE_TITLE_SIGNAL =
+  /歌枠|singing ?stream|unarchived|karaoke(?! ?(?:(?:on|off)[ -]?vocal|ver(?:sion|\.|(?![a-z]))))/i;
 
 /**
  * One music video — a lean projection of a `streams` row joined with its latest
@@ -113,9 +121,25 @@ export function isShorts(video: Pick<MusicVideo, 'tags' | 'durationMin' | 'title
   );
 }
 
-/** Composite karaoke-live predicate (ruling D5) — tag OR duration. */
-export function isKaraoke(video: Pick<MusicVideo, 'tags' | 'durationMin'>): boolean {
-  return video.tags.includes('singing_stream') || video.durationMin > KARAOKE_MIN_DURATION_MIN;
+/**
+ * Composite karaoke-live predicate (ruling D5): longer than {@link KARAOKE_MIN_DURATION_MIN},
+ * or tagged `singing_stream`.
+ *
+ * The tag alone isn't enough for a video short enough to be a release that is also tagged a
+ * cover, an original or a dance (#624): the classifier puts it on ordinary music videos. Of
+ * the 391 videos `/music` hid as karaoke, 350 were at most
+ * {@link SONG_RELEASE_MAX_DURATION_MIN} minutes long and none of those looked like a stream;
+ * the streams ran 62 minutes or more. The tag still counts when the title says so too, or when
+ * the video has no music category (#428).
+ */
+export function isKaraoke(video: Pick<MusicVideo, 'tags' | 'durationMin' | 'title'>): boolean {
+  if (video.durationMin > KARAOKE_MIN_DURATION_MIN) return true;
+  if (!video.tags.includes('singing_stream')) return false;
+  return (
+    video.durationMin > SONG_RELEASE_MAX_DURATION_MIN ||
+    KARAOKE_TITLE_SIGNAL.test(video.title) ||
+    !MUSIC_SLICE_CATEGORIES.some((category) => video.tags.includes(category))
+  );
 }
 
 /**

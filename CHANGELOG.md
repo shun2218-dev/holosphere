@@ -11,6 +11,13 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Fixed
+
+- **Short covers and originals are no longer taken for karaoke streams** (#624). About 350 music
+  videos of up to 14 minutes were hidden from `/music` until karaoke was included, and couldn't be
+  a song's large picture. They are now in the lists and counts, and 「アイドル」 shows its first full
+  cover. Karaoke streams are still left out by default.
+
 ## [1.35.0] - 2026-12-29
 
 ### Added

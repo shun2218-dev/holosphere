@@ -936,6 +936,10 @@ each music video they hosted or took part in into exactly one tab:
 | Shorts | Every Short, karaoke and dance Shorts included |
 | 歌枠 | Karaoke streams that aren't Shorts, including those tagged only `singing_stream`, which the music catalog (and `/music`) leaves out. The page reads them per talent (`getTalentKaraokeVideos`) |
 
+- **What a karaoke stream (歌枠) is**, here and on every page (`isKaraoke`): a video over 60
+  minutes, or one tagged `singing_stream`. The tag alone isn't enough for a cover, an original or
+  a dance of up to 14 minutes, because many ordinary music videos carry it by mistake (#624). Its
+  title must say so too (歌枠, karaoke, singing stream, unarchived).
 - The header's number is the 歌 tab's, and its オリジナル曲 and 歌ってみた add up to it.
   The chips count inside the chosen tab, with the search and the other chip group
   applied, so すべて is the tab's number and each pair of chips adds up to it.

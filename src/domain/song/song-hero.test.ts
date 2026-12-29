@@ -32,7 +32,7 @@ describe('pickSongHero, with an original', () => {
   it('leaves karaoke and dance covers out', () => {
     expect(
       heroOf(
-        video('karaoke', 1, { tags: ['original', 'singing_stream'] }),
+        video('karaoke', 1, { tags: ['original', 'singing_stream'], durationMin: 30 }),
         video('long', 2, { durationMin: 90 }),
         video('踊ってみた', 3),
         video('song', 4),
@@ -126,7 +126,7 @@ describe('pickSongHero, with an original', () => {
     expect(
       heroOf(
         cover('cover', 1),
-        video('karaoke', 2, { tags: ['original', 'singing_stream'] }),
+        video('karaoke', 2, { tags: ['original', 'singing_stream'], durationMin: 30 }),
         video('s2', 4, SHORT),
         video('s1', 3, SHORT),
       ),
@@ -155,6 +155,17 @@ describe('pickSongHero, without an original', () => {
         cover('mine-2', 5),
       ),
     ).toBe('mine');
+  });
+
+  it('takes a short cover tagged singing_stream for a normal video (#624: アイドル)', () => {
+    const tags = ['cover', 'singing_stream', 'アイドル'];
+    const short = cover('xIi1CtFYkvo', 1, { ...SHORT, title: '「アイドル」歌ってみた #shorts' });
+    const other = cover('Covered by', 2, { hostId: 'b' });
+    const full = cover('ZDuoUAAU0ug', 3, { title: 'アイドル / 天音かなた(cover)', tags });
+    expect(heroOf(short, other, full)).toBe('ZDuoUAAU0ug');
+    // A real singing stream of theirs is still not the song's picture.
+    expect(heroOf(short, other, { ...full, durationMin: 40 })).toBe('xIi1CtFYkvo');
+    expect(heroOf(short, other, { ...full, title: '【歌枠】アイドル' })).toBe('xIi1CtFYkvo');
   });
 
   it('is the Short when that person has no normal video', () => {
