@@ -16,6 +16,14 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 - Hakui Koyori 1st Live “Dream Spark” has a setlist: the 19 of its 21 songs that the official report
   names (#621).
 
+### Changed
+
+- **`repair-phantom-mates.ts`** knows a host's list of links to their whole generation by its shape, no
+  longer takes the "with" of a rights notice for a collab, and has a title rule for Tsukumo Sana alone,
+  after her graduation. More title words keep people (Minecraft, servers, open VC, holoEN…), only a
+  person's own account counts as their page, and the list says which word matched. Plans made before
+  this can't be applied (#336).
+
 ### Fixed
 
 - **Short covers and originals are no longer taken for karaoke streams** (#624). About 350 music

@@ -30,7 +30,6 @@ import {
   isSoundAnswer,
   type MateRepair,
   matesOn,
-  otherNameIn,
   type Reason,
   type RosterTalent,
   type SavedStream,
@@ -135,8 +134,7 @@ export function estimate(
   const withMates = streams.filter((stream) => matesOn(stream, roster).length > 0);
   const open = withMates.filter((stream) =>
     matesOn(stream, roster).some(
-      (mate) =>
-        hasNicknames(mate.id) && titleSign(stream.title, mate, stream.hostId, roster) === null,
+      (mate) => hasNicknames(mate.id) && titleSign(stream, mate, roster).reason === null,
     ),
   );
   return {
@@ -300,16 +298,18 @@ function signOf(
   others: readonly ComparedVideo[],
 ): DescriptionSign {
   if (!hasNicknames(mate.id)) return { reason: 'no-nicknames', note: '' };
+  let ignored: string | undefined;
   for (const title of new Set([video.title, stream.title])) {
-    const reason = titleSign(title, mate, stream.hostId, roster);
-    if (reason === 'title-names-other') {
-      const detail = otherNameIn(title, mate, stream.hostId, roster) ?? undefined;
-      return { reason, note: '', detail };
-    }
-    if (reason) return { reason, note: '' };
+    const sign = titleSign({ ...stream, title }, mate, roster);
+    if (sign.reason) return { reason: sign.reason, note: '', detail: sign.detail };
+    ignored ??= sign.ignored;
   }
-  const check = (description: string) =>
-    descriptionSign({ ...stream, description }, mate, stream.hostId, roster, others);
+  const check = (description: string): DescriptionSign => {
+    const sign = descriptionSign({ ...stream, description }, mate, stream.hostId, roster, others);
+    if (sign.reason || ignored === undefined) return sign;
+    // The owner must see where the rule for one person decided.
+    return { ...sign, note: `${sign.note}。題名の「${ignored}」は、卒業後の動画なので数えない` };
+  };
   const now = check(video.description);
   if (now.reason) return now;
   // The prompt cuts the description there, so an answer says nothing about the rest.
@@ -328,12 +328,13 @@ export const usageLines = (youtube: YouTubeCallBudget, gemini: GeminiCallBudget)
 
 // ---- Writing ------------------------------------------------------------------------
 
-type Row = Pick<SavedStream, 'id' | 'title' | 'description'> & Credits;
+type Row = Pick<SavedStream, 'id' | 'title' | 'description' | 'startedAt'> & Credits;
 
 /** Read the videos, with the transaction that last wrote each `streams` row. */
 async function readRows(client: DbClient, ids: string[]): Promise<Array<Row & { xmin: string }>> {
   const { rows } = await client.query(
-    `SELECT s.id, s.title, s.description, s.host_id AS "hostId", s.kind, s.xmin::text AS xmin,
+    `SELECT s.id, s.title, s.description, s.started_at AS "startedAt", s.host_id AS "hostId",
+            s.kind, s.xmin::text AS xmin,
             ARRAY(SELECT sp.talent_id FROM stream_participants sp
                    WHERE sp.stream_id = s.id ORDER BY sp.talent_id) AS "participantIds"
        FROM streams s
@@ -341,7 +342,7 @@ async function readRows(client: DbClient, ids: string[]): Promise<Array<Row & { 
       ORDER BY s.started_at DESC, s.id`,
     [ids],
   );
-  return rows;
+  return rows.map((row) => ({ ...row, startedAt: new Date(row.startedAt).toISOString() }));
 }
 
 /**
@@ -480,10 +481,14 @@ export async function revertRun(
     const now = await readRows(client, ids);
     const untouched = now.filter(({ xmin }) => wroteLast(applied.transaction, xmin));
     const { reverts, skipped } = planRevert(applied.repairs, untouched);
-    const hashes = new Map(applied.repairs.map((r) => [r.streamId, r.descriptionHash]));
+    const saved = new Map(applied.repairs.map((r) => [r.streamId, r]));
     const plan = {
       skipped,
-      reverts: reverts.map((r) => ({ ...r, descriptionHash: hashes.get(r.streamId) ?? '' })),
+      reverts: reverts.map((r) => ({
+        ...r,
+        descriptionHash: saved.get(r.streamId)?.descriptionHash ?? '',
+        startedAt: saved.get(r.streamId)?.startedAt,
+      })),
     };
     if (!writes || plan.reverts.length === 0) {
       await client.query('ROLLBACK');

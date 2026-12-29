@@ -49,7 +49,7 @@ const FOOTER = [
 
 const saved = (n: number, change: Partial<SavedStream> = {}): SavedStream => ({
   id: `v${n}`,
-  title: `【Minecraft】 Building number ${n}`,
+  title: `【Skyrim】 Quest number ${n}`,
   description: null,
   hostId: KRONII,
   kind: 'collab',
@@ -129,7 +129,7 @@ describe('preview', () => {
       saved(1, { description: 'Sana came over to play' }),
       ...STREAMS.slice(2),
     ];
-    const fetchBatch = async () => streams.map((s) => details(s, { title: 'Minecraft' }));
+    const fetchBatch = async () => streams.map((s) => details(s, { title: 'Skyrim' }));
     const { decisions } = await run({ fetchBatch }, streams).result;
     expect(reasons(decisions)).toMatchObject({
       v0: 'title-names-them',
@@ -183,9 +183,36 @@ describe('preview', () => {
   });
 
   it('says which name in the title stopped it', async () => {
-    const streams = [saved(0, { title: 'Minecraft | Matsuri' }), ...STREAMS.slice(1)];
+    const streams = [saved(0, { title: 'Skyrim | Matsuri' }), ...STREAMS.slice(1)];
     const { decisions } = await run({}, streams).result;
     expect(decisions[0]).toMatchObject({ reason: 'title-names-other', detail: 'Matsuri' });
+  });
+
+  it('says which word in a title or a description stopped it', async () => {
+    const streams = [saved(0, { title: 'A collab' }), ...STREAMS.slice(1)];
+    const fetchBatch = async () =>
+      streams.map((s) => details(s, s.id === 'v1' ? { description: 'Secret plans together' } : {}));
+    const { decisions } = await run({ fetchBatch }, streams).result;
+    expect(decisions[0]).toMatchObject({ reason: 'title-collab-word', detail: 'collab' });
+    expect(decisions[1]).toMatchObject({ reason: 'description-collab-word', detail: 'together' });
+    expect(JSON.stringify(decisions)).not.toContain('Secret');
+  });
+
+  it('tells the owner which title word did not count for Sana, and asks Gemini twice', async () => {
+    const streams = STREAMS.map((s) => ({
+      ...s,
+      title: '【MINECRAFT】 Digging',
+      participantIds: [FAUNA, KRONII, SANA],
+    }));
+    const { ask, result } = run({}, streams);
+    const { decisions } = await result;
+    for (const { talentId, reason, note, detail } of decisions) {
+      if (talentId === SANA)
+        expect([reason, note]).toEqual(['removed', expect.stringContaining('「minecraft」')]);
+      else expect([reason, detail]).toEqual(['title-collab-word', 'minecraft']);
+    }
+    expect(ask).toHaveBeenCalledTimes(16);
+    expect(estimate(streams, ROSTER).geminiRequests).toBe(16);
   });
 
   it('leaves alone a video Gemini blocks or answers badly, in either run', async () => {
@@ -306,7 +333,7 @@ describe('estimate', () => {
 
 // ---- The database -------------------------------------------------------------------
 
-type Row = Pick<SavedStream, 'id' | 'title' | 'description' | 'hostId' | 'kind' | 'participantIds'>;
+type Row = SavedStream;
 
 type DbRow = Row & { xmin: string };
 
@@ -350,7 +377,9 @@ function fakeDb(rows: Row[], onSql: (sql: string, live: DbRow[]) => void = () =>
         } else row.participantIds = [...row.participantIds, ...(params[1] as string[])].sort();
       } else if (sql.includes('FROM streams s')) {
         const ids = params[0] as string[];
-        return { rows: structuredClone(live.filter(({ id }) => ids.includes(id))) };
+        const found = structuredClone(live.filter(({ id }) => ids.includes(id)));
+        // pg gives a Date.
+        return { rows: found.map((row) => ({ ...row, startedAt: new Date(row.startedAt) })) };
       }
       return { rows: [], rowCount: 0 };
     },
@@ -366,6 +395,7 @@ describe('applyPlan and revertRun', () => {
       id: 'v1',
       title: 'A',
       description: 'An invented text',
+      startedAt: '2022-08-01T03:00:00.000Z',
       hostId: KRONII,
       kind: 'collab',
       participantIds: [KRONII, SANA],
@@ -374,6 +404,7 @@ describe('applyPlan and revertRun', () => {
       id: 'v2',
       title: 'B',
       description: null,
+      startedAt: '2022-08-02T03:00:00.000Z',
       hostId: KRONII,
       kind: 'collab',
       participantIds: [FAUNA, KRONII, SANA],
@@ -453,6 +484,7 @@ describe('applyPlan and revertRun', () => {
     ['the participants', { participantIds: [KRONII, SANA, 'irys'] }],
     ['the kind', { kind: 'solo' as const }],
     ['the host', { hostId: FAUNA }],
+    ['the start', { startedAt: '2022-07-31T03:00:00.000Z' }],
   ])('writes nothing at all when %s changed on one video', async (_, change) => {
     const now = [rows[0], { ...rows[1], ...change }];
     const db = fakeDb(now);
@@ -509,6 +541,16 @@ describe('applyPlan and revertRun', () => {
     const { reverts, skipped } = await revertRun(db.client, run, false, nothing);
     expect(reverts).toEqual([]);
     expect(skipped).toEqual(['v1', 'v2']);
+  });
+
+  it('puts back a run whose file has no start of the videos yet', async () => {
+    const db = fakeDb(rows);
+    const run = await apply(db);
+    const repairs = run.repairs.map(({ startedAt: _, ...old }) => old);
+    expect((await revertRun(db.client, { ...run, repairs }, true, nothing)).reverts).toHaveLength(
+      2,
+    );
+    expect(db.now()).toEqual(rows);
   });
 
   it('puts back only what nobody wrote since', async () => {
