@@ -9,6 +9,7 @@ import { ErrorBand } from '@/components/ui/ErrorBand';
 import { Icon } from '@/components/ui/Icon';
 import { LiveMessage } from '@/components/ui/LiveMessage';
 import { SearchField } from '@/components/ui/SearchField';
+import { SEARCH_BOX } from '@/components/ui/search-line';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
 import type { Locale } from '@/i18n/config';
 import { cn } from '@/utils/cn';
@@ -157,8 +158,7 @@ export function TalentSongList({
       role="search"
       id={phone ? 'talent-songs-search-phone' : undefined}
       data-testid={phone ? 'talent-songs-search-phone' : 'talent-songs-search'}
-      // The ring covers the border, so there is one line. The × and the button have their own.
-      className="flex items-center gap-2 border border-white/25 pl-3 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-focus has-[input:focus-visible]:-outline-offset-1 lg:w-[280px]"
+      className={cn(SEARCH_BOX, 'lg:w-[280px]')}
     >
       {search.hidden.map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />

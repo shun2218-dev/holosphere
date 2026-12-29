@@ -17,6 +17,13 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   the videos on a list the owner checked, all from after her graduation. It only reads the database,
   and also shows what it left out and which videos with her aren't on the list (#336).
 
+### Changed
+
+- **The search fields** on the home page, `/music`, `/talents` and the collab picker are now the size of
+  the one on `/lives`. While someone types, the underline gets thicker instead of a box showing. The
+  field on `/lives` says "Performer name", and the one in a talent's song list has larger text and a
+  clear focus ring (#632).
+
 ### Fixed
 
 - **`repair-phantom-mates.ts`** keeps everyone when a line of only that video, such as "Starring:",
