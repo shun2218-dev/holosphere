@@ -11,6 +11,17 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Added
+
+- **`repair-phantom-mates.ts --preview-list <file>`** plans to take Tsukumo Sana, and nobody else, off
+  the videos on a list the owner checked, all from after her graduation. It only reads the database,
+  and also shows what it left out and which videos with her aren't on the list (#336).
+
+### Fixed
+
+- **`repair-phantom-mates.ts`** keeps everyone when a line of only that video, such as "Starring:",
+  introduces people above a repeated list of links. Plans made before this can't be applied (#336).
+
 ## [1.36.0] - 2026-12-30
 
 ### Added

@@ -30,6 +30,7 @@ describe('readOptions', () => {
     [['--revert', ' ']],
     [['--env', '']],
     [['--max-gemini', '']],
+    [['--preview-list', '']],
   ])('refuses the empty value in %j', (args) => {
     expect(() => readOptions(args)).toThrow('is empty');
   });
@@ -37,6 +38,12 @@ describe('readOptions', () => {
   it.each([
     [['--preview', '--apply', 'a'], 'only one'],
     [['--apply', 'a', '--revert', 'b'], 'only one'],
+    [['--preview-list', 'a', '--preview'], 'only one'],
+    [['--preview-list', 'a', '--apply', 'b'], 'only one'],
+    [['--preview-list', 'a', '--talent', 'irys'], 'only for tsukumo-sana'],
+    [['--preview-list', 'a', '--from', '2022-01-01'], '--from'],
+    [['--preview-list', 'a', '--veto', 'v'], '--veto'],
+    [['--preview-list', 'a', '--write'], '--write'],
     [['--write'], '--write'],
     [['--apply', 'a', '--write'], '--write'],
     [['--preview', '--veto', 'v'], '--veto'],

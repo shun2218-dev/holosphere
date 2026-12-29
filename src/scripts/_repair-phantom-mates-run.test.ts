@@ -11,11 +11,17 @@ import {
 } from '@/ingestion/youtube';
 
 import {
+  decideFromList,
   fingerprint,
   type MateRepair,
+  newRecord,
+  parseMateRecord,
+  parseVideoList,
   planMateRepairs,
+  RULES_VERSION,
   type SavedStream,
 } from './_repair-phantom-mates';
+import { approvedChanges } from './_repair-phantom-mates-cli';
 import {
   applyPlan,
   type DbClient,
@@ -564,6 +570,69 @@ describe('applyPlan and revertRun', () => {
   });
 });
 
+describe("a plan from the owner's list", () => {
+  const TABLES = fingerprint('app|1|2');
+  const ids = ['aaaaaaaaaa1', 'aaaaaaaaaa2', 'aaaaaaaaaa3'];
+  const rows: Row[] = [
+    saved(0, { id: ids[0] }),
+    saved(1, { id: ids[1], hostId: 'gigi-murin', participantIds: [FAUNA, 'gigi-murin', SANA] }),
+    saved(2, { id: ids[2] }),
+  ];
+  const { decisions } = decideFromList(parseVideoList(ids.join('\n')), rows);
+  const content = {
+    complete: true,
+    target: 'here',
+    tables: TABLES,
+    createdAt: '',
+    transaction: null,
+    source: 'list.txt',
+  };
+  const plan = JSON.stringify(
+    newRecord({
+      ...content,
+      mode: 'preview',
+      repairs: planMateRepairs(rows, decisions),
+      decisions,
+    }),
+  );
+  const approved = (veto?: string) =>
+    approvedChanges({ apply: 'plan', veto: veto && 'veto' }, 'here', (path) =>
+      path === 'plan' ? plan : (veto ?? ''),
+    ).repairs;
+
+  // A run with older rules can always be undone.
+  it.each([
+    RULES_VERSION,
+    4,
+  ])('is applied and undone through its files, rules %i', async (rules) => {
+    const db = fakeDb(rows);
+    let file = '';
+    await applyPlan(db.client, approved(`${ids[2]} # stays`), TABLES, (repairs, transaction) => {
+      const run = { ...content, mode: 'apply' as const, repairs, transaction, decisions: [] };
+      file = JSON.stringify(newRecord({ ...run, ...{ rules } }));
+    });
+    expect(db.now()).toEqual([
+      { ...rows[0], kind: 'solo', participantIds: [KRONII] },
+      { ...rows[1], participantIds: [FAUNA, 'gigi-murin'] },
+      rows[2],
+    ]);
+
+    const applied = parseMateRecord(file, 'apply', 'here');
+    expect(applied.rules).toBe(rules);
+    const run = { ...applied, transaction: applied.transaction as string };
+    const { reverts, skipped } = await revertRun(db.client, run, true, () => undefined);
+    expect([reverts.length, skipped]).toEqual([2, []]);
+    expect(db.now()).toEqual(rows);
+  });
+
+  it('writes nothing when a video changed since', async () => {
+    const now = [rows[0], { ...rows[1], startedAt: '2022-07-01T00:00:00.000Z' }, rows[2]];
+    const db = fakeDb(now);
+    await expect(applyPlan(db.client, approved(), TABLES, () => undefined)).rejects.toThrow(ids[1]);
+    expect(db.now()).toEqual(now);
+  });
+});
+
 describe('readSelection', () => {
   it('reads in a read-only transaction, by the day in Japan, without the shared channel', async () => {
     const calls: Array<[string, unknown[] | undefined]> = [];
@@ -586,7 +655,13 @@ describe('readSelection', () => {
       SANA,
       ['fuwawa-abyssgard', 'mococo-abyssgard'],
       '2022-08-01T00:00:00+09:00',
+      [],
     ]);
+    // With the owner's list: those videos too, and the shared channel's.
+    calls.length = 0;
+    await readSelection(client, { talentId: SANA, from: '2022-07-31', listed: ['v1'] });
+    expect(calls[0][0]).toContain('READ ONLY');
+    expect(calls[2][1]).toEqual([SANA, [], '2022-07-31T00:00:00+09:00', ['v1']]);
     await expect(readSelection(client, { talentId: 'nobody', from: '2022-08-01' })).rejects.toThrow(
       'nobody',
     );

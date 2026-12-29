@@ -18,6 +18,7 @@ export const HELP = `Take out generation-mates who were wrongly saved as partici
 
   npx tsx src/scripts/repair-phantom-mates.ts [--env <file>] [selection]
   npx tsx src/scripts/repair-phantom-mates.ts [--env <file>] [selection] --preview
+  npx tsx src/scripts/repair-phantom-mates.ts [--env <file>] --preview-list <file>
   npx tsx src/scripts/repair-phantom-mates.ts [--env <file>] --apply <plan file> [--veto <file>]
   npx tsx src/scripts/repair-phantom-mates.ts [--env <file>] --revert <apply file> [--write]
 
@@ -28,6 +29,10 @@ export const HELP = `Take out generation-mates who were wrongly saved as partici
                       (default tsukumo-sana).
   --from <date>       Only videos from this day on, in Japan time (default 2022-08-01).
   --preview           Ask YouTube and Gemini. Without it, only counts.
+  --preview-list <file>
+                      Plan to take only tsukumo-sana off the videos in this file, which the
+                      owner checked: one video id a line, "#" starts a comment. Only for
+                      videos of others after she graduated. Asks neither YouTube nor Gemini.
   --max-youtube <n>   Send at most n requests to YouTube, 1 unit each (default 50).
   --max-gemini <n>    Send at most n requests to Gemini, retries included (default 1000).
   --apply <file>      Write the changes in this plan file, which the owner approved.
@@ -46,6 +51,7 @@ export function readOptions(args: string[]) {
       talent: { type: 'string' },
       from: { type: 'string' },
       preview: { type: 'boolean', default: false },
+      'preview-list': { type: 'string' },
       'max-youtube': { type: 'string' },
       'max-gemini': { type: 'string' },
       apply: { type: 'string' },
@@ -59,9 +65,10 @@ export function readOptions(args: string[]) {
   for (const [name, value] of Object.entries(values)) {
     if (typeof value === 'string' && value.trim() === '') throw new Error(`--${name} is empty.`);
   }
-  const modes = [values.preview, values.apply !== undefined, values.revert !== undefined];
+  const files = [values['preview-list'], values.apply, values.revert];
+  const modes = [values.preview, ...files.map((file) => file !== undefined)];
   if (modes.filter(Boolean).length > 1) {
-    throw new Error('Use only one of --preview, --apply and --revert.');
+    throw new Error('Use only one of --preview, --preview-list, --apply and --revert.');
   }
   if (values.write && values.revert === undefined) {
     throw new Error('--write only goes with --revert.');
@@ -69,9 +76,11 @@ export function readOptions(args: string[]) {
   if (values.veto !== undefined && values.apply === undefined) {
     throw new Error('--veto only goes with --apply.');
   }
-  const filed = values.apply !== undefined || values.revert !== undefined;
+  const filed = files.some((file) => file !== undefined);
   if (filed && (values.talent !== undefined || values.from !== undefined)) {
-    throw new Error('--talent and --from do not go with a file: the file has the videos.');
+    throw new Error(
+      '--talent and --from do not go with a file: the file has the videos, and a list is only for tsukumo-sana.',
+    );
   }
   const from = values.from ?? '2022-08-01';
   const day = new Date(`${from}T00:00:00Z`);

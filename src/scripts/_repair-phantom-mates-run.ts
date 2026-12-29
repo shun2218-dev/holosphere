@@ -71,6 +71,11 @@ export interface Selection {
   talentId: string;
   /** "YYYY-MM-DD" in Japan. It only selects videos, and never decides anything. */
   from: string;
+  /**
+   * The videos on the owner's list. They are read whatever they are, so that each can be
+   * accounted for. The shared channel then isn't left out of the others either.
+   */
+  listed?: readonly string[];
 }
 
 /**
@@ -79,7 +84,7 @@ export interface Selection {
  */
 export async function readSelection(
   client: DbClient,
-  { talentId, from }: Selection,
+  { talentId, from, listed }: Selection,
 ): Promise<{ streams: SavedStream[]; roster: RosterTalent[]; tables: string }> {
   await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   try {
@@ -96,13 +101,14 @@ export async function readSelection(
               ARRAY(SELECT sp.talent_id FROM stream_participants sp
                      WHERE sp.stream_id = s.id ORDER BY sp.talent_id) AS "participantIds"
          FROM streams s
-        WHERE s.host_id <> $1
-          AND s.host_id <> ALL($2::text[])
-          AND s.started_at >= $3::timestamptz
-          AND EXISTS (SELECT 1 FROM stream_participants sp
-                       WHERE sp.stream_id = s.id AND sp.talent_id = $1)
+        WHERE s.id = ANY($4::text[])
+           OR (s.host_id <> $1
+               AND s.host_id <> ALL($2::text[])
+               AND s.started_at >= $3::timestamptz
+               AND EXISTS (SELECT 1 FROM stream_participants sp
+                            WHERE sp.stream_id = s.id AND sp.talent_id = $1))
         ORDER BY s.started_at DESC, s.id`,
-      [talentId, [...SHARED_CHANNEL.owners], `${from}T00:00:00+09:00`],
+      [talentId, listed ? [] : [...SHARED_CHANNEL.owners], `${from}T00:00:00+09:00`, listed ?? []],
     );
     return {
       tables: await readTables(client),
