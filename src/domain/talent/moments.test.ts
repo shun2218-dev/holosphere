@@ -257,6 +257,12 @@ describe('momentKindOf', () => {
     expect(momentKindOf(undefined)).toBeNull();
   });
 
+  it('classes a short cover tagged singing_stream as MV・歌 (#624)', () => {
+    expect(momentKindOf(video({ tags: ['cover', 'singing_stream'], durationMin: 4 }))).toBe(
+      'music',
+    );
+  });
+
   it('classes a karaoke live as 配信 even with a cover tag', () => {
     expect(momentKindOf(video({ tags: ['cover', 'singing_stream'], durationMin: 120 }))).toBe(
       'stream',

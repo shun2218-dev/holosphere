@@ -130,6 +130,7 @@ describe('approvedChanges', () => {
     ['a veto that matches nothing', { veto: 'v9' }, 'v9'],
     ['a partial plan', { plan: plan({ complete: false }) }, 'stopped before the end'],
     ['changes nobody reviewed', { plan: plan({ decisions: [decision('v1')] }) }, 'reviewed list'],
+    ['a plan made with older rules', { plan: plan({ rules: 1 }) }, 'other rules'],
     ['a plan for another database', { plan: plan({ target: 'there' }) }, 'another database'],
   ])('refuses %s', (_, change, message) => {
     const files = read({ plan: plan(), veto: 'v1', ...change });
@@ -169,6 +170,21 @@ describe('what is shown of errors', () => {
     );
     const missing = Object.assign(new Error("ENOENT: 'plan.json'"), { code: 'ENOENT' });
     expect(safeError(missing)).toContain('plan.json');
+  });
+
+  it('keeps a time of day, but nothing that could be an address', () => {
+    expect(safeError(new Error('stopped at 2026-12-28T18:38:00.345Z'), URL_A)).toBe(
+      'stopped at 2026-12-28T18:38:00.345Z',
+    );
+    expect(safeError(new Error('stopped at 9:05:59'), URL_A)).toBe('stopped at 9:05:59');
+    for (const text of [
+      'at ::12:34:56',
+      'at 12:34:56:78',
+      'at 12:34:99',
+      'at 1:2:3:4:12:34:56:7',
+    ]) {
+      expect(safeError(new Error(text), URL_A), text).toBe('at <address>');
+    }
   });
 
   it('cuts the URL and the response off a warning', () => {

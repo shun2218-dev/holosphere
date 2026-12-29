@@ -11,6 +11,31 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.36.0] - 2026-12-30
+
+### Added
+
+- Hakui Koyori 1st Live “Dream Spark” has a setlist: the 19 of its 21 songs that the official report
+  names (#621).
+
+### Changed
+
+- **`repair-phantom-mates.ts`** knows a host's list of links to their whole generation by its shape, no
+  longer takes the "with" of a rights notice for a collab, and has a title rule for Tsukumo Sana alone,
+  after her graduation. More title words keep people (Minecraft, servers, open VC, holoEN…), only a
+  person's own account counts as their page, and the list says which word matched. Plans made before
+  this can't be applied (#336). The first run in production, on 2026-12-30, removed 272
+  participant entries from 89 videos.
+
+### Fixed
+
+- **Short covers and originals are no longer taken for karaoke streams** (#624). About 350 music
+  videos of up to 14 minutes were hidden from `/music` until karaoke was included, and were passed
+  over when a song's page chose its large picture. They are now in the lists and counts, and the page
+  can choose them: 「アイドル」 was first posted as a Short, and now shows the earliest full cover by the
+  same person. A live version of an original no longer comes before the song itself. Karaoke streams
+  are still left out by default.
+
 ## [1.35.0] - 2026-12-29
 
 ### Added

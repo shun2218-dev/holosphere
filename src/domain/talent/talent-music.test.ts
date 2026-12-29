@@ -325,6 +325,17 @@ describe('karaoke streams outside the music catalog (#428)', () => {
     );
   });
 
+  it('keeps a short one in 歌枠, but a short cover with the tag is a song (#624)', () => {
+    const outside = video('sing-4min', '2026-11-12', { durationMin: 4, tags: ['singing_stream'] });
+    const cover = video('cover-4min', '2026-11-13', {
+      durationMin: 4,
+      tags: ['cover', 'singing_stream'],
+    });
+    const tabs = splitMusicTabs(talentMusicVideos([cover], [outside], 'me'));
+    expect(ids(tabs.karaoke)).toEqual(['sing-4min']);
+    expect(ids(tabs.songs)).toEqual(['cover-4min']);
+  });
+
   it('a talent with only a karaoke stream gets the 歌枠 tab, not the empty page', () => {
     const videos = talentMusicVideos([], [singingOnly], 'me');
     const tabs = splitMusicTabs(videos);

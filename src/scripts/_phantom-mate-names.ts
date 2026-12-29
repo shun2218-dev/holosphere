@@ -282,11 +282,25 @@ const PARTICIPATION =
 
 /** Weaker ones. They count in a title and in text that is only on this video. */
 const COMPANY =
-  /(?<![a-z])with(?![a-z])|(?<![a-z])w\/|[×✕╳✗]|together|一緒|いっしょ|みんな|全員|(?:[2-9]|二|三|四|五)人|ふたり|お?泊まり|お泊り|おとまり|sleepover|(?<![a-z])visit|friends?(?![a-z])|友達|teman|(?<![a-z])(?:team|party)(?![a-z])|ちーむ|めんばー(?!しっぷ|限定)|members(?! ?-?only)|everyone|(?<![a-z])(?:vs|versus)(?![a-z])|対決|対戦|co-?op|multiplayer|(?<![a-z])players?(?![a-z])|りれー|(?<![a-z])relay|合同|とあそぶ|と遊ぶ/;
+  /(?<![a-z])with(?![a-z])|(?<![a-z])w\/|[×✕╳✗]|together|一緒|いっしょ|みんな|全員|(?:[2-9]|二|三|四|五)人|ふたり|お?泊まり|お泊り|おとまり|sleepover|(?<![a-z])visit|friends?(?![a-z])|友達|teman|(?<![a-z])party(?![a-z])|(?<![a-z])(?<!opti ?fine )team(?![a-z]|17(?!\d))|ちーむ|めんばー(?!しっぷ|限定)|members(?! ?-?only)|everyone|(?<![a-z])(?:vs|versus)(?![a-z])|対決|対戦|co-?op|multiplayer|(?<![a-z])players?(?![a-z])|りれー|(?<![a-z])relay|合同|とあそぶ|と遊ぶ/;
 
-/** Events that others usually take part in, and games that need them. Only for titles. */
+/** Events that others usually take part in, and units. Only for titles. */
 const EVENT =
-  /(?<![a-z])x(?![a-z])|birthday|誕生|生誕|anniversary|周年|(?<![a-z\d])3d(?![a-z])|concert|(?<![a-z])fes|tournament|大会|graduation|卒業|farewell|reunion|sports|運動会|it takes two|among ?us|a way out|split fiction|overcooked|まりおぱーてぃ|まりおかーと|まりか|mario (?:party|kart)|gartic|jackbox|fall guys|goose goose duck|phasmophobia|lethal company|content warning|valorant|(?<![a-z])apex(?![a-z])|人狼|桃鉄/;
+  /(?<![a-z])x(?![a-z])|anniversa|versary|周年|(?<![a-z\d])3d(?![a-z])|showcase|debut|でびゅー|reveal|お?披露目|concert|(?<![a-z])fes|tournament|大会|marathon|まらそん|karaoke|からおけ|歌枠|graduation|卒業|farewell|reunion|sports|運動会|hang(?:ing|s)? ?out|(?<![a-z])totsu(?![a-z])|(?:surprise|phone) calls?|(?<![a-z])call-?ins?(?![a-z])|holo ?(?:en|id|jp)(?![a-z])|(?<![a-z])en(?![a-z])|(?<![a-z])en ?reco|enigmatic/;
+
+/** A song can have the voice of someone who isn't in the video, or who left long ago. */
+const RECORDING =
+  /(?<![a-z])covers?(?![a-z])|(?<![a-z])(?:songs?|mv|music video|chorus)(?![a-z])|歌ってみた|かばー|おりじなる曲|新曲/;
+
+const BIRTHDAY = /birthday|誕生|生誕|joubi/;
+
+/** Games that people often play together, and places where they meet. */
+const GAME =
+  /(?:nintendo|switch) (?:switch )?sports|it takes two|among ?us|a way out|split fiction|overcooked|まりおぱーてぃ|まりおかーと|まりか|mario (?:party|kart|bros)|party animals|gartic|jackbox|fall guys|goose goose duck|phasmophobia|lethal company|content warning|valorant|(?<![a-z])apex(?![a-z])|人狼|桃鉄|(?<![a-z])rust(?![a-z])|overwatch|おーばーうぉっち|palworld|ぱるわーるど|(?<![a-z])dota|(?<![a-z])unite(?![a-z])|ゆないと|game ?night|trivia|mine ?craft|まいくら|まいんくらふと|holo ?cure|ほろきゅあ|civilization|construction sim|geo ?guessr|terraria|valheim|splatoon|すぷらとぅーん|smash bros|すまぶら|monster hunter|もんはん|dead by daylight|(?<![a-z])gta(?![a-z])|(?<![a-z])(?:open ?)?vc(?![a-z])|voice chat|ぼいすちゃっと|ぼいちゃ|(?<![a-z])servers?(?![a-z])|さーばー|鯖/;
+
+/** A call that others can be in. Also for the description. */
+const CALL =
+  /(?<![a-z])(?:open ?)?vc(?![a-z])|voice ?(?:chat|call)|(?<![a-z])(?:in|on|join) (?:the|a|my|our) call(?![a-z])|discord call|ぼいすちゃっと|ぼいちゃ|通話/;
 
 /** The heading of a list of links. "Support", but not "Support them": that is about someone. */
 const LINK_HEADING =
@@ -314,14 +328,144 @@ export const saysOccasion = (text: string): boolean => OCCASION.test(foldText(te
 export const namesGroup = (text: string): boolean => GROUP.test(foldText(text));
 export const saysParticipation = (text: string): boolean => PARTICIPATION.test(foldText(text));
 
-/** A title with one of these may be a collab, even if it names nobody. */
-export function titleHintsAtCollab(title: string): boolean {
-  const text = foldText(title);
-  return [GROUP, PARTICIPATION, COMPANY, EVENT].some((words) => words.test(text));
+/** The first word of these lists in folded text. Only that word is ever saved or shown. */
+function wordIn(folded: string, lists: readonly RegExp[]): string | null {
+  for (const list of lists) {
+    const word = list.exec(folded)?.[0].trim();
+    if (word) return word;
+  }
+  return null;
 }
 
-/** The same for a line of the description that isn't a repeated one. */
+/**
+ * A rule for one person, and never for anyone else. Tsukumo Sana left on this day (see
+ * `ENDED_ACTIVITIES`), so a later "with", birthday, game or server in someone else's title
+ * isn't a sign of her. It only turns off those title words. A unit, a song, an
+ * anniversary, a debut, a collab, a guest or her name still keeps her, because something
+ * recorded earlier can come out later. So do all rules for the description, and Gemini.
+ */
+export const AFTER_GRADUATION = {
+  talentId: 'tsukumo-sana',
+  /** Her last day, in Japan. */
+  lastDay: '2022-07-31',
+  reason: 'She graduated on 2022-07-31, so she can not join a later stream.',
+} as const;
+
+const WEAK_AFTER_GRADUATION = new RegExp(
+  [/(?<![a-z])with(?![a-z])|(?<![a-z])w\//, BIRTHDAY, GAME].map(({ source }) => source).join('|'),
+  'g',
+);
+
+const DAY_IN_JAPAN = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' });
+
+/** Whether {@link AFTER_GRADUATION} is about this person on a video of this time. */
+export const isAfterGraduation = (talentId: string, startedAt: string): boolean =>
+  talentId === AFTER_GRADUATION.talentId &&
+  DAY_IN_JAPAN.format(new Date(startedAt)) > AFTER_GRADUATION.lastDay;
+
+/** The word that makes a title a possible collab, even if it names nobody, or `null`. */
+export function titleCollabWord(title: string, afterGraduation = false): string | null {
+  const text = foldText(title);
+  return wordIn(afterGraduation ? text.replace(WEAK_AFTER_GRADUATION, '\n') : text, [
+    GROUP,
+    PARTICIPATION,
+    COMPANY,
+    EVENT,
+    RECORDING,
+    BIRTHDAY,
+    GAME,
+    CALL,
+  ]);
+}
+
+export const titleHintsAtCollab = (title: string): boolean => titleCollabWord(title) !== null;
+
+/** The same for a line of the description. */
 export function lineHintsAtCollab(line: string): boolean {
+  return wordIn(foldText(line), [GROUP, PARTICIPATION, COMPANY, CALL]) !== null;
+}
+
+/** Words that show who was asked: a company, or someone who can give the rights. */
+const COMPANY_OR_RIGHTS =
+  /moneti[sz]|permission|permitted|approval|licen[sc]|copyright|©|(?<![a-z])rights(?![a-z])|guidelines?|(?<![a-z])terms(?![a-z])|(?<![a-z])(?:games|studios?|interactive|entertainment|software|publish(?:er|ing)|developers?|inc|ltd|llc|corp|corporation|company|team17|nintendo)(?![a-z])/;
+/** What is asked of people, not of a company. */
+const ASKS_PEOPLE =
+  /(?<![a-z])(?:they|we|callers?|people|guys|girls|boys|gang|play(?:s|ing)?|join(?:s|ing)?|two|three|four|five)(?![a-z])/;
+
+/**
+ * The "with" of a notice about the rights to a game or music. Only whole phrases that say
+ * nothing else: "streamed after confirming with the girls" is about people, and only "This
+ * game is being streamed …" is the notice. A phrase we don't know keeps people in.
+ */
+const RIGHTS_WITH = new RegExp(
+  [
+    // "This game is being streamed and monetized after confirming with Example Games."
+    /(?<=(?<![a-z])this (?:game|content) is being streamed (?:and moneti[sz]ed )?after confirming )with(?! (?:the|a|my|our|your|some|all|every\w*|them|him|her|you|both)(?![a-z]))/,
+    // "This game has been confirmed with © 2020 Example Games"
+    /(?<=(?<![a-z])confirmed )with(?= ?(?:©|\(c\)))/,
+    // "used with the kind permission of", "with approval from"
+    /(?<![a-z])with(?= (?:(?:the|their|kind|official|full|express|explicit|written|prior|special) )*(?:permission|approval)(?![a-z]))/,
+    /(?<=(?<![a-z])in (?:accordance|compliance) )with(?![a-z])/,
+  ]
+    .map(({ source }) => source)
+    .join('|'),
+  'g',
+);
+
+/**
+ * The word in a line of the description that hints at a collab, or `null`. The "with" of a
+ * rights notice says nothing about who plays. Any other word in that line still counts,
+ * also another "with".
+ */
+export function descriptionCollabWord(line: string): string | null {
   const text = foldText(line);
-  return [GROUP, PARTICIPATION, COMPANY].some((words) => words.test(text));
+  const isNotice = COMPANY_OR_RIGHTS.test(text) && !ASKS_PEOPLE.test(text);
+  const rest = isNotice ? text.replace(RIGHTS_WITH, '\n') : text;
+  return wordIn(rest, [GROUP, PARTICIPATION, COMPANY, CALL]);
+}
+
+const INTRODUCES = /(?<![a-z])(?:voices?|appearing|starring|the gang)(?![a-z])/;
+
+/** Whether a line above a list may say that the people in it take part. */
+export const introducesPeople = (line: string): boolean =>
+  descriptionCollabWord(line) !== null || saysOccasion(line) || INTRODUCES.test(foldText(line));
+
+const PLATFORM_OR_LINK = new Set(
+  (
+    'twitter x youtube instagram tiktok facebook twitch sns social socials media link links ' +
+    'follow me my on official りんく 公式'
+  ).split(' '),
+);
+
+/** A heading of only platform or link words, such as "≪Twitter≫". "VC Twitter" isn't one. */
+export function isPlatformHeading(line: string): boolean {
+  const words = foldText(line.toLowerCase())
+    .split(/[^\p{L}\p{N}ー]+/u)
+    .filter(Boolean);
+  return words.length > 0 && words.every((word) => PLATFORM_OR_LINK.has(word));
+}
+
+/** Whether a line is this person's full name and nothing else but symbols. */
+export function isBareName(line: string, { name, nameJp }: NamedTalent): boolean {
+  const bare = (text: string) => squash(text.normalize('NFKC').toLowerCase());
+  return [name, nameJp ?? ''].some((full) => full !== '' && bare(full) === bare(line));
+}
+
+/**
+ * Whether an account's name can only be this person's own. We have no checked list of
+ * accounts, so it must be exactly their full name in Latin letters, with nothing after it
+ * but their branch ("_en"). "kaela_fans" or "kaelakovalskia_clips" is someone else's. A
+ * name of one word ("irys") is too easy to take, so it needs the branch. Real accounts
+ * with another form are refused too, which only keeps people in.
+ */
+export function isOwnHandle(handle: string, name: string, generation: string): boolean {
+  const words = name
+    .toLowerCase()
+    .split(/\s+/)
+    .map((word) => word.replace(/[^a-z\d]/g, ''))
+    .filter(Boolean);
+  if (words.length === 0) return false;
+  const branch = /^(en|id)_/.exec(generation)?.[1] ?? 'jp';
+  const end = words.length === 1 ? `_?${branch}` : `(?:_?${branch})?`;
+  return new RegExp(`^@?${words.join('_?')}${end}$`, 'i').test(handle);
 }
