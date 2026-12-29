@@ -21,16 +21,20 @@ import {
   type ComparedVideo,
   compareWithNow,
   type Decision,
+  decideFromList,
   descriptionSign,
   isSoundAnswer,
+  listReport,
   type MateRecord,
   matesOn,
   newRecord,
   ownerList,
   parseMateRecord,
   parseVetoes,
+  parseVideoList,
   pickExamples,
   planMateRepairs,
+  REASONS,
   type RosterTalent,
   RULES_VERSION,
   type SavedStream,
@@ -633,7 +637,7 @@ describe('descriptionSign', () => {
     // platform, the link, the bare handle, a row of symbols.
     const HOST = ['Hashtags', 'Art: #example', '', '✿ Twitter ✿', PAGE, '@ceresfauna', ''];
     const list = (ids = MATES) => ids.flatMap(entry);
-    const all = (block: string[], intro = ['Relaxing today']) =>
+    const all = (block: string[], intro = ['Relaxing by the sea']) =>
       MATES.map((id) =>
         sign(
           [...intro, ...block],
@@ -697,6 +701,29 @@ describe('descriptionSign', () => {
       for (const between of gaps) {
         const block = [above, ...between, 'Twitter', PAGE, '@ceresfauna', ROW, ...list()];
         for (const reason of all(block)) expect(reason).not.toBeNull();
+      }
+    });
+
+    it.each([
+      'Starring:',
+      'Voices:',
+      'Appearing',
+      'The gang',
+      "Tonight's guests",
+      "Tonight's stars",
+    ])('keeps everyone when "%s" is new, above lines that are repeated', (above) => {
+      const usual = ['Art: #example', 'Be kind', 'Rules'];
+      for (const heading of ['Twitter', 'My links']) {
+        for (const between of [1, 2, 3]) {
+          // With only Twitter links, "My links" is also a heading of the other kind of list.
+          const links = list().filter((line) => !line.startsWith('[YouTube]'));
+          const block = [...usual.slice(-between), heading, PAGE, '@ceresfauna', ROW, ...links];
+          expect(all(block)).toEqual(NOBODY);
+          for (const reason of all(block, [above])) expect(reason).not.toBeNull();
+          // Other new lines in between don't push it out of sight.
+          const more = [above, 'A', 'quiet', 'long', 'story', 'here'];
+          for (const reason of all(block, more)) expect(reason).not.toBeNull();
+        }
       }
     });
 
@@ -1114,6 +1141,129 @@ describe('isSoundAnswer', () => {
     for (const answer of [[], ['unknown'], ['ceres-fauna'], [KRONII, 'unknown'], ['Ouro Kronii']]) {
       expect(isSoundAnswer(answer, KRONII, ROSTER)).toBe(false);
     }
+  });
+});
+
+describe("the owner's list of videos", () => {
+  const ids = ['aaaaaaaaaa1', 'aaaaaaaaaa2'];
+  const video = (id: string, change: Partial<SavedStream> = {}): SavedStream => ({
+    ...stream(id, [SANA, KRONII]),
+    ...change,
+  });
+
+  it('reads one id a line, with comments, blank lines and any line ends', () => {
+    const text = `\uFEFF# checked\r\n\r\n${ids[0]}\r\n  ${ids[1]}  # a note\n-_aaaaaaaaa\n`;
+    expect(parseVideoList(text)).toEqual([...ids, '-_aaaaaaaaa']);
+  });
+
+  it.each([
+    ['nothing', '', 'no video in it'],
+    ['only comments', '# aaaaaaaaaa1\n\n', 'no video in it'],
+    ['a short id', `${ids[0]}\nshort`, 'line 2 is not a video id'],
+    ['an address', `https://youtu.be/${ids[0]}`, 'line 1 is not a video id'],
+    ['two ids on a line', ids.join(' '), 'line 1 is not a video id'],
+    ['an id and a talent', `${ids[0]} irys`, 'line 1 is not a video id'],
+    ['the same id twice', `${ids[0]}\n\n${ids[0]} # again`, 'line 3 is the same as line 1'],
+  ])('refuses a list with %s', (_, text, message) => {
+    expect(() => parseVideoList(text)).toThrow(message);
+  });
+
+  it('never repeats the text of a wrong file', () => {
+    expect(() => parseVideoList('KEY=secret-value')).toThrow(/^(?!.*secret).*$/);
+  });
+
+  it('takes only Sana off, whoever the host is and whatever the title says', () => {
+    const streams = [
+      video(ids[0], { title: 'Collab with Sana', participantIds: [KRONII, 'irys', SANA] }),
+      video(ids[1], { hostId: 'gigi-murin', participantIds: ['gigi-murin', SANA] }),
+    ];
+    const result = decideFromList(ids, streams);
+    expect(result).toMatchObject({ leftOut: [], notListed: [] });
+    expect(new Set(result.decisions.map(({ reason }) => reason))).toEqual(
+      new Set(['on-owner-list']),
+    );
+    expect(planMateRepairs(streams, result.decisions)).toMatchObject([
+      { removed: [SANA], after: { kind: 'collab', participantIds: [KRONII, 'irys'] } },
+      { removed: [SANA], after: { kind: 'solo', participantIds: ['gigi-murin'] } },
+    ]);
+  });
+
+  it('leaves out, counts and shows what is not hers to be taken off', () => {
+    const early = '2022-07-31T14:59:59.000Z';
+    const streams = [
+      video('first-day-1', { startedAt: '2022-07-31T15:00:00.000Z' }),
+      video('own-video-1', { hostId: SANA }),
+      video('too-early-1', { startedAt: early }),
+      video('not-on-it-1', { participantIds: [KRONII] }),
+      video('not-listed1', { title: 'Another\nvideo' }),
+      // The last day is read too, but it isn't after her graduation.
+      video('not-listed2', { startedAt: early }),
+    ];
+    const listed = ['first-day-1', 'own-video-1', 'too-early-1', 'not-on-it-1', 'missing-id1'];
+    const result = decideFromList(listed, streams);
+    expect(result.decisions.map(({ streamId }) => streamId)).toEqual(['first-day-1']);
+    expect(result.leftOut.map(({ id, why }) => [id, why])).toEqual([
+      ['own-video-1', 'own-video'],
+      ['too-early-1', 'too-early'],
+      ['not-on-it-1', 'not-on-it'],
+      ['missing-id1', 'missing'],
+    ]);
+    expect(result.notListed.map(({ id }) => id)).toEqual(['not-listed1']);
+
+    const report = listReport(result, ROSTER).join('\n');
+    expect(report).toContain('計画に入れなかった動画（4本）');
+    expect(report).toContain('データベースにない: 1本\n  missing-id1\n');
+    expect(report).toContain('2022-07-31以前の動画: 1本\n  too-early-1');
+    expect(report).toContain('一覧にない動画（1本。変えない）');
+    expect(report).toMatch(/not-listed1 {2}2023-\d\d-\d\d {2}.*（ouro-kronii） {2}Another video/);
+  });
+
+  it('says in the list to read that it is from the owner, and not from Gemini', () => {
+    const streams = [video(ids[0])];
+    const { decisions } = decideFromList(ids, streams);
+    const repairs = planMateRepairs(streams, decisions);
+    const plan = { id: 'p', complete: true, decisions, repairs };
+    const text = ownerList(plan, ROSTER, [], ['the rest']);
+    expect(text).toContain('どれも: オーナーが確認した一覧にある');
+    expect(text).not.toContain(REASONS.removed.text);
+    expect(text).toMatch(/the rest$/);
+    expect(text).not.toContain('変えないものの例');
+  });
+
+  describe('in a plan that was edited', () => {
+    const read = (row: SavedStream, talentId = SANA) => {
+      const { id: streamId, title, startedAt, hostId } = row;
+      const about = { streamId, title, startedAt, hostId, talentId };
+      const decisions = [{ ...about, reason: 'on-owner-list' as const, note: '' }];
+      const record = newRecord({
+        mode: 'preview',
+        complete: true,
+        target: 'target',
+        tables: 'tables',
+        createdAt: '',
+        transaction: null,
+        source: 'list.txt',
+        repairs: planMateRepairs([row], decisions),
+        decisions,
+      });
+      return parseMateRecord(JSON.stringify(record), 'preview', 'target');
+    };
+
+    it('is a reason for her, on the later video of someone else', () => {
+      expect(read(video(ids[0])).repairs).toHaveLength(1);
+    });
+
+    it.each([
+      ['someone else', video(ids[0], { participantIds: [KRONII, 'irys'] }), 'irys'],
+      ['an earlier video', video(ids[0], { startedAt: '2022-07-31T14:59:59.000Z' }), SANA],
+      ['a video without a real date', video(ids[0], { startedAt: 'later' }), SANA],
+    ])('is no reason for %s', (_, row, talentId) => {
+      expect(() => read(row, talentId)).toThrow('not a reason');
+    });
+
+    it('is no reason for her own video', () => {
+      expect(() => read(video(ids[0], { hostId: SANA }))).toThrow('plain removal');
+    });
   });
 });
 
