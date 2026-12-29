@@ -203,10 +203,10 @@
     },
     "pagination": {
       "aria": "Catalog pages",
-      "previous": "Previous",
-      "next": "Next",
+      "previous": "Previous page",
+      "next": "Next page",
       "pageAria": "Page {page}",
-      "status": "Page {page} of {total}, {count} results"
+      "status": "Page {page} of {total}"
     },
     "footer": {
       "dataAsOf": "Latest view-count update across all music: {date}",

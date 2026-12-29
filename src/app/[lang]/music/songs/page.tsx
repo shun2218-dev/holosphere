@@ -153,7 +153,6 @@ async function SongCollection({
         basePath={`/${locale}/music/songs`}
         page={page}
         totalPages={totalPages}
-        totalCount={totalCount}
         labels={dict.music.pagination}
         locale={locale}
       />

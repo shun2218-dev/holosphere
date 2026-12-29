@@ -30,7 +30,12 @@ const GROUPS: Record<Group, string> = {
 /** What each icon says, and the sizes the site draws it at. A new name won't compile without one. */
 const USES: Record<IconName, { group: Group; meaning: string; sizes: readonly IconSize[] }> = {
   'arrow-right': { group: 'move', meaning: '言葉のリンクの後ろ。その先へ進む', sizes: ['text'] },
-  'caret-right': { group: 'move', meaning: '数の右。その数の内訳へ進む', sizes: ['text'] },
+  'caret-left': { group: 'move', meaning: 'ページ送り。前のページ', sizes: ['md'] },
+  'caret-right': {
+    group: 'move',
+    meaning: '数の右。その数の内訳へ進む。ページ送りの次のページ',
+    sizes: ['text', 'md'],
+  },
   'arrow-left': { group: 'move', meaning: '前のページや前の月に戻る', sizes: ['text'] },
   'arrow-up-right': { group: 'move', meaning: 'サイトの外へ出る', sizes: ['text'] },
   search: { group: 'act', meaning: '検索する', sizes: ['sm', 'lg'] },

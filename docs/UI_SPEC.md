@@ -306,6 +306,11 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
 - Every icon the site draws is in `Icon` and in the UI/Icon story, never an `<svg>` or a
   text symbol inside a component (#526). A link's words end with → (`arrow-right`), and a
   count that is a link has › on its right (`caret-right`).
+- The pager (`MusicPagination`) also uses ‹ and › (`caret-left`, `caret-right`), alone, for
+  the previous and the next page (#630). Each is 44px square with no background, and named
+  for screen readers. At the first and the last page the icon stays, dim, and isn't a link.
+  The numbers are 44px high, and close together on phones so that they stay on one row. The
+  line below says only the page (「5/100ページ」): the count is above the list.
 - While the next page loads, the アバター someone pressed gets a dark veil (`#0b1226`, 65%)
   and a ring 40% as wide in the middle (`LinkPendingRing`, `avatar`). That person stays
   bright while the rest of the page dims (`data-nav-person`), and no line shows through
