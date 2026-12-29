@@ -48,6 +48,36 @@ export const LIVE_SETLISTS: Readonly<Record<string, SetlistRecord | undefined>> 
     ],
     sources: [{ kind: 'official', url: 'https://hololive.hololivepro.com/events/regalia/' }],
   },
+  'dream-spark': {
+    status: 'partial',
+    shows: [
+      {
+        name: null,
+        // The report names 19 of the 21 songs: the 6th and the 7th are missing (#621).
+        songs: [
+          { title: 'Tear-Gazer' },
+          { title: '爆ラブ＋ケミストリー' },
+          { title: '史上最大のQUESTION!' },
+          { title: '絶対宣言☆マヨフェスト' },
+          { title: 'ピンクになっちゃえ' },
+          { title: 'エゴイスティック・シーソー' },
+          { title: 'アンバランス' },
+          { title: 'NaN GAME' },
+          { title: 'New Journey' },
+          { title: '推したら引けない恋でした', performers: ['hakui-koyori', 'azki', 'lamy'] },
+          { title: 'もふもふは正義' },
+          { title: 'RISING 酸' },
+          { title: 'シアワセ√コヨリニウム' },
+          { title: 'LꨄVE Y⌬U IN VIꨄARIUM' },
+          { title: '管制塔より' },
+          { title: 'Dear you 128√e980' },
+          { title: 'VOICE' },
+        ],
+        encore: [{ title: '乙女よ求めよQ.E.D.' }, { title: 'WAO!!' }],
+      },
+    ],
+    sources: [{ kind: 'official', url: 'https://hololive.hololivepro.com/events/dream-spark/' }],
+  },
   'x-rechord': {
     status: 'full',
     shows: [

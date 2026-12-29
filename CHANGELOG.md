@@ -11,6 +11,11 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Added
+
+- Hakui Koyori 1st Live “Dream Spark” has a setlist: the 19 of its 21 songs that the official report
+  names (#621).
+
 ### Changed
 
 - **`repair-phantom-mates.ts`** knows a host's list of links to their whole generation by its shape, no
