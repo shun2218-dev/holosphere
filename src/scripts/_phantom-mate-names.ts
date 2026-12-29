@@ -361,6 +361,7 @@ const DAY_IN_JAPAN = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' }
 /** Whether {@link AFTER_GRADUATION} is about this person on a video of this time. */
 export const isAfterGraduation = (talentId: string, startedAt: string): boolean =>
   talentId === AFTER_GRADUATION.talentId &&
+  !Number.isNaN(Date.parse(startedAt)) &&
   DAY_IN_JAPAN.format(new Date(startedAt)) > AFTER_GRADUATION.lastDay;
 
 /** The word that makes a title a possible collab, even if it names nobody, or `null`. */

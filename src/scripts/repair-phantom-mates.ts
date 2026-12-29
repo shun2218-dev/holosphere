@@ -10,6 +10,9 @@
  *   4. `--apply <plan file> [--veto <file>]` makes exactly the changes that are left.
  *   5. `--revert <apply file>` undoes them, if ever needed.
  *
+ * `--preview-list <file>` makes the plan of step 2 from the owner's own list of videos
+ * instead, for Tsukumo Sana alone. It only reads the database.
+ *
  * SAFETY:
  *   - Only `--apply`, and `--revert` with `--write`, can write. Every other run is in a
  *     transaction that Postgres keeps read-only.
@@ -32,13 +35,17 @@ import { extractStreamMetadata, GeminiCallBudget } from '@/ingestion/extract';
 import { fetchVideoDetailsBatch, YouTubeCallBudget } from '@/ingestion/youtube';
 
 import { isLocalHost, urlFromEnvFile } from './_db-env';
+import { AFTER_GRADUATION } from './_phantom-mate-names';
 import {
   countDetails,
   countReasons,
+  decideFromList,
+  listReport,
   type MateRepair,
   newRecord,
   ownerList,
   parseMateRecord,
+  parseVideoList,
   planMateRepairs,
   REASONS,
 } from './_repair-phantom-mates';
@@ -194,6 +201,43 @@ async function countOrPreview(options: Options, url: string): Promise<number> {
   return 0;
 }
 
+/** The same plan and list as a preview, from the owner's own list of videos. */
+async function previewList(path: string, url: string): Promise<number> {
+  const ids = parseVideoList(readText(path));
+  const { talentId, lastDay } = AFTER_GRADUATION;
+  // From the last day itself: `decideFromList` leaves out what is too early.
+  const { streams, roster, tables } = await withClient(url, (client) =>
+    readSelection(client, { talentId, from: lastDay, listed: ids }),
+  );
+  const result = decideFromList(ids, streams);
+  const { decisions } = result;
+  const createdAt = createdNow();
+  const record = newRecord({
+    mode: 'preview',
+    complete: true,
+    target: targetOf(url),
+    tables,
+    createdAt,
+    transaction: null,
+    source: path,
+    repairs: planMateRepairs(streams, decisions),
+    decisions,
+  });
+  const planPath = fileName('plan', createdAt, 'json');
+  const listPath = fileName('plan', createdAt, 'txt');
+  const count = `オーナーの一覧: ${ids.length}本。計画に入れた動画 ${decisions.length}本、入れなかった動画 ${result.leftOut.length}本`;
+  const report = listReport(result, roster);
+  save(planPath, JSON.stringify(record, null, 2));
+  save(listPath, ownerList(record, roster, [count], [...report, '']));
+  console.log([count, '', ...report].join('\n'));
+  console.log(
+    `\nThe list to read: ${listPath}\nThe plan file:    ${planPath}\nIts number:       ${record.id}\n` +
+      'Neither YouTube nor Gemini was asked. Nothing was written. ' +
+      `Once the owner approves the list: --apply ${planPath} [--veto <file>]`,
+  );
+  return 0;
+}
+
 const show = (repairs: readonly MateRepair[]): void => {
   for (const { streamId, title, added, removed, after } of repairs) {
     const people = [...removed.map((id) => `-${id}`), ...added.map((id) => `+${id}`)];
@@ -280,6 +324,7 @@ async function main(): Promise<number> {
   );
   if (options.apply !== undefined) return apply(options, url);
   if (options.revert !== undefined) return revert(options, url);
+  if (options['preview-list'] !== undefined) return previewList(options['preview-list'], url);
   return countOrPreview(options, url);
 }
 
