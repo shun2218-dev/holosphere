@@ -371,6 +371,10 @@ describe('isKaraoke (composite, ruling D5)', () => {
     'Short SINGING STREAM',
     '【UNARCHIVED】sing a song',
     'KARAOKE, very short',
+    '【カラオケ配信】アイドル',
+    '【カラオケ枠】アイドル',
+    '【ｶﾗｵｹ配信】アイドル',
+    '【ＫＡＲＡＯＫＥ】アイドル',
   ])('believes the tag on a short cover when the title says so too: %s', (title) => {
     expect(karaoke(['cover', 'singing_stream'], 4, title)).toBe(true);
     // The title alone never makes one.
@@ -381,6 +385,9 @@ describe('isKaraoke (composite, ruling D5)', () => {
     '【KARAOKE ON-VOCAL】Sweetest Scarlet -- Nerissa Ravencroft',
     'Song (Off Vocal / Karaoke Ver.)',
     'Song karaoke version',
+    'Song【カラオケver】',
+    'Song（カラオケ音源）',
+    'Song【ＫＡＲＡＯＫＥ Ｖｅｒ．】',
     '【オリジナル曲】ChocoLove/癒月ちょこ【３周年記念配信】',
     '【Original Song】Singing in the rain',
     '【歌ってみた】KING',

@@ -58,6 +58,10 @@ describe('pickSongHero, with an original', () => {
     '【FANCAM】Song',
     '【公式切り抜き】Song',
     'Song MV Clip',
+    '【歌って踊ってみた】original 『Song』　Robocosan　Live ver【ホロライブ】',
+    '【LIVE Ver.】Song',
+    'Song -VARK LIVE version',
+    'Song Ｌｉｖｅ－ver',
   ])('puts %s last, but before a Short', (title) => {
     const late = video('late', 2, { title });
     expect(heroOf(late, video('song', 3))).toBe('song');
@@ -92,6 +96,10 @@ describe('pickSongHero, with an original', () => {
     'Song 3D MV',
     'Song Music Clip',
     'Song / LIVE',
+    'Live Again',
+    'Live Verse',
+    'Alive ver.',
+    'Song English ver.',
   ])('does not put %s last', (title) => {
     expect(heroOf(video('early', 1, { title }), video('later', 2))).not.toBe('later');
   });

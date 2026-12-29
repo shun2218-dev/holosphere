@@ -61,10 +61,11 @@ export const KARAOKE_MIN_DURATION_MIN = 60;
 
 /**
  * Title words that say a video is a singing stream, or a clip of one. "KARAOKE ON-VOCAL"
- * and "Karaoke Ver." name a released track, so they don't count.
+ * and "Karaoke Ver." name a released track, so they don't count, and neither does カラオケ
+ * alone. Read it with {@link hasKaraokeTitle}, which evens out the letters first.
  */
 const KARAOKE_TITLE_SIGNAL =
-  /歌枠|singing ?stream|unarchived|karaoke(?! ?(?:(?:on|off)[ -]?vocal|ver(?:sion|\.|(?![a-z]))))/i;
+  /歌枠|カラオケ ?(?:配信|枠)|singing ?stream|unarchived|karaoke(?! ?(?:(?:on|off)[ -]?vocal|ver(?:sion|\.|(?![a-z]))))/i;
 
 /**
  * One music video — a lean projection of a `streams` row joined with its latest
@@ -121,6 +122,9 @@ export function isShorts(video: Pick<MusicVideo, 'tags' | 'durationMin' | 'title
   );
 }
 
+/** NFKC, so full-width 「ＫＡＲＡＯＫＥ」 and half-width 「ｶﾗｵｹ」 count too. */
+const hasKaraokeTitle = (title: string) => KARAOKE_TITLE_SIGNAL.test(title.normalize('NFKC'));
+
 /**
  * Composite karaoke-live predicate (ruling D5): longer than {@link KARAOKE_MIN_DURATION_MIN},
  * or tagged `singing_stream`.
@@ -137,7 +141,7 @@ export function isKaraoke(video: Pick<MusicVideo, 'tags' | 'durationMin' | 'titl
   if (!video.tags.includes('singing_stream')) return false;
   return (
     video.durationMin > SONG_RELEASE_MAX_DURATION_MIN ||
-    KARAOKE_TITLE_SIGNAL.test(video.title) ||
+    hasKaraokeTitle(video.title) ||
     !MUSIC_SLICE_CATEGORIES.some((category) => video.tags.includes(category))
   );
 }

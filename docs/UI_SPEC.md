@@ -374,8 +374,8 @@ it from every video of the song, so a filter or an order never changes it.
 
 - **A song with an original** (by `songDisplayKindOf`): its music video, never a Short when there
   is a normal video. Titles with "MV" or "Music Video" come first, but many music videos don't say
-  so, so it isn't required. Teasers, 3D lives, 推しカメラ and clips come last. The earliest wins a
-  tie. With only Shorts, it is the earliest Short.
+  so, so it isn't required. Teasers, 3D lives, live versions, 推しカメラ and clips come last. The
+  earliest wins a tie. With only Shorts, it is the earliest Short.
 - **A song with only covers:** the first video. When that is a Short, the same person's earliest
   normal video, or the Short when they have none.
 - A karaoke stream has many songs, so an original's Short wins over it. A cover-only song may start
@@ -936,10 +936,11 @@ each music video they hosted or took part in into exactly one tab:
 | Shorts | Every Short, karaoke and dance Shorts included |
 | 歌枠 | Karaoke streams that aren't Shorts, including those tagged only `singing_stream`, which the music catalog (and `/music`) leaves out. The page reads them per talent (`getTalentKaraokeVideos`) |
 
-- **What a karaoke stream (歌枠) is**, here and on every page (`isKaraoke`): a video over 60
+- **What a karaoke stream (歌枠) is** on the music and talent pages (`isKaraoke`): a video over 60
   minutes, or one tagged `singing_stream`. The tag alone isn't enough for a cover, an original or
   a dance of up to 14 minutes, because many ordinary music videos carry it by mistake (#624). Its
-  title must say so too (歌枠, karaoke, singing stream, unarchived).
+  title must say so too (歌枠, カラオケ配信, karaoke, singing stream, unarchived). Charts of video
+  types, such as the one on `/tags`, don't use this: they count each video by its first category tag.
 - The header's number is the 歌 tab's, and its オリジナル曲 and 歌ってみた add up to it.
   The chips count inside the chosen tab, with the search and the other chip group
   applied, so すべて is the tab's number and each pair of chips adds up to it.
