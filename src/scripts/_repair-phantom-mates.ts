@@ -153,13 +153,14 @@ export interface Decision {
 
 /** Why a repeated block isn't clearly a list of links. Only the kind, never the text. */
 export const LIST_DOUBTS: Readonly<
-  Record<HeadingDoubt | 'no-heading' | 'no-profile-link' | 'mates-heading', string>
+  Record<HeadingDoubt | 'no-heading' | 'no-profile-link' | 'people-above' | 'mates-heading', string>
 > = {
   'no-heading': '名前の上に見出しがない',
   'group-heading': '見出しがグループの名前で、リンクを表す言葉がない',
   'no-link-word': '見出しにリンクを表す言葉がない',
   'doubtful-heading': '見出しにリンクを表す言葉があるが、参加や「今日」などを表す言葉もある',
   'no-profile-link': '名前の下に、その人のページだと確かめられるリンクがない',
+  'people-above': '見出しの上に、人を紹介する言葉か、ほかの人の名前がある',
   'mates-heading':
     '同期のリンクが並ぶ形だが、その上がサイト名の見出しと配信者のページではないか、さらに上に人を紹介する言葉がある',
 };
@@ -442,14 +443,6 @@ function listAround(
   }
   if (heading < 0) return notLinks('no-heading');
   const doubt = headingDoubt(raw[heading]);
-  // "My links" is a heading for links too, but it doesn't undo what stands above it.
-  if (
-    mates &&
-    isPlatformHeading(raw[heading]) &&
-    hasPeopleAbove(raw, heading, hostId, roster, isRepeatedLine)
-  ) {
-    return notLinks('mates-heading');
-  }
   if (doubt) return notLinks(mates ? 'mates-heading' : doubt);
 
   // This person's own links: up to the next name, or the first line that isn't a link.
@@ -464,6 +457,7 @@ function listAround(
   const own = raw.slice(at, end + 1);
   if (viewBelow) return { reason: 'description-names-them' };
   if (!own.some((line) => linksTo(line, mate))) return notLinks('no-profile-link');
+  if (hasPeopleAbove(raw, heading, hostId, roster, isRepeatedLine)) return notLinks('people-above');
   return { start: Math.max(0, heading - 1), end };
 }
 
@@ -631,17 +625,16 @@ export const isSoundAnswer = (
 
 // ---- The owner's list of videos ------------------------------------------------------
 
-const withoutComment = (line: string): string => line.replace(/(^|\s)#.*$/, '').trim();
-
 /**
- * One video id a line. `#` starts a comment. Anything else stops it, with the numbers of
- * the lines and not their text: it could be the wrong file, with a secret in it.
+ * One video id a line. The first `#` starts a comment, because no id has one. Anything
+ * else stops it, with the numbers of the lines and not their text: it could be the wrong
+ * file, with a secret in it.
  */
 export function parseVideoList(text: string): string[] {
   const lineOf = new Map<string, number>();
   const problems: string[] = [];
   for (const [i, line] of text.split(/\r?\n/).entries()) {
-    const id = withoutComment(line);
+    const id = line.replace(/#.*$/, '').trim();
     if (id === '') continue;
     const first = lineOf.get(id);
     if (!/^[\w-]{11}$/.test(id)) problems.push(`line ${i + 1} is not a video id`);
@@ -782,7 +775,9 @@ export interface Veto {
 /** One veto a line: a video id, or a video id and a talent id. `#` starts a comment. */
 export function parseVetoes(text: string): Veto[] {
   return text.split(/\r?\n/).flatMap((line, i) => {
-    const words = withoutComment(line)
+    const words = line
+      .replace(/(^|\s)#.*$/, '')
+      .trim()
       .split(/[\s,+]+/)
       .filter(Boolean);
     if (words.length === 0) return [];
@@ -977,6 +972,12 @@ export function parseMateRecord(text: string, mode: RunMode, target: string): Ma
   }
   if (mode === 'preview' && !record.decisions.every(isListReasonAllowed)) {
     throw new Error("The owner's list is not a reason for this person or this video.");
+  }
+  const reasons = record.decisions
+    .map(({ reason }) => reason)
+    .filter((reason) => REASONS[reason].outcome === 'remove');
+  if (mode === 'preview' && new Set(reasons).size > 1) {
+    throw new Error("This plan mixes the owner's list with other reasons. Was it edited?");
   }
   if (mode === 'apply' && !/^\d+$/.test(String(record.transaction))) {
     throw new Error('This file does not say which transaction wrote it.');

@@ -11,16 +11,23 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Added
+
+- **`repair-phantom-mates.ts --preview-list <file>`** plans to take Tsukumo Sana, and nobody else, off
+  the videos on a list the owner checked, all from after her graduation. It only reads the database,
+  and also shows what it left out and which videos with her aren't on the list (#336).
+
+### Fixed
+
+- **`repair-phantom-mates.ts`** keeps everyone when a line of only that video, such as "Starring:",
+  introduces people above a repeated list of links. Plans made before this can't be applied (#336).
+
 ## [1.36.0] - 2026-12-30
 
 ### Added
 
 - Hakui Koyori 1st Live “Dream Spark” has a setlist: the 19 of its 21 songs that the official report
   names (#621).
-
-- **`repair-phantom-mates.ts --preview-list <file>`** plans to take Tsukumo Sana, and nobody else, off
-  the videos on a list the owner checked, all from after her graduation. It only reads the database,
-  and also shows what it left out and which videos with her aren't on the list (#336).
 
 ### Changed
 
@@ -33,8 +40,6 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ### Fixed
 
-- **`repair-phantom-mates.ts`** keeps everyone when a line of only that video, such as "Starring:",
-  introduces people above a repeated list of links. Plans made before this can't be applied (#336).
 - **Short covers and originals are no longer taken for karaoke streams** (#624). About 350 music
   videos of up to 14 minutes were hidden from `/music` until karaoke was included, and were passed
   over when a song's page chose its large picture. They are now in the lists and counts, and the page

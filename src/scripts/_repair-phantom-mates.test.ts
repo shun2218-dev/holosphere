@@ -336,7 +336,7 @@ describe('titleSign', () => {
 });
 
 describe('descriptionSign', () => {
-  const plain = ['Building a new roof today', '', ...FOOTER];
+  const plain = ['Building a new roof', '', ...FOOTER];
 
   it('has no reason to keep someone who is only in the repeated block', () => {
     expect(sign(plain, ZETA)).toBeNull();
@@ -397,6 +397,26 @@ describe('descriptionSign', () => {
     ).toBe('description-names-them');
   });
 
+  it.each([
+    'Starring:',
+    'Voices:',
+    "Tonight's stars",
+    'Calli',
+    // Often only the host's own words, but they could be about guests.
+    'Building a new roof today',
+  ])('keeps someone when "%s" is new above an ordinary list of links', (above) => {
+    const block = [
+      'Be kind',
+      'Support:',
+      'Kaela Kovalskia',
+      'Twitter: https://twitter.com/kaelakovalskia',
+    ];
+    const compared = weekly(10, () => block);
+    expect(sign(['A quiet story', ...block], KAELA, compared)).toBeNull();
+    expect(sign([above, ...block], KAELA, compared)).not.toBeNull();
+    expect(sign([above, 'A quiet story', ...block], KAELA, compared)).not.toBeNull();
+  });
+
   it('cannot tell when the heading above the names is a new one, even without a known word', () => {
     const lines = ['Look who is here', '', ...PROFILES];
     expect(sign(lines, ZETA)).not.toBeNull();
@@ -440,7 +460,7 @@ describe('descriptionSign', () => {
       expect(sign(['Week 99', ...block(99)], id, weekly(10, block))).not.toBeNull();
     }
     // Also when only the line above a real heading for links changes.
-    const above = (i: number) => [`Episode ${i} gang`, 'Links', ...PROFILES];
+    const above = (i: number) => [`Rule ${i}: be kind`, 'Links', ...PROFILES];
     expect(sign(['Week 99', ...above(99)], KAELA, weekly(10, above))).toBe('block-heading-changes');
   });
 
@@ -1152,7 +1172,7 @@ describe("the owner's list of videos", () => {
   });
 
   it('reads one id a line, with comments, blank lines and any line ends', () => {
-    const text = `\uFEFF# checked\r\n\r\n${ids[0]}\r\n  ${ids[1]}  # a note\n-_aaaaaaaaa\n`;
+    const text = `\uFEFF# checked\r\n\r\n${ids[0]}\r\n  ${ids[1]}  # a note\n-_aaaaaaaaa#note # more\n`;
     expect(parseVideoList(text)).toEqual([...ids, '-_aaaaaaaaa']);
   });
 
@@ -1160,6 +1180,7 @@ describe("the owner's list of videos", () => {
     ['nothing', '', 'no video in it'],
     ['only comments', '# aaaaaaaaaa1\n\n', 'no video in it'],
     ['a short id', `${ids[0]}\nshort`, 'line 2 is not a video id'],
+    ['a comment inside an id', 'aaaaa#aaaaa1', 'line 1 is not a video id'],
     ['an address', `https://youtu.be/${ids[0]}`, 'line 1 is not a video id'],
     ['two ids on a line', ids.join(' '), 'line 1 is not a video id'],
     ['an id and a talent', `${ids[0]} irys`, 'line 1 is not a video id'],
@@ -1259,6 +1280,26 @@ describe("the owner's list of videos", () => {
       ['a video without a real date', video(ids[0], { startedAt: 'later' }), SANA],
     ])('is no reason for %s', (_, row, talentId) => {
       expect(() => read(row, talentId)).toThrow('not a reason');
+    });
+
+    it('is never mixed with a removal for another reason', () => {
+      const rows = ids.map((id) => video(id));
+      const decisions = rows.map(({ id, title, startedAt, hostId }, i) => ({
+        ...{ streamId: id, title, startedAt, hostId, talentId: SANA, note: '' },
+        reason: i === 0 ? ('on-owner-list' as const) : ('removed' as const),
+      }));
+      const record = newRecord({
+        mode: 'preview',
+        complete: true,
+        target: 'target',
+        tables: 'tables',
+        createdAt: '',
+        transaction: null,
+        source: 'list.txt',
+        repairs: planMateRepairs(rows, decisions),
+        decisions,
+      });
+      expect(() => parseMateRecord(JSON.stringify(record), 'preview', 'target')).toThrow('mixes');
     });
 
     it('is no reason for her own video', () => {
