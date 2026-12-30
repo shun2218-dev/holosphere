@@ -24,6 +24,7 @@ import {
   decideFromList,
   descriptionSign,
   isSoundAnswer,
+  linkedVideoIds,
   listReport,
   type MateRecord,
   matesOn,
@@ -1050,6 +1051,35 @@ const decision = (streamId: string, talentId: string, reason: Decision['reason']
   note: '',
 });
 
+/** No description on YouTube linked to anything. */
+const LINKS = new Map(['v1', 'v2', 'v3'].map((id): [string, string[]] => [id, []]));
+
+describe('linkedVideoIds', () => {
+  it.each([
+    ['a short link', 'See https://youtu.be/aaaaaaaaaa1?si=share-code-1'],
+    ['a link after other settings', 'youtube.com/watch?app=desktop&v=aaaaaaaaaa1&t=5'],
+    ['a live one', 'https://www.youtube.com/live/aaaaaaaaaa1'],
+    ['a short', 'https://m.youtube.com/shorts/aaaaaaaaaa1'],
+    ['an embedded one', 'https://www.youtube-nocookie.com/embed/aaaaaaaaaa1'],
+    ['one inside a redirect', 'youtube.com/redirect?q=https%3A%2F%2Fyoutu.be%2Faaaaaaaaaa1'],
+    ['one in Japanese text', '本人の視点はこちらhttps://youtu.be/aaaaaaaaaa1です'],
+    ['the same one twice', 'youtu.be/aaaaaaaaaa1\nyoutu.be/aaaaaaaaaa1'],
+  ])('finds %s', (_, text) => {
+    expect(linkedVideoIds(text)).toEqual(['aaaaaaaaaa1']);
+  });
+
+  it('never takes a word of the text, or an address that is not of a video', () => {
+    const text = [
+      'description of holoCouncil',
+      'https://www.youtube.com/@somebody_01',
+      'https://www.youtube.com/channel/UCaaaaaaaaaaaaaaaaaaaaaa',
+      'https://youtu.be/much-too-long-for-an-id',
+      'https://example.com/watch?v=aaaaaaaaaa1',
+    ].join('\n');
+    expect(linkedVideoIds(text)).toEqual([]);
+  });
+});
+
 describe('the plan', () => {
   const FAUNA = 'ceres-fauna';
   const streams = [
@@ -1057,12 +1087,16 @@ describe('the plan', () => {
     stream('v2', [FAUNA, KRONII, 'mori-calliope', SANA]),
     stream('v3', [SANA, KRONII]),
   ];
-  const repairs = planMateRepairs(streams, [
-    decision('v1', SANA, 'removed'),
-    decision('v2', SANA, 'removed'),
-    decision('v2', FAUNA, 'removed'),
-    decision('v3', SANA, 'gemini-names-them'),
-  ]);
+  const repairs = planMateRepairs(
+    streams,
+    [
+      decision('v1', SANA, 'removed'),
+      decision('v2', SANA, 'removed'),
+      decision('v2', FAUNA, 'removed'),
+      decision('v3', SANA, 'gemini-names-them'),
+    ],
+    LINKS,
+  );
 
   it('decides only about the generation-mates of the host', () => {
     expect(
@@ -1107,11 +1141,27 @@ describe('the plan', () => {
 
   it('has only a fingerprint of the saved description', () => {
     const text = { ...streams[0], description: 'An invented text' };
-    const [repair] = planMateRepairs([text], [decision('v1', SANA, 'removed')]);
+    const [repair] = planMateRepairs([text], [decision('v1', SANA, 'removed')], LINKS);
     expect(JSON.stringify(repair)).not.toContain('invented');
     expect(compareWithNow([repair], [text]).changed).toEqual([]);
     for (const description of ['Sana joined me', '', null]) {
       expect(compareWithNow([repair], [{ ...text, description }]).changed).toEqual(['v1']);
+    }
+  });
+
+  it('sees a length that changed, appeared or went away (#663)', () => {
+    const planned = (durationMin?: number | null) =>
+      planMateRepairs([{ ...streams[0], durationMin }], [decision('v1', SANA, 'removed')], LINKS);
+    const changed = (before: number | null, after: number | null) =>
+      compareWithNow(planned(before), [{ ...streams[0], durationMin: after }]).changed;
+    expect([changed(90, 90), changed(null, null)]).toEqual([[], []]);
+    for (const [before, after] of [
+      [90, 91],
+      [90, null],
+      [null, 90],
+      [0, 90],
+    ]) {
+      expect(changed(before, after)).toEqual(['v1']);
     }
   });
 
@@ -1164,6 +1214,19 @@ describe('the plan', () => {
       expect(read(old, 'apply').transaction).toBe('42');
     });
 
+    it('is refused without a length, or with links that are not video ids (#663)', () => {
+      const [first, ...rest] = repairs;
+      for (const change of [
+        { durationMin: undefined },
+        { durationMin: '90' },
+        { linkedVideoIds: undefined },
+        { linkedVideoIds: ['not a video id'] },
+      ]) {
+        const edited = { repairs: [{ ...first, ...change }, ...rest] };
+        expect(() => read(edited)).toThrow('lacks the length or the linked videos');
+      }
+    });
+
     it('is refused without the start of a video, or with another one than was reviewed', () => {
       const [first, ...rest] = repairs;
       expect(first.startedAt).toBe('2023-01-31T20:00:00.000Z');
@@ -1199,7 +1262,7 @@ describe('the plan', () => {
     });
 
     it('is refused when its changes are not exactly the reviewed ones', () => {
-      const other = planMateRepairs(streams, [decision('v2', FAUNA, 'removed')]);
+      const other = planMateRepairs(streams, [decision('v2', FAUNA, 'removed')], LINKS);
       const wrong = [
         { decisions: [] },
         { decisions: undefined },
@@ -1226,7 +1289,9 @@ describe('the plan', () => {
 
     it('keeps the kind of a video that still has others', () => {
       const odd = { ...streams[1], kind: 'solo' as const };
-      expect(planMateRepairs([odd], [decision('v2', SANA, 'removed')])[0].after.kind).toBe('solo');
+      expect(planMateRepairs([odd], [decision('v2', SANA, 'removed')], LINKS)[0].after.kind).toBe(
+        'solo',
+      );
     });
   });
 });
@@ -1288,7 +1353,7 @@ describe("the owner's list of videos", () => {
     expect(new Set(result.decisions.map(({ reason }) => reason))).toEqual(
       new Set(['on-owner-list']),
     );
-    expect(planMateRepairs(streams, result.decisions)).toMatchObject([
+    expect(planMateRepairs(streams, result.decisions, LINKS)).toMatchObject([
       { removed: [SANA], after: { kind: 'collab', participantIds: [KRONII, 'irys'] } },
       { removed: [SANA], after: { kind: 'solo', participantIds: ['gigi-murin'] } },
     ]);
@@ -1327,7 +1392,7 @@ describe("the owner's list of videos", () => {
   it('says in the list to read that it is from the owner, and not from Gemini', () => {
     const streams = [video(ids[0])];
     const { decisions } = decideFromList(ids, streams);
-    const repairs = planMateRepairs(streams, decisions);
+    const repairs = planMateRepairs(streams, decisions, LINKS);
     const plan = { id: 'p', complete: true, decisions, repairs };
     const text = ownerList(plan, ROSTER, [], ['the rest']);
     expect(text).toContain('どれも: オーナーが確認した一覧にある');
@@ -1349,7 +1414,7 @@ describe("the owner's list of videos", () => {
         createdAt: '',
         transaction: null,
         source: 'list.txt',
-        repairs: planMateRepairs([row], decisions),
+        repairs: planMateRepairs([row], decisions, LINKS),
         decisions,
       });
       return parseMateRecord(JSON.stringify(record), 'preview', 'target');
@@ -1381,7 +1446,7 @@ describe("the owner's list of videos", () => {
         createdAt: '',
         transaction: null,
         source: 'list.txt',
-        repairs: planMateRepairs(rows, decisions),
+        repairs: planMateRepairs(rows, decisions, LINKS),
         decisions,
       });
       expect(() => parseMateRecord(JSON.stringify(record), 'preview', 'target')).toThrow('mixes');
@@ -1441,7 +1506,7 @@ describe('ownerList', () => {
       stream('v2', [SANA, FAUNA, KRONII, 'mori-calliope']),
       stream('v1', [SANA, KRONII]),
     ];
-    const repairs = planMateRepairs(streams, both);
+    const repairs = planMateRepairs(streams, both, LINKS);
     const text = ownerList({ id: 'p', complete: true, decisions: both, repairs }, ROSTER, []);
     expect(text).toContain('外す人（動画 2本、3件）');
     expect(text.match(/watch\?v=v2/g)).toHaveLength(1);
@@ -1453,7 +1518,7 @@ describe('ownerList', () => {
   });
 
   it('has the date in Japan, the link, the person and the counts, in plain text', () => {
-    const repairs = planMateRepairs([stream('v1', [SANA, KRONII])], decisions);
+    const repairs = planMateRepairs([stream('v1', [SANA, KRONII])], decisions, LINKS);
     const text = ownerList({ id: 'plan-1', complete: true, decisions, repairs }, ROSTER, ['about']);
     expect(text).toContain('計画の番号: plan-1');
     expect(text).toContain('日付: 2023-02-01');

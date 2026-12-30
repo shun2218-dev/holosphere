@@ -194,7 +194,7 @@ async function countOrPreview(options: Options, url: string): Promise<number> {
   // The same names, in the same form, as ingestion gives Gemini.
   const names = new Map(roster.map(({ id, name }) => [id, name]));
 
-  const { decisions, stopped } = await preview({
+  const { decisions, links, stopped } = await preview({
     streams,
     roster,
     ownVideos,
@@ -226,7 +226,7 @@ async function countOrPreview(options: Options, url: string): Promise<number> {
     transaction: null,
     source: null,
     window: windowOf(selection),
-    repairs: planMateRepairs(streams, decisions),
+    repairs: planMateRepairs(streams, decisions, links),
     decisions,
   });
   const label = complete ? 'plan' : 'PARTIAL-not-for-apply';
@@ -277,7 +277,8 @@ async function previewList(path: string, url: string, env: string): Promise<numb
     createdAt,
     transaction: null,
     source: path,
-    repairs: planMateRepairs(streams, decisions),
+    // YouTube isn't asked, and `--apply` doesn't use the rules for this plan.
+    repairs: planMateRepairs(streams, decisions, new Map()),
     decisions,
   });
   const planPath = fileName('plan', createdAt, 'json');
@@ -328,7 +329,8 @@ function journal(mode: 'apply' | 'revert', url: string, source: string, tables: 
 
 async function apply(options: Options, url: string): Promise<number> {
   const { plan, repairs } = approvedChanges(options, targetOf(url), readText);
-  console.log(`Plan number ${plan.id}: ${repairs.length} of ${plan.repairs.length} video(s).`);
+  // Without the number, which is only on the owner's list: see `applyHint`.
+  console.log(`The plan: ${repairs.length} of ${plan.repairs.length} video(s).`);
   const { path, saveFirst } = journal('apply', url, options.apply as string, plan.tables);
   const written = await withClient(url, (client) =>
     applyPlan(client, repairs, plan.tables, saveFirst, { checkOverlap: !isFromList(plan) }),
