@@ -9,6 +9,7 @@
     "analyticsDescription": "What's happening across hololive: this week's celebrations, videos picking up, milestones, how fast views are growing, and when streams start.",
     "talentDescription": "{name} ({affiliation}): their songs and originals, how fast their views are growing, standout videos, the games and topics they stream most, and who they stream with most.",
     "musicTitle": "Music",
+    "musicPageTitle": "Music",
     "musicDescription": "The Hololive music catalog: covers and original songs from across the roster, searchable by song or talent.",
     "songHubDescription": "“{name}” on HoloSphere: {videos} from {talents}, in posting order.",
     "talentMusicTitle": "{name} — Music",
