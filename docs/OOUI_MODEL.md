@@ -172,8 +172,9 @@ task, not an IA one. Recorded here so it is not mistaken for solved.
 
 **Decision: Branch has no collection view.** There are exactly three branches and the set is
 effectively fixed, so a collection view would be a page containing three links — navigation
-furniture, not a view of data. The only links to the three singles are in talents' own
-headers: the branch links on the Talent collection filter it instead.
+furniture, not a view of data. The links to the three singles are in the header's menu, on every
+page (#636), and in talents' own headers: the branch links on the Talent collection filter it
+instead.
 
 A Branch single view is a *scoped composition*: its members, in roster order, and the
 branch's total streams and airtime.
@@ -220,8 +221,9 @@ section when there are none.
 
 ## 4. Navigation graph
 
-Every arrow below can be followed in the shipped UI. The header also links every page to
-Home, `/music`, `/talents`, `/lives` and `/tags`. An object shown without a link to its own view
+Every arrow below can be followed in the shipped UI. The header and its menu also link
+every page to Home, `/music`, `/music/songs`, `/talents` and its two other views, `/lives` and its
+calendar, `/tags` and the three branches (#636). The footer has the four sections. An object shown without a link to its own view
 is a defect. Known gaps are listed after the rules.
 
 ```

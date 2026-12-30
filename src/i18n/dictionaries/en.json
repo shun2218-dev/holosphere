@@ -31,13 +31,18 @@
   "nav": {
     "home": "HoloSphere home",
     "music": "Music",
-    "language": "Language",
     "menu": "Menu",
     "main": "Primary",
     "breadcrumb": "Breadcrumb",
     "talents": "Talents",
     "lives": "Lives",
-    "tags": "Tags"
+    "tags": "Tags",
+    "songs": "All songs",
+    "activity": "Activity",
+    "collab": "Collaborations",
+    "calendar": "Calendar",
+    "branches": "Branches",
+    "closeMenu": "Close menu"
   },
   "home": {
     "heading": "Find songs on HoloSphere",

@@ -297,12 +297,12 @@ test.describe('Talent Detail — the frame (#385)', () => {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place);
   });
 
-  /** Leaves the talent page by the nav. Next keeps three pages, so it then drops that one. */
+  /** Leaves the talent page by the nav, or the footer for Tags (#636). Next keeps three pages, so it then drops that one. */
   const visitOthers = async (page: Page) => {
     const others = ['music', 'lives', 'tags'];
     for (const path of others) {
       await page
-        .locator(`header a[href="/en/${path}"]:visible`)
+        .locator(`:is(header, footer) a[href="/en/${path}"]:visible`)
         .first()
         .evaluate((link: HTMLElement) => link.click());
       await expect(page).toHaveURL(new RegExp(`/en/${path}$`));

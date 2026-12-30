@@ -10,12 +10,14 @@ export interface NavBrandProps {
   /** Accessible name for the link (defaults to English so the nav stands alone). */
   homeLabel?: string;
   className?: string;
+  /** The one in the menu, which always has room for the whole logo (#636). */
+  inMenu?: boolean;
 }
 
 /**
  * The HoloSphere brand lockup in the header — the {@link Logo} mark and wordmark
- * (the page's own `<h1>` remains the real heading). Shared by the live `SiteNav`
- * and the layout's `<Suspense>` fallback so the two header frames never drift.
+ * (the page's own `<h1>` remains the real heading). Shared by the live `SiteNav`,
+ * its menu and the layout's `<Suspense>` fallback so the header frames never drift.
  * `shrink-0` keeps it intact while other row items collapse on narrow viewports;
  * narrower than 360px it shows the mark only, so the nav links still fit (#439),
  * and `focus-box` keeps a 44px box to tap centred on the 28px mark (#521).
@@ -28,15 +30,16 @@ export function NavBrand({
   lang = DEFAULT_LOCALE,
   homeLabel = 'HoloSphere home',
   className,
+  inMenu = false,
 }: NavBrandProps) {
   return (
     <Link
       href={`/${lang}`}
       aria-label={homeLabel}
-      data-testid="nav-brand"
+      data-testid={inMenu ? 'menu-brand' : 'nav-brand'}
       className="focus-box flex before:rounded-label"
     >
-      <Logo markOnlyWhenNarrow className={cn('shrink-0 text-[18px]', className)} />
+      <Logo markOnlyWhenNarrow={!inMenu} className={cn('shrink-0 text-[18px]', className)} />
     </Link>
   );
 }

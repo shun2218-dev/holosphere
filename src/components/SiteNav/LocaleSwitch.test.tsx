@@ -4,25 +4,31 @@ import { describe, expect, it } from 'vitest';
 import { LocaleSwitch } from './LocaleSwitch';
 
 describe('LocaleSwitch', () => {
-  it('points each locale at the same path with its prefix swapped', () => {
-    render(<LocaleSwitch lang="en" pathname="/en/analytics" label="Language" withTestIds />);
-    expect(screen.getByTestId('lang-en')).toHaveAttribute('href', '/en/analytics');
-    expect(screen.getByTestId('lang-ja')).toHaveAttribute('href', '/ja/analytics');
+  it('links only to the other language, by its own name, at the same path', () => {
+    const { rerender } = render(<LocaleSwitch lang="en" pathname="/en/tags" />);
+    const japanese = screen.getByRole('link', { name: '日本語' });
+    expect(screen.getAllByRole('link')).toEqual([japanese]);
+    expect(japanese).toHaveAttribute('href', '/ja/tags');
+    expect(japanese).toHaveAttribute('lang', 'ja');
+    expect(japanese).toHaveAttribute('hreflang', 'ja');
+
+    rerender(<LocaleSwitch lang="ja" pathname="/ja" />);
+    const english = screen.getByRole('link', { name: 'English' });
+    expect(english).toHaveAttribute('href', '/en');
+    expect(english).toHaveAttribute('hreflang', 'en');
   });
 
-  it('marks the active locale with aria-current', () => {
-    render(<LocaleSwitch lang="ja" pathname="/ja" label="Language" withTestIds />);
-    expect(screen.getByTestId('lang-ja')).toHaveAttribute('aria-current', 'true');
-    expect(screen.getByTestId('lang-en')).not.toHaveAttribute('aria-current');
+  it('keeps the query', () => {
+    render(<LocaleSwitch lang="ja" pathname="/ja/talents" query="view=collab&talent=pekora" />);
+    expect(screen.getByRole('link')).toHaveAttribute(
+      'href',
+      '/en/talents?view=collab&talent=pekora',
+    );
   });
 
-  it('exposes an accessible group label', () => {
-    render(<LocaleSwitch lang="en" pathname="/en" label="Language" />);
-    expect(screen.getByRole('group', { name: 'Language' })).toBeInTheDocument();
-  });
-
-  it('omits test ids unless withTestIds is set', () => {
-    render(<LocaleSwitch lang="en" pathname="/en" label="Language" />);
-    expect(screen.queryByTestId('lang-en')).toBeNull();
+  it('never looks like the page you are on', () => {
+    render(<LocaleSwitch lang="ja" pathname="/ja" />);
+    expect(screen.getByRole('link')).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('link')).not.toHaveClass('underline');
   });
 });

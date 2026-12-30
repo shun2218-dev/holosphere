@@ -39,6 +39,10 @@ const LEFT_OUT: Record<string, { count: number; why: string }> = {
     count: 1,
     why: 'A redirect that renders nothing: `fallback={null}`.',
   },
+  'src/components/SiteNav/PageQuery.tsx': {
+    count: 1,
+    why: "Reads the page's query for the header and the footer; it renders nothing.",
+  },
   'src/components/SiteFooter/SiteFooter.tsx': {
     count: 1,
     why: "The footer's language switch, outside <main>; it shows real links, not a placeholder.",

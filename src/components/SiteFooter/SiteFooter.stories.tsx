@@ -16,8 +16,8 @@ const labelsOf = (dict: typeof ja): SiteFooterLabels => ({
   home: dict.nav.home,
   music: dict.nav.music,
   talents: dict.nav.talents,
+  lives: dict.nav.lives,
   tags: dict.nav.tags,
-  language: dict.nav.language,
 });
 
 const colorOf = (id: string) => TALENTS.find((talent) => talent.id === id)?.color ?? '';
@@ -41,7 +41,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The Japanese line, the three sections and the languages, the current one underlined. */
+/** The Japanese line, the four sections and the other language. */
 export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -54,10 +54,8 @@ export const Populated: Story = {
       'href',
       '/en/talents/achichi-mela',
     );
-    await expect(canvas.getByRole('link', { name: '日本語' })).toHaveAttribute(
-      'aria-current',
-      'true',
-    );
+    await expect(canvas.queryByRole('link', { name: '日本語' })).toBeNull();
+    await expect(canvas.getByTestId('footer-lives')).toHaveAttribute('href', '/ja/lives');
     // No box or background of its own, one rule above.
     const footer = canvas.getByTestId('site-footer');
     await expect(footer).toHaveStyle({ backgroundColor: 'rgba(0, 0, 0, 0)' });
@@ -83,7 +81,7 @@ export const OnATalentPage: Story = {
   parameters: { talentId: 'achichi-mela' },
 };
 
-/** The same on a phone: one column, the links on the left and the languages on the right. */
+/** The same on a phone: one column, the links on the left and the other language on the right. */
 export const OnAPhone: Story = {
   parameters: { talentId: 'achichi-mela' },
   globals: { viewport: { value: 'mobile2' } },
@@ -97,8 +95,8 @@ export const OnAPhone: Story = {
 };
 
 /**
- * The narrowest phone, in English (the longer labels): the languages move to their
- * own line rather than overlap the links, and nothing runs off the screen.
+ * The narrowest phone, in English (the longer labels): the other language moves to
+ * its own line rather than overlap the links, and nothing runs off the screen.
  */
 export const NarrowPhone: Story = {
   args: English.args,
@@ -108,12 +106,12 @@ export const NarrowPhone: Story = {
     const footer = canvas.getByTestId('site-footer');
     await expect(footer.scrollWidth).toBeLessThanOrEqual(footer.clientWidth);
     const tags = canvas.getByTestId('footer-tags').getBoundingClientRect();
-    const english = canvas.getByRole('link', { name: 'English' }).getBoundingClientRect();
+    const other = canvas.getByRole('link', { name: '日本語' }).getBoundingClientRect();
     const overlaps =
-      english.left < tags.right &&
-      english.right > tags.left &&
-      english.top < tags.bottom &&
-      english.bottom > tags.top;
+      other.left < tags.right &&
+      other.right > tags.left &&
+      other.top < tags.bottom &&
+      other.bottom > tags.top;
     await expect(overlaps).toBe(false);
   },
 };

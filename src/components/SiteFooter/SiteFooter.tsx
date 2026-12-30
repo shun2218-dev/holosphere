@@ -16,9 +16,8 @@ export interface SiteFooterLabels {
   home: string;
   music: string;
   talents: string;
+  lives: string;
   tags: string;
-  /** The language switch's name. */
-  language: string;
 }
 
 /** English, so the footer renders on its own (Storybook, tests). */
@@ -29,8 +28,8 @@ const DEFAULT_LABELS: SiteFooterLabels = {
   home: 'HoloSphere home',
   music: 'Music',
   talents: 'Talents',
+  lives: 'Lives',
   tags: 'Tags',
-  language: 'Language',
 };
 
 export interface SiteFooterProps {
@@ -48,8 +47,8 @@ const LINK =
 
 /**
  * The site's footer (#445, HU-footer boards), after every page's `<main>`: the logo,
- * the line that says the site is unofficial, the three sections and the language
- * switch. No box and no background of its own, so a talent's page keeps its colour
+ * the line that says the site is unofficial, the four sections and the other
+ * language. It is how anyone without JavaScript reaches every section (#636). No box and no background of its own, so a talent's page keeps its colour
  * to the bottom; one rule above it. On a phone it is one column, and at 320px the
  * language switch moves to its own line rather than overlap the links.
  *
@@ -67,9 +66,9 @@ export function SiteFooter({
   const links = [
     { id: 'music', href: `/${lang}/music`, label: labels.music },
     { id: 'talents', href: `/${lang}/talents`, label: labels.talents },
+    { id: 'lives', href: `/${lang}/lives`, label: labels.lives },
     { id: 'tags', href: `/${lang}/tags`, label: labels.tags },
   ];
-  const switchProps = { lang, label: labels.language };
   return (
     <footer data-testid="site-footer" className="mt-10 border-line border-t md:mt-12">
       <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-4 px-5 pt-7 pb-10 md:flex-row md:items-start md:justify-between md:gap-10 md:px-10 md:pt-8 md:pb-12">
@@ -88,8 +87,8 @@ export function SiteFooter({
             {labels.disclaimer}
           </p>
         </div>
-        {/* The links on the left, the languages on the right; the languages wrap to
-            their own line when there is no room. */}
+        {/* The links on the left, the other language on the right; it wraps to
+            its own line when there is no room. */}
         <div className="flex flex-wrap items-center justify-between gap-x-7 md:shrink-0 md:justify-end md:pt-0.5">
           <nav aria-label={labels.linksAria}>
             <ul className="flex items-center gap-5 md:gap-7">
@@ -107,10 +106,10 @@ export function SiteFooter({
             </ul>
           </nav>
           {pathname !== undefined ? (
-            <FooterLocaleSwitchAt {...switchProps} pathname={pathname} />
+            <FooterLocaleSwitchAt lang={lang} pathname={pathname} />
           ) : (
-            <Suspense fallback={<FooterLocaleSwitchAt {...switchProps} pathname={`/${lang}`} />}>
-              <LiveFooterLocaleSwitch {...switchProps} />
+            <Suspense fallback={<FooterLocaleSwitchAt lang={lang} pathname={`/${lang}`} />}>
+              <LiveFooterLocaleSwitch lang={lang} />
             </Suspense>
           )}
         </div>
