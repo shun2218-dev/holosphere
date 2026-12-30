@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { LIVES } from '@/data/lives';
 
 import { everyoneIn, filterLives, type Live, type LiveStop } from './live';
-import { buildTalentLives, listLives } from './talent-lives';
+import { buildBranchLives, buildTalentLives, listLives } from './talent-lives';
 
 const TODAY = '2026-12-28';
 
@@ -154,5 +154,44 @@ describe('listLives', () => {
         ...past,
       ]);
     }
+  });
+});
+
+describe('buildBranchLives (#651)', () => {
+  const inBranch =
+    (...ids: string[]) =>
+    (id: string) =>
+      ids.includes(id);
+
+  it('has only the lives with someone from the branch, soonest first, with only them', () => {
+    const lives = buildBranchLives(
+      [
+        live('later', '2027-03-12', { performers: ['miko', 'watame', 'risu'] }),
+        live('guest', '2027-01-09', { performers: ['miko'], guests: ['risu'] }),
+        live('nobody', '2027-01-01', { performers: ['miko', { name: { ja: '客', en: 'Guest' } }] }),
+        live('past', '2026-12-27', { performers: ['risu'] }),
+      ],
+      inBranch('watame', 'risu'),
+      TODAY,
+    );
+    expect(lives.map(({ live: { slug }, talentIds }) => [slug, talentIds])).toEqual([
+      ['guest', ['risu']],
+      ['later', ['watame', 'risu']],
+    ]);
+  });
+
+  it('keeps a live on its last day in Japan, and drops it the day after', () => {
+    const two = [live('two', '2026-12-28', { endDate: '2026-12-29' })];
+    expect(buildBranchLives(two, inBranch('watame'), '2026-12-29')).toHaveLength(1);
+    expect(buildBranchLives(two, inBranch('watame'), '2026-12-30')).toEqual([]);
+  });
+
+  it('has only the stops of a tour that any of them joined', () => {
+    // Watame was only in Tokyo, which is over.
+    expect(buildBranchLives([tour], inBranch('watame'), TODAY)).toEqual([]);
+    const [both] = buildBranchLives([tour], inBranch('watame', 'miko'), TODAY);
+    expect(both.cities?.map(({ ja }) => ja)).toEqual(['東京', '福岡']);
+    const [own] = buildBranchLives([tour], inBranch('nene', 'watame'), TODAY);
+    expect(own.cities).toBeNull();
   });
 });

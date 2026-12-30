@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
+import { BranchSwitch } from '@/components/BranchSwitch/BranchSwitch';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
@@ -155,7 +156,8 @@ export const TitleAndIntro: Story = {
 export const WithAWayBack: Story = {
   args: {
     title: 'hololive EN',
-    views: undefined,
+    // A branch's page (#651) has text links there, not a `ViewSwitch`.
+    views: <BranchSwitch current="EN" locale="ja" label={ja.branch.switchAria} />,
     back: (
       <Breadcrumb
         href="/ja/talents"

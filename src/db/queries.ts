@@ -5,6 +5,7 @@ import {
   arrayContains,
   arrayOverlaps,
   asc,
+  count,
   desc,
   eq,
   inArray,
@@ -13,12 +14,14 @@ import {
   not,
   notInArray,
   or,
+  sum,
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { cacheLife, cacheTag } from 'next/cache';
 
 import { ROSTER_ORDER } from '@/data/roster-order';
 import { isOwnVideo } from '@/data/shared-channel';
+import type { HostTotals } from '@/domain/branch/branch-view';
 import { buildCollabShare, type CollabShare } from '@/domain/collab/collab-share';
 import {
   COLLAB_EGOS_KEY,
@@ -530,6 +533,27 @@ export async function getAirtimeTotals(): Promise<AirtimeTotalsView> {
     where: eq(analyticsSnapshots.key, 'airtime_leaderboard'),
   });
   return toAirtimeTotals(row);
+}
+
+/**
+ * How much each talent hosted, for the branch pages' totals (#651): two numbers per host,
+ * added up by the database, instead of every stream. Not {@link getAirtimeTotals}: that has
+ * a video of both owners of a shared channel under each of them (#532), so its rows can't
+ * be added up.
+ */
+export async function getHostTotals(): Promise<HostTotals[]> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(STREAMS_TAG);
+
+  return db
+    .select({
+      hostId: streams.hostId,
+      streamCount: count(),
+      liveMinutes: sum(streams.durationMin).mapWith(Number),
+    })
+    .from(streams)
+    .groupBy(streams.hostId);
 }
 
 /**

@@ -409,8 +409,8 @@ Known limits, not fixed by #393:
   oldest in-window readings can again be cut.
 
 Still reading the whole table, deliberately: `/tags/{tag}` and `/talents?view=collab` (the
-orbit graph) at request time, and `/branches/{branch}`, which is prerendered, when it is
-built or refreshed. Those are their own problem, not this one.
+orbit graph) at request time. Those are their own problem, not this one. `/branches/{branch}`
+reads one sum per host instead (`getHostTotals`, #651).
 
 ### 4.6 Build-time guarantee
 

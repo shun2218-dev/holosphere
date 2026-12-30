@@ -1,11 +1,41 @@
-import { branchOf, compareTalents, type RosterOrder } from '../talent/talent-directory';
-import type { BranchId, Stream, Talent } from '../types';
+import { isInGroup } from '@/data/talent-groups';
+
+import {
+  branchOf,
+  compareByDebut,
+  compareTalents,
+  groupDebutSpan,
+  type RosterOrder,
+} from '../talent/talent-directory';
+import {
+  type BranchId,
+  GENERATION_BRANCH,
+  GENERATIONS,
+  type GenerationId,
+  type Talent,
+} from '../types';
 
 /** One member of a branch, in the order the roster presents them. */
 export interface BranchMember {
   talentId: string;
   /** Their place in the order. For the label, use `talentAffiliationLabel` (#654). */
   generation: Talent['generation'];
+}
+
+/** What one talent hosted, each video under one host only. */
+export interface HostTotals {
+  hostId: string;
+  streamCount: number;
+  liveMinutes: number;
+}
+
+/** One group of a branch, for 「グループ」 on its page (#651). */
+export interface BranchGroup {
+  id: GenerationId;
+  /** The year its first member debuted, whether or not they are still active. */
+  year: string;
+  /** Its active members, by debut, then roster file. */
+  members: Talent[];
 }
 
 export interface BranchView {
@@ -31,8 +61,8 @@ export interface BranchView {
  *
  * A branch is a **scoped composition**, not a new aggregate — membership comes
  * from `branchOf` (the same derivation the directory uses, so the two can never
- * disagree about who belongs where) and the activity figures are a filter over
- * the cached stream slice.
+ * disagree about who belongs where) and the activity figures are a sum over
+ * each host's totals.
  *
  * **Ordering is load-bearing.** Members come back in roster order — the same
  * `compareTalents` the directory sorts by (generation, debut, roster file) — and
@@ -49,7 +79,7 @@ export interface BranchView {
  */
 export function buildBranchView(
   talents: readonly Talent[],
-  streams: readonly Stream[],
+  totals: readonly HostTotals[],
   branch: BranchId,
   rosterOrder: RosterOrder,
   endedIds: ReadonlySet<string>,
@@ -64,11 +94,33 @@ export function buildBranchView(
   const memberIds = new Set(everyone.map((member) => member.talentId));
   let streamCount = 0;
   let liveMinutes = 0;
-  for (const stream of streams) {
-    if (!memberIds.has(stream.hostId)) continue;
-    streamCount += 1;
-    liveMinutes += stream.durationMin;
+  for (const host of totals) {
+    if (!memberIds.has(host.hostId)) continue;
+    streamCount += host.streamCount;
+    liveMinutes += host.liveMinutes;
   }
 
   return { branch, members, ended, streamCount, liveMinutes };
+}
+
+/**
+ * The branch's groups in roster order, each with its active members. Someone in two groups
+ * is in both (#654), so never add the lists up. A group with nobody active is left out, as
+ * it is from the count in the page's sentence (`buildBranchSummary`).
+ */
+export function buildBranchGroups(
+  talents: readonly Talent[],
+  branch: BranchId,
+  rosterOrder: RosterOrder,
+  endedIds: ReadonlySet<string>,
+): BranchGroup[] {
+  return GENERATIONS.filter((id) => GENERATION_BRANCH[id] === branch).flatMap((id) => {
+    const everyone = talents.filter((talent) => isInGroup(talent, id));
+    const members = everyone
+      .filter((talent) => !endedIds.has(talent.id))
+      .sort((a, b) => compareByDebut(a, b, rosterOrder));
+    const debut = groupDebutSpan(everyone);
+    if (members.length === 0 || !debut) return [];
+    return [{ id, year: debut.from.slice(0, 4), members }];
+  });
 }

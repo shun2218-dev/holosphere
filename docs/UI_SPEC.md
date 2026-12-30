@@ -114,7 +114,10 @@ phone), and at the same heights on every page.
   the heading below. Activity's text stays 1080px wide, and the entrance to the collabs keeps
   its two columns, both below the row.
 - **`/lives`** has icons. Its filters fit one row at 390px (15px text, 16px apart).
-- **`/tags`, `/tags/{tag}` and `/branches/{branch}`** have the row without a switch.
+- **`/tags` and `/tags/{tag}`** have the row without a switch.
+- **`/branches/{branch}`** has `BranchSwitch` there: JP / EN / ID as plain links, the one shown
+  underlined (#651). It isn't a `ViewSwitch`, because the three are pages, not views of one thing.
+  It has no numbers, which would compare the branches.
 - `e2e/list-pages.spec.ts` checks the heights, the widths, the one `<h1>` and that no heading
   level is skipped, that nothing in the row moves while the page streams in or the font loads, that
   the title and its switch fit one row at 320px in both languages (but `/talents`), and that no
@@ -212,9 +215,9 @@ Every branch number counts **active members only**: the people in its own sectio
 never the last one. That holds for the branch's heading, its filter tab (and 「すべて」,
 their sum) and its branch page (`/branches/[branch]`), so all three say the same
 number (#429). The last section has its own heading and number. The branch page lists
-the same people in a separate card after the members, headed 「卒業・活動終了」 with
-its count, and its head count leaves them out; its stream and airtime totals still
-include them, as part of the branch's history. When a search matches only people in
+the same people under a heading of their own, 「卒業・活動終了」, and its head count (in the
+sentence under the title) leaves them out; its totals still include them, as part of the
+branch's history. When a search matches only people in
 the last section, every tab says 0, so a note by the tabs says how many are in the
 last section. The collab picker (`?view=collab`) is the exception: its branch tabs
 count everyone it shows, graduates included, because graduates can be chosen there
@@ -315,6 +318,28 @@ params is under `<Suspense>`, so the prerendered part has the names of the views
 not their links. The links replace the names when they stream in, so a prerendered
 link would lose keyboard focus. The names look the same, can't be focused and are
 hidden from screen readers. The content waits as on every page (§1.7).
+
+### 1.2.1 A branch's page (#651)
+
+Approved by the owner on 2026-12-30. No boxes: each section has a short name, a note in 14px
+and a list with thin lines. From the top:
+
+1. The title row with `BranchSwitch`, the sentence, then links down to ライブ, 歌 and 記念日.
+2. **グループ:** the year, the group's name (to `/talents?group=`) and its active members, five
+   アバター in a row, 132px on a PC. The groups are in roster order and the year is the first debut
+   of anyone who was ever in it. Fubuki is in both groups and counted once (#654).
+3. **ライブ:** the next three with someone from the branch, in the rows of `/lives` (`LiveFaceRow`).
+   The faces and 「ほかN人」 are only the branch's people.
+4. **歌:** the newest of what `/music?branch=` lists, six on a PC and four on a phone, without views.
+5. **誕生日・記念日** of active members within 30 days, by date.
+6. **卒業・活動終了**, then the branch's totals, small, with the note of §1.5.
+
+- A section with nothing in it isn't shown, and neither is its link.
+- Below 1024px the members are under the group's name. Under an アバター, a name breaks at a space or
+  「・」 first, and its last two letters stay together, so no line is a single letter
+  (`BranchPeople`; a story checks every name at 320px in both languages).
+- "Today" is the day in Japan when the page is opened, so a live that has ended doesn't stay.
+- On `/talents`, a branch's heading (「JP 43人」) leads here. The tabs still filter.
 
 ### 1.3 Official penlight colours
 
@@ -578,7 +603,8 @@ These show nothing, on purpose:
 | `CrossBranchCovers` | With one branch, it would repeat the list of videos above it (#176) |
 | `TalentLives` | Most lives aren't a talent's own, so 「まだありません」 would read as something they lack. Its link in the table of contents goes too (#505) |
 | `SongLives` | Only lives with a confirmed setlist are known, so nobody can say that a song was never sung (#505) |
-| `BranchMembers` | No card for people who don't exist, such as a branch's graduates (#429) |
+| `BranchLives`, `BranchSongs`, `BranchCelebrations` | The owner wants no empty section on a branch's page. Their links under its sentence go too (#651) |
+| `BranchGroups`, `BranchToc` | The page says when a branch has nobody; links to nowhere |
 | `TalentSection` | A filter empties many at once. The page says so when nobody is left (§1.2) |
 | `TalentMatches` | Most searches are for a song, and the list of videos says when it is empty |
 | `LiveCalendar`, a month on a PC | The dimmed month shows it. The words are there on a phone and for screen readers |

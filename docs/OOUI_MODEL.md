@@ -173,11 +173,12 @@ task, not an IA one. Recorded here so it is not mistaken for solved.
 **Decision: Branch has no collection view.** There are exactly three branches and the set is
 effectively fixed, so a collection view would be a page containing three links — navigation
 furniture, not a view of data. The links to the three singles are in the header's menu, on every
-page (#636), and in talents' own headers: the branch links on the Talent collection filter it
-instead.
+page (#636), in talents' own headers, and in each branch's title row (JP / EN / ID, #651). On the
+Talent collection, a branch's heading links to it, while the tabs filter the collection.
 
-A Branch single view is a *scoped composition*: its members, in roster order, and the
-branch's total streams and airtime.
+A Branch single view is a *scoped composition* (#651): its groups with their active members in
+roster order, the next lives, the newest songs, the birthdays and anniversaries to come, the
+people who graduated, and the branch's total streams and airtime.
 
 ### 3.5 Tag
 

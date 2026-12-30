@@ -89,6 +89,25 @@ export const SquareSmall: Story = {
   },
 };
 
+/** A square as wide as its column, on a branch's page. */
+export const SquareFill: Story = {
+  args: { size: 'squareFill' },
+  decorators: [
+    (Story) => (
+      <div style={{ width: 132 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const avatar = within(canvasElement).getByTestId('talent-avatar');
+    const box = avatar.getBoundingClientRect();
+    await expect(box.width).toBe(132);
+    await expect(box.height).toBe(132);
+    await expect(getComputedStyle(avatar).borderRadius).toBe('0px');
+  },
+};
+
 /** 3:4 and as wide as its column: the wall of a fes. on `/lives`. */
 export const Wall: Story = {
   args: { size: 'wall' },
