@@ -339,7 +339,8 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
 - **The menu** (`SiteMenu`) is the whole site, in a drawer from the right: 360px wide from `md`,
   else 312px or 80% of the window, as high as the window. Its links are in `site-menu.ts`: a new
   page or view people should find goes there. In order: 楽曲 (曲の一覧), タレント (アクティビティ,
-  コラボ), ライブ (カレンダー), タグ, the branches, and the other language at the bottom.
+  コラボ), ライブ (カレンダー), タグ, the branches, and the other language at the bottom. The sections
+  are 22px, what is under them 16px (#643).
 - It is opaque (`--hs-menu`, `#0b2263`) with the site's own colours, also over a talent's page.
   The rest of the window is darkened (`rgb(4 8 24 / 0.6)`).
 - The drawer has a logo of its own at its top left, in one row with the ×. The header's logo stays
@@ -457,7 +458,7 @@ one of the forms it can find; the rest, and text outside the dictionary, need a 
 | 歌枠 | 歌枠ライブ | 「ライブ」 is another page |
 | 高評価 | いいね | YouTube's own word |
 | 大台 | マイルストーン | One word |
-| 支部 | ブランチ | The word fans use |
+| ブランチ (JP, EN and ID) | 支部, グループ (fine for generations and units: 「3グループ」) | The owner's choice (#642). 「GROUP」 is a kind of live |
 | 本 for videos and streams, 回 for collabs, 回 or 回再生 for views | 5配信, 53 バージョン, 回視聴 | §3.8 |
 | 配信・動画の数, 配信・動画53本, 自分の配信・動画 (the name of a count) | 配信数, 53本の配信, 動画数 | The count has uploads in it too (#555) |
 | 絞り込む, 絞り込みを外す | 絞る, 絞り込みを解除, フィルタ | One word for one action |

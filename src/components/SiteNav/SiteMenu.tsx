@@ -53,7 +53,7 @@ function Under({
   className: string;
 }) {
   return (
-    <ul aria-labelledby={labelledBy} className={cn('flex flex-wrap md:gap-x-6', className)}>
+    <ul aria-labelledby={labelledBy} className={cn('flex flex-wrap', className)}>
       {links.map((link) => (
         <li key={link.href}>
           <Link
@@ -61,7 +61,7 @@ function Under({
             aria-current={link.href === here ? 'page' : undefined}
             className={cn(
               LINK,
-              'flex min-h-11 items-center whitespace-nowrap text-[15px] md:min-h-9',
+              'flex min-h-11 items-center whitespace-nowrap text-base md:min-h-9',
               link.href === here && HERE,
             )}
           >
@@ -157,7 +157,7 @@ export function SiteMenu({
                   {section.label}
                 </Link>
                 {section.under.length > 0 ? (
-                  <Under links={section.under} here={here} className="gap-x-5" />
+                  <Under links={section.under} here={here} className="gap-x-5 md:gap-x-6" />
                 ) : null}
               </li>
             ))}
@@ -169,7 +169,8 @@ export function SiteMenu({
                 links={menuBranches(lang)}
                 here={here}
                 labelledBy={branchesId}
-                className="gap-x-3.5"
+                // Close enough for one line from a 390px phone up.
+                className="gap-x-2.5 md:gap-x-4.5"
               />
             </li>
           </ul>

@@ -174,6 +174,8 @@ export const Open: Story = {
     const found = await openMenu(canvasElement);
     const { canvas, dialog, menu, button } = found;
     await fits(found, 360);
+    await expect(menu.getByRole('link', { name: '楽曲' })).toHaveStyle({ fontSize: '22px' });
+    await expect(menu.getByRole('link', { name: 'コラボ' })).toHaveStyle({ fontSize: '16px' });
     await expect(menu.getAllByRole('link').map((it) => it.textContent)).toEqual([
       'HoloSphere',
       '楽曲',

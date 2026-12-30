@@ -26,6 +26,7 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 - **The language switch** shows only the other language, with a globe, and no longer looks like the page
   you are on. It keeps the view and the filters. タグ moved from the header into the menu (#636).
+- **The Japanese site** says 「ブランチ」 again instead of 「支部」 for JP, EN and ID (#642).
 - **The pager** no longer shows a dim icon where there is no page to go to: the first page has no "<"
   and the last page has no ">". Both ends now have three numbers, such as "1 … 98 99 100" (#639).
 - **`repair-phantom-mates.ts --apply`** needs `--number`, the number printed on the list that was read,
