@@ -84,6 +84,31 @@ analytics specs. They are not negotiable; a component that violates one is wrong
 - The address gets the hash, and the keyboard goes on from the section, with no ring
   around it.
 
+### 1.0.1 The top of a list page (#641)
+
+Every list page starts the same way: a row with the title, then the search, the filters and
+the list. All are as wide as the page (40px from the window's edges at 1280px, 20px on a
+phone), and at the same heights on every page.
+
+- **`PageHeader`** is the row: the page's only `<h1>` (56px on 68, 34 on 46 on a phone), a
+  small count of what the title names (`PageCount`) when the page has one, and the view
+  switch at the right end. The switch goes to a second row when it doesn't fit. A page that
+  is inside a list has its `Breadcrumb` in the space above the title, so the title doesn't
+  move. A line of introduction can go under the row.
+- **`ViewSwitch`** is the only view switch: a 46px square frame with the chosen view filled in
+  the accent. Each view is a link with its own address, as a word or as an icon with a name.
+  The views of an object share its title: the switch says which one is shown.
+- The spaces and widths are in `list-page.ts`. Don't set them on a page.
+- **`/music`** has the count of videos beside the title. After a search it is in the heading of
+  the results instead, because the song that was found comes first. `/music/songs` counts songs.
+- **`/talents`** has 一覧, アクティビティ and コラボ, in that order. A unit (`?group=`) has its name as
+  the heading below. Activity's text stays 1080px wide, and the entrance to the collabs keeps
+  its two columns, both below the row.
+- **`/lives`** has icons. Its filters fit one row at 390px (15px text, 16px apart).
+- **`/tags`, `/tags/{tag}` and `/branches/{branch}`** have the row without a switch.
+- `e2e/list-pages.spec.ts` checks the heights, the widths, the one `<h1>`, and that nothing in
+  the row moves while the page streams in.
+
 ### 1.1 A talent's colours
 
 The talent page, its music view and the page of a solo live (`/lives/[slug]`, #504)
@@ -124,7 +149,9 @@ change, never the type, layout or logo.
 ### 1.2 The talent list and its pictures
 
 `/talents` shows one picture per talent: six in a row from 1024px (3:4), four from
-640px (3:4) and three below that (square). The page is at most 1280px wide, because
+640px (3:4) and three below that (square). From 768px they are as wide as the search
+field, and a name starts where its アバター does; on a phone they reach the screen's edges
+(#641). The page is at most 1280px wide, because
 wider pictures would look blurry. Names are in the talents' own colours, made
 lighter until they have at least 4.5:1 on the lightest the `Backdrop` can be
 (`talentNameColor`). The rest of the page keeps the site's colours.
@@ -301,8 +328,8 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
   ✓**, on every page, so it doesn't depend on colour. One exception, decided by the owner
   on 2026-12-27: the unit filter on `/talents?group=` has the accent and an ×, and no ✓.
   The × already marks it as chosen, and it isn't one choice among several.
-- Text that only narrows a list or switches a view can stay plain text with an
-  underline, the chosen one in the accent (`/lives`, the branches).
+- Text that only narrows a list can stay plain text with an underline, the chosen one in the
+  accent (`/lives`, the branches). Views are switched with `ViewSwitch` (§1.0.1).
 - Every icon the site draws is in `Icon` and in the UI/Icon story, never an `<svg>` or a
   text symbol inside a component (#526). A link's words end with → (`arrow-right`), and a
   count that is a link has › on its right (`caret-right`).
@@ -743,8 +770,8 @@ nothing to show for the chosen numbers.
 The talent page uses the same chart with all ten categories, their own colours and no
 outline (their contrast is #306). The buttons, layout, slider and translations are shared.
 
-**A tag's page** (`/tags/{tag}`) links back to `/tags`. `#tag` is large, and the newest
-video's picture is the backdrop, as on `/music`.
+**A tag's page** (`/tags/{tag}`) links back to `/tags`. `#tag` is the title, as on
+every list page (§1.0.1), and the newest video's picture is the backdrop, as on `/music`.
 
 - **Videos:** the newest 27. The first three are large (or a 2×2 for four videos, two
   columns for two, and the text beside the picture from `sm` for one). The rest are rows
@@ -753,7 +780,8 @@ video's picture is the backdrop, as on `/music`.
   end of the last row are fine. With 27 videos, 24 follow the large ones, which fills
   both three and four columns. The first two pictures load early and the rest are
   lazy. Below `sm`, the large ones start with `sddefault` and the small ones with
-  `mqdefault`. An unknown length shows as "—". The large pictures reach the edges, so
+  `mqdefault`. An unknown length shows as "—". The large pictures are as wide as the
+  page's other parts from `md`, and reach the screen's edges on a phone. They touch, so
   the focus ring goes over them, with a dark line inside it for light pictures.
 - **Heading:** the number of streams with the tag, and of everyone who hosted one
   ("hosts", 「配信者」), in the roster or not. Both count every stream, not only the 27.

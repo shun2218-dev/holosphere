@@ -264,7 +264,8 @@ Rules the graph implies:
    toggle, a facet chip), it keeps that meaning — and a separate, explicit affordance
    navigates to the object.
 3. **Every single view names its parent collection** through a shared `Breadcrumb`, so "back"
-   returns to the list the visitor came from.
+   returns to the list the visitor came from. Views of one collection, such as `/music` and
+   `/music/songs`, are joined by `ViewSwitch` instead (#641).
 4. **Cross-object arrows are symmetric.** If a Talent links to its Songs, the Song hub links
    back to its singers.
 
