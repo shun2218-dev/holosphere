@@ -11,6 +11,11 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Added
+
+- **「本日開催」** ("Today") is beside the date of a live on a day with a show: on `/lives`, on a talent's
+  and a branch's page, and on the live's own page. A tour has it only on the days of its stops (#660).
+
 ### Changed
 
 - **A branch's page** is new (#651): its groups with the year each one started and its active members,

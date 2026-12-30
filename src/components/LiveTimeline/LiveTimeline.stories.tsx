@@ -88,6 +88,62 @@ export const Populated: Story = {
   },
 };
 
+/** Two shows today (#660), a row and a fes., and one that is still to come without a mark. */
+export const Today: Story = {
+  args: {
+    upcoming: [
+      live({
+        slug: 'today-fes',
+        title: 'hololive 8th fes. Brand-New Fanfare',
+        isFes: true,
+        date: '03.12–14',
+        startDate: '2027-03-12',
+        mark: '本日開催',
+        venue: '幕張メッセ',
+        people: everyone,
+        headCount: 52,
+      }),
+      live({
+        slug: 'today',
+        title: 'hololive RECORDS MUSIC STAGE 2027',
+        date: '03.13–14',
+        startDate: '2027-03-13',
+        mark: '本日開催',
+        people: everyone.slice(0, 7),
+      }),
+      live({
+        slug: 'later',
+        title: 'Midnight Grand Orchestra 2nd LIVE',
+        date: '04.11',
+        startDate: '2027-04-11',
+      }),
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    for (const slug of ['today-fes', 'today']) {
+      await expect(within(canvas.getByTestId(`live-${slug}`)).getByText('本日開催')).toBeVisible();
+    }
+    await expect(within(canvas.getByTestId('live-later')).queryByTestId('today-mark')).toBeNull();
+    const root = canvasElement.ownerDocument.documentElement;
+    await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+  },
+};
+
+/** The same in English, on a phone. */
+export const TodayOnAPhone: Story = {
+  args: {
+    labels: en.lives,
+    upcoming: Today.args?.upcoming?.map((one) => ({ ...one, mark: one.mark && 'Today' })),
+  },
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getAllByText('Today')).toHaveLength(2);
+    const root = canvasElement.ownerDocument.documentElement;
+    await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+  },
+};
+
 /** What's still to come is first. The year is over the first date, and where it changes. */
 export const Upcoming: Story = {
   args: {

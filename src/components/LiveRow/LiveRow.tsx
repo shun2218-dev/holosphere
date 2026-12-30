@@ -13,6 +13,8 @@ export interface LiveRowData {
   date: string;
   /** The first of those days, `YYYY-MM-DD`. */
   startDate: string;
+  /** 「本日開催」, on a day with a show (#660). */
+  mark?: string | null;
 }
 
 /** The type of a row's title and its date. */
@@ -34,22 +36,48 @@ export function LiveTitleLink({ href, title }: Pick<LiveRowData, 'href' | 'title
   );
 }
 
-/** The days, with the year over them (before them on a phone) when there is one. */
+/**
+ * The days, with the year over them (before them on a phone) when there is one. The mark
+ * goes under them, and after them on a phone.
+ */
 export function LiveDate({
   startDate,
   date,
+  mark,
   year,
   className,
-}: Pick<LiveRowData, 'startDate' | 'date'> & { year?: string; className: string }) {
+}: Pick<LiveRowData, 'startDate' | 'date' | 'mark'> & { year?: string; className: string }) {
   return (
-    <time dateTime={startDate} className={cn('font-light tabular-nums', className)}>
-      {year ? (
-        <span className="text-[13px] text-muted max-md:mr-2 md:block md:leading-tight">
-          {year}{' '}
-        </span>
-      ) : null}
-      {date}
-    </time>
+    <div className={className}>
+      <time dateTime={startDate} className="font-light tabular-nums md:block">
+        {year ? (
+          <span className="text-[13px] text-muted max-md:mr-2 md:block md:leading-tight">
+            {year}{' '}
+          </span>
+        ) : null}
+        {date}
+      </time>
+      {mark ? <TodayMark className="md:mt-1">{mark}</TodayMark> : null}
+    </div>
+  );
+}
+
+/**
+ * 「本日開催」 after a date: in words, so that nobody needs the colour (#660). As with the
+ * badge of {@link LiveRow}, the gap is all in the space, which goes away at a line's end.
+ */
+export function TodayMark({ className, children }: { className?: string; children: string }) {
+  return (
+    <>
+      <span className="[word-spacing:6px]"> </span>
+      <Badge
+        tone="accent"
+        className={cn('whitespace-nowrap align-[1px]', className)}
+        data-testid="today-mark"
+      >
+        {children}
+      </Badge>
+    </>
   );
 }
 
@@ -87,6 +115,7 @@ export function LiveRow({ live, year, place, badge, heading: Heading, children }
         <LiveDate
           startDate={live.startDate}
           date={live.date}
+          mark={live.mark}
           year={year}
           className={LIVE_ROW_DATE}
         />

@@ -258,7 +258,7 @@ async function BranchContent({ branch, locale }: BranchProps) {
   const lives = buildBranchLives(LIVES, isInBranch, today)
     .slice(0, LIVES_SHOWN)
     .map((live) => ({
-      ...liveRow(live, locale, dict.lives.nameJoin),
+      ...liveRow(live, locale, dict.lives, today),
       isFes: false,
       people: live.talentIds.map(livePersonOf),
       headCount: live.talentIds.length,

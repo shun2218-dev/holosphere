@@ -35,6 +35,10 @@ const LEFT_OUT: Record<string, { count: number; why: string }> = {
     count: 2,
     why: 'The commit signal (renders nothing) and the nav, both outside <main>.',
   },
+  'src/app/[lang]/lives/[slug]/page.tsx': {
+    count: 1,
+    why: '「本日開催」 (#660), which most days aren’t: a placeholder would come and go for nothing.',
+  },
   'src/app/[lang]/music/talents/[talentId]/page.tsx': {
     count: 1,
     why: 'A redirect that renders nothing: `fallback={null}`.',

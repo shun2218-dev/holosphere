@@ -23,7 +23,7 @@ export interface CalendarMonth {
 }
 
 /** A tour is on only on the days of its stops, not on the days between them. */
-function daysOf(live: Live): readonly LiveDays[] {
+export function daysOf(live: Live): readonly LiveDays[] {
   return live.stops ?? [live];
 }
 
@@ -35,6 +35,11 @@ export function onTheirDays(live: Live, talentId: string | null): Live {
   if (talentId === null || live.performers.includes(talentId)) return live;
   const stops = live.stops?.filter(({ guests }) => guests?.includes(talentId));
   return stops?.length ? { ...live, stops } : live;
+}
+
+/** Whether there is a show on this day (`YYYY-MM-DD`). */
+export function hasShowOn(days: readonly LiveDays[], day: string): boolean {
+  return days.some(({ startDate, endDate }) => startDate <= day && day <= endDate);
 }
 
 /** Every year in which one of these lives has a show, oldest first. */

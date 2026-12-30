@@ -191,7 +191,7 @@ async function FilteredLives({ locale, dict, searchParams }: LivesViewProps) {
     : [...upcoming, ...years.flatMap(({ lives }) => lives)].map(({ live }) => live);
 
   const toRow = ({ live, ...listed }: ListedLive): LiveRowItem => ({
-    ...liveRow({ live, ...listed }, locale, t.nameJoin),
+    ...liveRow({ live, ...listed }, locale, t, today),
     isFes: live.kind === 'fes',
     people: chosenFirst(everyoneIn(live), choice.talentId).map(personOf),
     headCount: headCount(live),

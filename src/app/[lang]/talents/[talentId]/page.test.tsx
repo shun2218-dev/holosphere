@@ -916,13 +916,14 @@ it('lists every live to come and the five newest past ones (#505)', async () => 
   expect(html).toContain('href="/ja/lives/serendipity?talent=watame"');
   expect(html).toContain('href="/ja/lives/8th-fes"');
   expect(html).toContain('>ゲスト<');
+  // Only the one with a show today (#660).
+  expect(html.split('>本日開催<')).toHaveLength(2);
 
   // The day after its last one in Japan, a live is past, without a new deploy.
   vi.setSystemTime(new Date('2027-01-10T15:00:00Z'));
-  expect(livesOf(await htmlOf('en', 'watame')).slice(0, 2)).toEqual([
-    '8th-fes',
-    'music-stage-2027',
-  ]);
+  const after = await htmlOf('en', 'watame');
+  expect(livesOf(after).slice(0, 2)).toEqual(['8th-fes', 'music-stage-2027']);
+  expect(after).not.toContain('data-testid="today-mark"');
 });
 
 it('opens the whole setlist when no song there is theirs (#505)', async () => {

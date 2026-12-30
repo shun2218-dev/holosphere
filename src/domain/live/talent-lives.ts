@@ -1,5 +1,5 @@
 import { everyoneIn, type Live, type LocalizedText, livePhase } from './live';
-import { type LiveDays, onTheirDays } from './live-calendar';
+import { daysOf, hasShowOn, type LiveDays, onTheirDays } from './live-calendar';
 
 /** A live as a list shows it: all of it, or only one talent's part of a tour. */
 export interface ListedLive {
@@ -86,6 +86,14 @@ export function listLives(
     else years.push({ year, lives: [one] });
   }
   return { upcoming, years };
+}
+
+/**
+ * Whether it gets 「本日開催」 (#660): there is a show today, of the stops in the list when
+ * they aren't all of them. Not on a day between two stops of a tour.
+ */
+export function isOnToday({ live, days, cities }: ListedLive, today: string): boolean {
+  return hasShowOn(cities ? days : daysOf(live), today);
 }
 
 export function wholeLive(live: Live): ListedLive {

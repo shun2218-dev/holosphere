@@ -13,6 +13,8 @@ export interface LiveHeaderProps {
   date: string;
   /** The first day, `YYYY-MM-DD`. */
   startDate: string;
+  /** 「本日開催」 after the date. A node, because it waits for the request (#660). */
+  mark?: ReactNode;
   venue: string | null;
   /** Only at a solo live: their picture is beside the title, in their page's colours. */
   artist?: LivePerson;
@@ -30,6 +32,7 @@ export function LiveHeader({
   title,
   date,
   startDate,
+  mark,
   venue,
   artist,
   guests,
@@ -57,6 +60,7 @@ export function LiveHeader({
         <dl className="mt-5 grid grid-cols-[72px_minmax(0,1fr)] gap-2 text-[15px] md:mt-[30px] md:flex md:flex-wrap md:gap-x-11 md:gap-y-4 md:text-[17px]">
           <Fact term={labels.date}>
             <time dateTime={startDate}>{date}</time>
+            {mark}
           </Fact>
           <Fact term={labels.venue}>{venue ?? labels.venueUnknown}</Fact>
           {guests.length > 0 ? (

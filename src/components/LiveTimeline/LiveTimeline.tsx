@@ -195,6 +195,7 @@ export function LiveFaceRow({ live, year, labels }: LiveFaceRowProps) {
       <LiveDate
         startDate={live.startDate}
         date={live.date}
+        mark={live.mark}
         year={year}
         className={cn('col-span-full md:col-span-1', LIVE_ROW_DATE)}
       />
@@ -244,6 +245,7 @@ function FesRow({ live, year, labels }: LiveFaceRowProps) {
         <LiveDate
           startDate={live.startDate}
           date={live.date}
+          mark={live.mark}
           year={year}
           className={LIVE_ROW_DATE}
         />

@@ -6,6 +6,8 @@ import { cn } from '@/utils/cn';
 const BADGE_TONE = {
   amber: 'bg-amber-300/15 text-amber-200',
   rose: 'bg-rose-300/15 text-rose-200',
+  /** What is on today, in the page's accent: 「本日開催」 (#660). */
+  accent: 'bg-accent text-on-accent',
   /** A plain fact, in the page's own ink: 「ゲスト」 (#505). */
   plain: 'bg-inset text-ink',
 } as const;

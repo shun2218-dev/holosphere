@@ -3,7 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { LIVES } from '@/data/lives';
 
 import { everyoneIn, filterLives, type Live, type LiveStop } from './live';
-import { buildBranchLives, buildTalentLives, listLives } from './talent-lives';
+import {
+  buildBranchLives,
+  buildTalentLives,
+  isOnToday,
+  listLives,
+  wholeLive,
+} from './talent-lives';
 
 const TODAY = '2026-12-28';
 
@@ -222,5 +228,31 @@ describe('buildBranchLives (#651)', () => {
     expect(gone('2027-02-01')).toHaveLength(1);
     expect(gone('2027-02-02')).toEqual([]);
     expect(buildBranchLives([tour], inBranch('watame'), '2026-10-02')).toEqual([]);
+  });
+});
+
+describe('isOnToday (#660)', () => {
+  const daysOn = (listed: Parameters<typeof isOnToday>[0], days: readonly string[]) =>
+    days.filter((day) => isOnToday(listed, day));
+
+  it('is only the day of a live of one day', () => {
+    const one = wholeLive(live('one', '2027-02-11'));
+    expect(daysOn(one, ['2027-02-10', '2027-02-11', '2027-02-12'])).toEqual(['2027-02-11']);
+  });
+
+  it('is every day of a fes., over the end of a month too', () => {
+    const fes = wholeLive(live('fes', '2027-02-27', { endDate: '2027-03-01' }));
+    const days = ['2027-02-26', '2027-02-27', '2027-02-28', '2027-03-01', '2027-03-02'];
+    expect(daysOn(fes, days)).toEqual(['2027-02-27', '2027-02-28', '2027-03-01']);
+  });
+
+  it('is only the days of a tour’s stops, not the days between them', () => {
+    const days = ['2026-09-30', '2026-10-01', '2026-10-15', '2026-11-01', '2027-02-01'];
+    expect(daysOn(wholeLive(tour), days)).toEqual(['2026-10-01', '2026-11-01', '2027-02-01']);
+  });
+
+  it('is only the stops that someone joined, in the list of their lives', () => {
+    const [watame] = buildTalentLives([tour], 'watame', '2026-10-01').upcoming;
+    expect(daysOn(watame, ['2026-10-01', '2026-11-01', '2027-02-01'])).toEqual(['2026-10-01']);
   });
 });
