@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import { isInSection, menuBranches, menuHrefOf, menuSections } from './site-menu';
@@ -7,24 +8,32 @@ import { isInSection, menuBranches, menuHrefOf, menuSections } from './site-menu
 describe('the menu’s links (#636)', () => {
   it('has the whole site in order, with the owner’s words', () => {
     const lines = menuSections('ja', ja.nav).map((it) => [
-      `${it.label} ${it.href}`,
+      `${it.english} ${it.label} ${it.href}`,
       ...it.under.map((link) => `${link.label} ${link.href}`),
     ]);
     expect(lines).toEqual([
-      ['楽曲 /ja/music', '曲の一覧 /ja/music/songs'],
+      ['Music 楽曲 /ja/music', '曲の一覧 /ja/music/songs'],
       [
-        'タレント /ja/talents',
+        'Talents タレント /ja/talents',
         'アクティビティ /ja/talents?view=activity',
         'コラボ /ja/talents?view=collab',
       ],
-      ['ライブ /ja/lives', 'カレンダー /ja/lives?view=calendar'],
-      ['タグ /ja/tags'],
+      ['Lives ライブ /ja/lives', 'カレンダー /ja/lives?view=calendar'],
+      ['Tags タグ /ja/tags'],
     ]);
     expect(menuBranches('en')).toEqual([
       { href: '/en/branches/jp', label: 'hololive JP' },
       { href: '/en/branches/en', label: 'hololive EN' },
       { href: '/en/branches/id', label: 'hololive ID' },
     ]);
+  });
+
+  it('says each section only once in English, with the same words (#650)', () => {
+    const sections = menuSections('en', en.nav);
+    expect(sections.map((it) => it.english)).toEqual([undefined, undefined, undefined, undefined]);
+    expect(menuSections('ja', ja.nav).map((it) => it.english)).toEqual(
+      sections.map((it) => it.label),
+    );
   });
 
   it.each([

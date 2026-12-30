@@ -99,7 +99,7 @@ test('the picture, the backdrop and the button are one video, whatever the list 
   page,
 }) => {
   await page.goto('/en/music/songs');
-  await expect(page.getByTestId('page-count').or(page.getByTestId('songs-empty'))).toBeVisible();
+  await expect(page.getByTestId('list-count').or(page.getByTestId('songs-empty'))).toBeVisible();
   const songs = page.locator('main a[href^="/en/music/songs/"]');
   // The CI seed has no songs, so there it is checked in `page.test.tsx` only.
   test.skip((await songs.count()) === 0, 'this database has no songs');

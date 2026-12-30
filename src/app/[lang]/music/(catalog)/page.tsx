@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { cache } from 'react';
 
 import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { MusicFacetBar } from '@/components/MusicFacetBar/MusicFacetBar';
@@ -10,7 +9,14 @@ import { PageSuspense } from '@/components/PageLoading/PageSuspense';
 import { SongMatch, type SongMatchData } from '@/components/SongMatch/SongMatch';
 import { SongRankingCard, type SongRankingRow } from '@/components/SongRankingCard/SongRankingCard';
 import { TalentMatches } from '@/components/TalentMatches/TalentMatches';
-import { LIST_CHIPS, LIST_PAGE, LIST_SEARCH } from '@/components/ui/list-page';
+import { ListCount } from '@/components/ui/ListCount';
+import {
+  LIST_AFTER_COUNT,
+  LIST_CHIPS,
+  LIST_COUNT,
+  LIST_PAGE,
+  LIST_SEARCH,
+} from '@/components/ui/list-page';
 import type { VideoCardData } from '@/components/VideoCard/VideoCard';
 import { ROSTER_ORDER } from '@/data/roster-order';
 import { videoOwnerIds } from '@/data/shared-channel';
@@ -47,10 +53,11 @@ import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
+import { cn } from '@/utils/cn';
 import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
-import { MusicCount, MusicHeader } from '../music-header';
+import { MusicHeader } from '../music-header';
 
 interface PageProps {
   params: Promise<{ lang: string }>;
@@ -98,10 +105,9 @@ const formatMusicDay = (iso: string, locale: Locale): string =>
  * the whole pipeline is: parse URL → cached reads → pure in-memory derivation.
  *
  * Rendering: the header/shell prerenders statically (locale params come from
- * the layout's `generateStaticParams`); only {@link MusicCatalog} and the
- * count beside the title read `searchParams` and are request-bound, so they sit under `<Suspense>`
- * exactly like the talent page's params-bound content (Cache Components'
- * blocking-route rule).
+ * the layout's `generateStaticParams`); only {@link MusicCatalog} reads
+ * `searchParams` and is request-bound, so it sits under `<Suspense>` exactly like the
+ * talent page's params-bound content (Cache Components' blocking-route rule).
  *
  * Data: `getMusicCatalog()` + `getTalents()` only — both `use cache` reads.
  * Search/facets/paging/song-grouping are pure `src/domain` derivations, so
@@ -121,12 +127,7 @@ export default async function MusicPage({ params, searchParams }: PageProps) {
           { name: dict.meta.musicTitle, path: `/${locale}/music` },
         ])}
       />
-      <MusicHeader
-        locale={locale}
-        dict={dict}
-        view="videos"
-        count={<VideoCount locale={locale} dict={dict} searchParams={searchParams} />}
-      />
+      <MusicHeader locale={locale} dict={dict} view="videos" />
       <PageSuspense>
         <MusicCatalog locale={locale} dict={dict} searchParams={searchParams} />
       </PageSuspense>
@@ -140,11 +141,7 @@ interface CatalogProps {
   searchParams: PageProps['searchParams'];
 }
 
-/**
- * The videos the address asks for. `cache` works this out once per request for its two
- * readers, the count beside the title and the list: both pass the same promise.
- */
-const findVideos = cache(async (searchParams: PageProps['searchParams']) => {
+async function MusicCatalog({ locale, dict, searchParams }: CatalogProps) {
   const { filter, page } = parseMusicSearchParams(await searchParams);
   // Cached (`use cache`) reads of the DB: the whole-slice catalog and the roster.
   const [catalog, roster] = await Promise.all([getMusicCatalog(), getTalents()]);
@@ -177,41 +174,6 @@ const findVideos = cache(async (searchParams: PageProps['searchParams']) => {
   // and `nameJp` itself, so pre-localizing here would only *lose* the romanized
   // name from ja-locale search. Display names are localized per card below.
   const filtered = filterMusicItems(catalogVideos, filter, roster, songVideoIds);
-  return {
-    filter,
-    page,
-    statsAsOf: catalog.statsAsOf,
-    roster,
-    catalogVideos,
-    stoplist,
-    songGroups,
-    matchedKeys,
-    songVideoIds,
-    filtered,
-  };
-});
-
-/** Beside the title without a search. With one, the videos have a heading of their own. */
-async function VideoCount({ locale, dict, searchParams }: CatalogProps) {
-  const { filter, filtered } = await findVideos(searchParams);
-  if (filter.q) return null;
-  const { countOne, countOther } = dict.music;
-  return <MusicCount count={filtered.length} one={countOne} other={countOther} locale={locale} />;
-}
-
-async function MusicCatalog({ locale, dict, searchParams }: CatalogProps) {
-  const {
-    filter,
-    page,
-    statsAsOf: statsDate,
-    roster,
-    catalogVideos,
-    stoplist,
-    songGroups,
-    matchedKeys,
-    songVideoIds,
-    filtered,
-  } = await findVideos(searchParams);
   // The nightly rising snapshot (#159). The boards show only without a search.
   const rankings = filter.q ? null : await getMusicRankings();
   const counts = buildFacetCounts(catalogVideos, filter, roster, songVideoIds);
@@ -321,14 +283,14 @@ async function MusicCatalog({ locale, dict, searchParams }: CatalogProps) {
     }
   }
 
-  const statsAsOf = statsDate
+  const statsAsOf = catalog.statsAsOf
     ? fillTemplate(dict.music.footer.dataAsOf, {
         date: new Intl.DateTimeFormat(locale, {
           year: 'numeric',
           month: 'short',
           day: 'numeric',
           timeZone: JAPAN_TIME_ZONE,
-        }).format(new Date(statsDate)),
+        }).format(new Date(catalog.statsAsOf)),
       })
     : null;
 
@@ -394,6 +356,8 @@ async function MusicCatalog({ locale, dict, searchParams }: CatalogProps) {
   const videosHeading = fillTemplate(dict.music.results.videos, {
     count: number.format(totalCount),
   });
+  // After a search the heading has the count, and an empty list says so itself.
+  const counted = !filter.q && totalCount > 0;
   const backdrop =
     songMatch?.art ??
     (items[0] ? { videoId: items[0].id, vertical: isShorts(items[0]) } : undefined);
@@ -426,14 +390,14 @@ async function MusicCatalog({ locale, dict, searchParams }: CatalogProps) {
       ) : null}
 
       <section aria-labelledby="music-videos" className={filter.q ? 'mt-10' : undefined}>
-        {/* Shown only after a search, when it comes below the songs and the talents. Without
-            one, the title says the count. */}
+        {/* Shown, with the count, only after a search, when it comes below the songs and the
+            talents. Without one, the line above the list says the count. */}
         <h2
           id="music-videos"
           className={filter.q ? 'font-light text-2xl tabular-nums tracking-[-0.02em]' : 'sr-only'}
           data-testid="music-video-count"
         >
-          {videosHeading}
+          {filter.q ? videosHeading : dict.music.views.videos}
         </h2>
         <MusicFacetBar
           lang={locale}
@@ -443,7 +407,17 @@ async function MusicCatalog({ locale, dict, searchParams }: CatalogProps) {
           locale={locale}
           className={LIST_CHIPS}
         />
-        <div className="mt-5 flex flex-col gap-5">
+        {counted ? (
+          <ListCount
+            count={totalCount}
+            one={dict.music.countOne}
+            other={dict.music.countOther}
+            order={dict.music.order}
+            locale={locale}
+            className={LIST_COUNT}
+          />
+        ) : null}
+        <div className={cn(counted ? LIST_AFTER_COUNT : 'mt-5', 'flex flex-col gap-5')}>
           <MusicGrid
             videos={cards}
             locale={locale}

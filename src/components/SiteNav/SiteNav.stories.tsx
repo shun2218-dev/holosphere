@@ -125,11 +125,14 @@ export const Closed: Story = {
     const nav = within(canvas.getByRole('navigation', { name: 'メインメニュー' }));
     await expect(nav.getAllByRole('link').map((it) => it.textContent)).toEqual([
       'HoloSphere',
-      '楽曲',
-      'タレント',
-      'ライブ',
+      'Music 楽曲',
+      'Talents タレント',
+      'Lives ライブ',
       'English',
     ]);
+    // The Japanese words are only read out (#650).
+    await expect(nav.getByRole('link', { name: 'Music 楽曲' })).toBeVisible();
+    await expect(nav.getByText('楽曲').getBoundingClientRect().width).toBe(1);
     await expect(nav.getByTestId('nav-music')).toHaveAttribute('aria-current', 'page');
     await expect(dialog).not.toBeVisible();
     await expect(button).toHaveAccessibleName('メニュー');
@@ -188,25 +191,27 @@ export const Open: Story = {
     const found = await openMenu(canvasElement);
     const { canvas, dialog, menu, button } = found;
     await fits(found, 360);
-    await expect(menu.getByRole('link', { name: '楽曲' })).toHaveStyle({ fontSize: '22px' });
+    // Both words are in the link's name (#650).
+    await expect(menu.getByRole('link', { name: 'Music 楽曲' })).toHaveStyle({ fontSize: '22px' });
+    await expect(menu.getByText('Music')).toHaveAttribute('lang', 'en');
     await expect(menu.getByRole('link', { name: 'コラボ' })).toHaveStyle({ fontSize: '16px' });
     await expect(menu.getAllByRole('link').map((it) => it.textContent)).toEqual([
       'HoloSphere',
-      '楽曲',
+      'Music 楽曲',
       '曲の一覧',
-      'タレント',
+      'Talents タレント',
       'アクティビティ',
       'コラボ',
-      'ライブ',
+      'Lives ライブ',
       'カレンダー',
-      'タグ',
+      'Tags タグ',
       'hololive JP',
       'hololive EN',
       'hololive ID',
       'English',
     ]);
     await expect(menu.getByTestId('menu-brand')).toHaveAttribute('href', '/ja');
-    await expect(marks(dialog)).toEqual({ page: ['楽曲'], accent: ['楽曲'] });
+    await expect(marks(dialog)).toEqual({ page: ['Music 楽曲'], accent: ['Music 楽曲'] });
     await expect(button.parentElement).toHaveStyle({ opacity: '0' });
     await expect(canvas.getByTestId('nav-music').closest('.site-header-fade')).toHaveStyle({
       opacity: '0',
@@ -224,7 +229,7 @@ export const OpenOnAView: Story = {
   play: async ({ canvasElement }) => {
     const { dialog, menu } = await openMenu(canvasElement);
     await waitFor(() =>
-      expect(marks(dialog)).toEqual({ page: ['コラボ'], accent: ['タレント', 'コラボ'] }),
+      expect(marks(dialog)).toEqual({ page: ['コラボ'], accent: ['Talents タレント', 'コラボ'] }),
     );
     // The other language keeps the view.
     await expect(menu.getByRole('link', { name: 'English' })).toHaveAttribute(
@@ -241,6 +246,7 @@ export const OpenEnglish: Story = {
   play: async ({ canvasElement }) => {
     const found = await openMenu(canvasElement);
     await fits(found, 360);
+    await expect(found.dialog.querySelector('[lang="en"]')).toBeNull();
     await waitFor(() =>
       expect(marks(found.dialog)).toEqual({ page: ['Calendar'], accent: ['Lives', 'Calendar'] }),
     );
@@ -311,7 +317,7 @@ export const OpenOnATalentPage: Story = {
   parameters: { ...at('/ja/talents/achichi-mela'), talentId: 'achichi-mela' },
   play: async ({ canvasElement }) => {
     const { dialog } = await openMenu(canvasElement);
-    await expect(marks(dialog)).toEqual({ page: [], accent: ['タレント'] });
+    await expect(marks(dialog)).toEqual({ page: [], accent: ['Talents タレント'] });
     await expect(dialog.querySelector('.site-menu-panel')).toHaveStyle({
       backgroundColor: 'rgb(11, 34, 99)',
     });
@@ -334,7 +340,7 @@ export const Closing: Story = {
     const ways: [string, () => Promise<void> | void][] = [
       ['the ×', () => userEvent.click(menu.getByRole('button', { name: 'メニューを閉じる' }))],
       ['the page behind', () => userEvent.click(dialog)],
-      ['the page shown', () => userEvent.click(menu.getByRole('link', { name: '楽曲' }))],
+      ['the page shown', () => userEvent.click(menu.getByRole('link', { name: 'Music 楽曲' }))],
       ['another view', () => userEvent.click(menu.getByRole('link', { name: 'コラボ' }))],
       ['the logo', () => userEvent.click(menu.getByTestId('menu-brand'))],
       ['the browser', () => dialog.close()],

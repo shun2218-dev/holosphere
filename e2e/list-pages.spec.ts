@@ -129,6 +129,18 @@ for (const lang of ['ja', 'en']) {
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
         expect(overflow, path).toBeLessThanOrEqual(0);
+        // One h1 in the whole page, and no heading more than one level below the last.
+        const levels = await page.evaluate(() =>
+          [...document.querySelectorAll('h1, h2, h3, h4, h5, h6')]
+            .filter((it) => it.checkVisibility())
+            .map((it) => Number(it.tagName[1])),
+        );
+        expect(
+          levels.filter((level) => level === 1),
+          path,
+        ).toHaveLength(1);
+        const skipped = levels.filter((level, index) => level > (levels[index - 1] ?? 0) + 1);
+        expect(skipped, `${path}: ${levels}`).toEqual([]);
       }
       expect(new Set(tops.values()).size, JSON.stringify([...tops])).toBe(1);
     });
@@ -151,41 +163,104 @@ test('changing the view moves neither the title nor the search', async ({ page }
   }
 });
 
+/** The main sections, and how each page's heading reads on the Japanese site (#650). */
+const SECTIONS = [
+  ['/music', 'Music 楽曲'],
+  ['/music/songs', 'Music 楽曲'],
+  ['/talents', 'Talents タレント'],
+  ['/lives', 'Lives ライブ'],
+  ['/tags', 'Tags タグ'],
+] as const;
+
+test('the main sections have an English title with the Japanese word, in Archivo', async ({
+  page,
+}) => {
+  for (const [path, name] of SECTIONS) {
+    await open(page, `/ja${path}`);
+    await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
+    await expect(title(page), path).toHaveText(name);
+    await expect(page.getByTestId('section-title')).toHaveCSS('font-family', /Archivo/);
+    await open(page, `/en${path}`);
+    await expect(title(page), path).toHaveText(name.split(' ')[0]);
+  }
+});
+
 /**
- * CI's data has no songs, so the page says 0 there. This writes the real site's 2,380 over
- * it, in the page itself, to measure the row at its fullest in the site's own font. It also
- * measures it without a count, as it is until the count streams in: the switch must be in
- * the same place, or the page would jump when the count arrives.
+ * The font is asked for early only where such a title is.
  */
-for (const [lang, onAPhone] of [
-  ['ja', '2,380本'],
-  ['en', '2,380'],
-]) {
-  test(`/${lang}/music: the title, a count of 2,380 and the switch fit one row at 320px`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 320, height: 844 });
-    await open(page, `/${lang}/music`);
-    const count = page.getByTestId('page-count');
-    const views = page.getByTestId('music-view-switch');
-    await expect(count).toBeVisible();
+test('only the pages with such a title load its font', async ({ page }) => {
+  const fontOf = async (path: string) => {
+    await open(page, path);
+    return page.evaluate(() =>
+      [...document.fonts].some((it) => /^"?Archivo"?$/.test(it.family) && it.status === 'loaded'),
+    );
+  };
+  expect(await fontOf('/ja/music')).toBe(true);
+  const preloads = async (path: string) => {
+    const html = await (await page.request.get(path)).text();
+    return new Set(html.match(/[\w./-]+-s\.p\.[\w-]+\.woff2/g));
+  };
+  const onTags = await preloads('/ja/tags');
+  const onATag = await preloads('/ja/tags/collab');
+  const extra = [...onTags].filter((file) => !onATag.has(file));
+  expect(extra).toHaveLength(1);
+  for (const path of ['/ja', '/ja/talents/pekora', '/ja/branches/jp']) {
+    expect((await preloads(path)).has(extra[0]), path).toBe(false);
+  }
+});
 
-    await count.evaluate((element, text) => {
-      // In English the shown number is apart from the one that is read out.
-      (element.querySelector('[aria-hidden="true"]') ?? element).textContent = text;
-    }, onAPhone);
-    const heading = await boxOf(title(page));
-    const full = await boxOf(views);
-    expect(full.y + full.height / 2).toBe(heading.y + heading.height / 2);
-    expect((await boxOf(count)).right).toBeLessThan(full.x);
-    // Still the count written above: React hasn't put its own back.
-    await expect(count).toContainText(onAPhone);
+/**
+ * Until Archivo arrives the title is in a narrower font. The room held for it
+ * (`SectionTitle`) keeps the Japanese word and the switch where they will be.
+ */
+for (const lang of ['ja', 'en']) {
+  for (const width of [320, 390, 1280]) {
+    test(`/${lang}: the title and the switch fit, before and after the font, at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 844 });
+      for (const [path] of SECTIONS) {
+        await open(page, `/${lang}${path}`);
+        const word = page.getByTestId('section-title');
+        const places = () =>
+          title(page).evaluate((heading) =>
+            [heading, heading.children[1], heading.nextElementSibling].flatMap((it) => {
+              const box = it?.getBoundingClientRect();
+              return box ? [box.x, box.y, box.width, box.height] : [];
+            }),
+          );
+        const row = await boxOf(title(page));
+        expect(row.height, path).toBe(width === 1280 ? 68 : 46);
 
-    await count.evaluate((element) => {
-      element.style.display = 'none';
+        // The room held is the word's own width, to a pixel.
+        const [held, own] = await word.evaluate((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return [element.getBoundingClientRect().width, range.getBoundingClientRect().width];
+        });
+        expect(Math.abs(held - own), `${path}: ${held} for ${own}`).toBeLessThan(1);
+
+        // One row, except the talents' three words on a phone.
+        const views = title(page).locator('xpath=following-sibling::nav');
+        if ((await views.count()) > 0 && (path !== '/talents' || width === 1280)) {
+          const frame = await boxOf(views);
+          expect(frame.y + frame.height / 2, path).toBe(row.y + row.height / 2);
+          expect(row.right, path).toBeLessThan(frame.x);
+        }
+
+        const after = await places();
+        await word.evaluate((element) => {
+          // What Next shows until then.
+          element.style.fontFamily = '"Archivo Fallback", sans-serif';
+        });
+        const before = await places();
+        // The word itself changes, but nothing beside it. The title's box may differ by the last fraction of a pixel.
+        for (const [index, value] of after.entries()) {
+          expect(Math.abs(before[index] - value), `${path}, ${index}`).toBeLessThan(1);
+        }
+      }
     });
-    expect(await boxOf(views)).toEqual(full);
-  });
+  }
 }
 
 test('nothing in the title row moves while the list streams in', async ({ page }) => {

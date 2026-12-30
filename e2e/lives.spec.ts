@@ -6,7 +6,7 @@ test.describe('Lives', () => {
     await page.goto('/ja/tags');
     await page.getByTestId('nav-lives').click();
     await expect(page).toHaveURL(/\/ja\/lives$/);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('ライブ');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Lives ライブ');
     await expect(page.getByTestId('nav-lives')).toHaveAttribute('aria-current', 'page');
 
     await page.getByTestId('live-performer-input').fill('わため');

@@ -10,6 +10,7 @@ import { TalentGroupHeader } from '@/components/TalentGroupHeader/TalentGroupHea
 import { TALENT_GRID, TalentSection } from '@/components/TalentSection/TalentSection';
 import { LIST_PAGE, LIST_SEARCH } from '@/components/ui/list-page';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { SectionTitle } from '@/components/ui/SectionTitle';
 import { ViewSwitch, ViewSwitchFallback } from '@/components/ui/ViewSwitch';
 import { ENDED_IDS } from '@/data/ended-activities';
 import { ROSTER_ORDER } from '@/data/roster-order';
@@ -120,7 +121,7 @@ export default async function TalentsDirectoryPage({ params, searchParams }: Pag
   return (
     <main className={LIST_PAGE}>
       <PageHeader
-        title={dict.talents.heading}
+        title={<SectionTitle section="talents" locale={locale} label={dict.talents.heading} />}
         views={
           <Suspense
             // Not `PageSuspense`: a first visit shows the views' names at once (§1.2).

@@ -152,7 +152,14 @@ export function SiteMenu({ id, lang, labels, pathname, query, menu }: SiteMenuPr
                       : isInSection(pathname, section.href) && 'text-accent',
                   )}
                 >
-                  {section.label}
+                  {section.english ? (
+                    <>
+                      <span lang="en">{section.english}</span>{' '}
+                      <span className="text-sm tracking-normal">{section.label}</span>
+                    </>
+                  ) : (
+                    section.label
+                  )}
                 </Link>
                 {section.under.length > 0 ? (
                   <Under links={section.under} here={here} className="gap-x-5 md:gap-x-6" />

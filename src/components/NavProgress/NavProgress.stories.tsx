@@ -5,6 +5,7 @@ import { expect, waitFor, within } from 'storybook/test';
 import { showLinkPending } from '@/components/LinkPendingRing/show-pending';
 import { LIST_PAGE } from '@/components/ui/list-page';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { SectionTitle } from '@/components/ui/SectionTitle';
 import { ViewSwitch } from '@/components/ui/ViewSwitch';
 import { TALENT_VIEWS, talentViewHref } from '@/domain/talent/talent-view';
 import ja from '@/i18n/dictionaries/ja.json';
@@ -29,7 +30,7 @@ function PageUnderBar({ phase }: { phase: NavPhase }) {
       <NavProgressBar phase={phase} />
       <main className={LIST_PAGE}>
         <PageHeader
-          title={ja.talents.heading}
+          title={<SectionTitle section="talents" locale="ja" label={ja.talents.heading} />}
           views={
             <ViewSwitch
               views={TALENT_VIEWS.map((id) => ({

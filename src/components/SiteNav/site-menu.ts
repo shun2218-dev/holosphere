@@ -3,6 +3,7 @@ import { livesPath, parseLiveChoice } from '@/domain/live/live-url';
 import { parseTalentView, talentViewHref } from '@/domain/talent/talent-view';
 import { BRANCH_LABELS, BRANCHES } from '@/domain/types';
 import type { Locale } from '@/i18n/config';
+import { SECTION_NAMES, type Section } from '@/i18n/section-names';
 
 export interface SiteMenuLabels {
   music: string;
@@ -21,21 +22,26 @@ export interface MenuLink {
 }
 
 export interface MenuSection extends MenuLink {
+  /** The section in English, before its Japanese word (#650). Only on the Japanese site. */
+  english?: string;
   /** The other pages and views of the section. */
   under: MenuLink[];
 }
 
 /** The site's contents, as the menu lists them (#636). */
 export function menuSections(lang: Locale, labels: SiteMenuLabels): MenuSection[] {
+  const english = (section: Section) => (lang === 'ja' ? { english: SECTION_NAMES[section] } : {});
   return [
     {
       href: `/${lang}/music`,
       label: labels.music,
+      ...english('music'),
       under: [{ href: `/${lang}/music/songs`, label: labels.songs }],
     },
     {
       href: talentViewHref(lang, 'roster'),
       label: labels.talents,
+      ...english('talents'),
       under: [
         { href: talentViewHref(lang, 'activity'), label: labels.activity },
         { href: talentViewHref(lang, 'collab'), label: labels.collab },
@@ -44,9 +50,10 @@ export function menuSections(lang: Locale, labels: SiteMenuLabels): MenuSection[
     {
       href: livesPath(lang),
       label: labels.lives,
+      ...english('lives'),
       under: [{ href: livesPath(lang, { view: 'calendar' }), label: labels.calendar }],
     },
-    { href: `/${lang}/tags`, label: labels.tags, under: [] },
+    { href: `/${lang}/tags`, label: labels.tags, ...english('tags'), under: [] },
   ];
 }
 

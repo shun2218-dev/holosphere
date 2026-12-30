@@ -14,7 +14,7 @@ test.describe('Song collection', () => {
   }) => {
     await page.goto('/en/music/songs');
     await expect(page.getByTestId('music-view-videos')).toHaveAttribute('href', '/en/music');
-    await expect(page.getByTestId('page-count').or(page.getByTestId('songs-empty'))).toBeVisible();
+    await expect(page.getByTestId('list-count').or(page.getByTestId('songs-empty'))).toBeVisible();
   });
 
   test('the video catalog links to it — the two collections are siblings', async ({ page }) => {

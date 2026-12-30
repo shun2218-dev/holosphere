@@ -162,6 +162,7 @@
     "title": "楽曲",
     "countOne": "1本",
     "countOther": "{count}本",
+    "order": "新しい順",
     "views": {
       "aria": "楽曲の表示を選ぶ",
       "videos": "動画",
@@ -778,6 +779,7 @@
     "reachJoin": "、",
     "countLine": "{count}曲",
     "countLineOne": "1曲",
+    "order": "動画が多い順",
     "empty": "曲はまだ集計されていません。次の集計後にここに表示されます。"
   },
   "lives": {

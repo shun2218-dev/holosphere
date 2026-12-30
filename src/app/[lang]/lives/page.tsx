@@ -13,6 +13,7 @@ import { OnlyInServerHtml } from '@/components/PageLoading/OnlyInServerHtml';
 import { PageSuspense } from '@/components/PageLoading/PageSuspense';
 import { LIST_FILTERS, LIST_PAGE } from '@/components/ui/list-page';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { SectionTitle } from '@/components/ui/SectionTitle';
 import { ViewSwitch, ViewSwitchFallback } from '@/components/ui/ViewSwitch';
 import { LIVES } from '@/data/lives';
 import { ROSTER_ORDER } from '@/data/roster-order';
@@ -97,7 +98,7 @@ export default async function LivesPage({ params, searchParams }: PageProps) {
         ])}
       />
       <PageHeader
-        title={t.title}
+        title={<SectionTitle section="lives" locale={locale} label={t.title} />}
         views={
           <Suspense
             fallback={

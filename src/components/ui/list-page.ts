@@ -17,5 +17,9 @@ export const LIST_FILTERS = 'mt-2 md:mt-3.5';
 /** From the search to filters that are filled squares. */
 export const LIST_CHIPS = 'mt-4 md:mt-5';
 
+/** From the filters to the `ListCount`, and from that to its list. */
+export const LIST_COUNT = 'mt-5';
+export const LIST_AFTER_COUNT = 'mt-3';
+
 /** Pictures that reach the edges of a phone's screen, and the page's edges from `md`. */
 export const LIST_WALL = 'max-md:-mx-5';

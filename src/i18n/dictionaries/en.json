@@ -162,6 +162,7 @@
     "title": "Music",
     "countOne": "1 video",
     "countOther": "{count} videos",
+    "order": "Newest first",
     "views": {
       "aria": "Choose how to view the music",
       "videos": "Videos",
@@ -778,6 +779,7 @@
     "reachJoin": " · ",
     "countLine": "{count} songs",
     "countLineOne": "1 song",
+    "order": "Most videos first",
     "empty": "No songs derived yet — they appear here after the nightly job runs."
   },
   "lives": {
