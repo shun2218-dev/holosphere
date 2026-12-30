@@ -480,6 +480,10 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
   newest past ones, then a link to all of theirs on `/lives`. A guest has a 「ゲスト」 badge.
   Someone who joined only some stops of a tour has those cities and days, and for them it is
   past after the last of those. "Today" is worked out for each request, never cached.
+- **「本日開催」** (`TodayMark`, #660) is beside the date on a day with a show, in Japan: on `/lives`, a
+  talent's and a branch's page, and the live's own. A tour has it only on the days of its stops, of
+  those in the row when they aren't all. It is in words, not only a colour, and worked out for each
+  request. It doesn't say 「開催中」: the start and end times aren't known. The calendar has no mark.
 - **`SongLives`**, after the videos: one row per live, newest first by the first day the song
   was sung there. Five rows, then a button that opens the rest in place.
   - Up to 10 singers are named, each a `TalentChip`; someone outside the roster is only a name.

@@ -23,6 +23,7 @@ vi.mock('@/data/live-setlists', async (original) => {
   return { LIVE_SETLISTS: { ...LIVE_SETLISTS, [CHECKED]: checked } };
 });
 vi.mock('server-only', () => ({}));
+vi.mock('next/server', () => ({ connection: async () => {} }));
 vi.mock('next/cache', () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
 const getTalents = vi.hoisted(() => vi.fn());
 beforeEach(() => {
@@ -130,6 +131,21 @@ it.each(['ja', 'en'])('renders every live in %s', async (lang) => {
     expect(html).toContain('data-testid="live-sources"');
     expect(html).not.toContain('undefined');
   }
+});
+
+it.each([
+  // The day before, the first and last minute, and the day after, in Japan.
+  ['music-stage-2027', '2027-01-08T14:59:00Z', false],
+  ['music-stage-2027', '2027-01-08T15:00:00Z', true],
+  ['music-stage-2027', '2027-01-10T14:59:00Z', true],
+  ['music-stage-2027', '2027-01-10T15:00:00Z', false],
+  // A tour: on a day with a show, and between two of them.
+  ['once-upon-a-stellar', '2026-09-08T03:00:00Z', true],
+  ['once-upon-a-stellar', '2026-10-15T03:00:00Z', false],
+])('says beside the date whether %s has a show at %s: %s (#660)', async (slug, now, isOn) => {
+  vi.setSystemTime(new Date(now));
+  const html = await htmlFor(slug);
+  expect(html.includes('>本日開催<')).toBe(isOn);
 });
 
 it('says the setlist comes after a live that is not over', async () => {

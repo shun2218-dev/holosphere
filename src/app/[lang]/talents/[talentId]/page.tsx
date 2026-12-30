@@ -55,7 +55,7 @@ import { branchPath } from '@/domain/branch/branch-param';
 import { hasSongsOf } from '@/domain/live/live';
 import { shortLiveDates } from '@/domain/live/live-date';
 import { livePath, livesPath } from '@/domain/live/live-url';
-import { buildTalentLives, type TalentLive } from '@/domain/live/talent-lives';
+import { buildTalentLives, isOnToday, type TalentLive } from '@/domain/live/talent-lives';
 import { nextViewMilestone } from '@/domain/song/view-milestones';
 import { buildTalentSummary } from '@/domain/summary/talent-summary';
 import { buildTalentMoments, momentVideoIds } from '@/domain/talent/moments';
@@ -618,20 +618,24 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   // From a list kept by hand, so nothing is read. Counted from the request's day, like
   // `/lives`: a cached "today" would leave a past live under 「開催予定」 (#505).
   const lives = buildTalentLives(LIVES, talentId, today);
-  const toLiveItem = ({ live, isGuest, days, cities }: TalentLive): TalentLiveItem => ({
-    slug: live.slug,
-    href: livePath(locale, live.slug, {
-      talentId: hasSongsOf(live, LIVE_SETLISTS[live.slug], talentId) ? talentId : null,
-    }),
-    title: live.title,
-    date: shortLiveDates(days).join(t.lives.join),
-    startDate: days[0].startDate,
-    place:
-      cities?.map((city) => city[locale]).join(t.lives.join) ??
-      live.venue?.[locale] ??
-      dict.lives.venueUnknown,
-    isGuest,
-  });
+  const toLiveItem = (listed: TalentLive): TalentLiveItem => {
+    const { live, isGuest, days, cities } = listed;
+    return {
+      slug: live.slug,
+      href: livePath(locale, live.slug, {
+        talentId: hasSongsOf(live, LIVE_SETLISTS[live.slug], talentId) ? talentId : null,
+      }),
+      title: live.title,
+      date: shortLiveDates(days).join(t.lives.join),
+      startDate: days[0].startDate,
+      mark: isOnToday(listed, today) ? dict.lives.today : null,
+      place:
+        cities?.map((city) => city[locale]).join(t.lives.join) ??
+        live.venue?.[locale] ??
+        dict.lives.venueUnknown,
+      isGuest,
+    };
+  };
 
   // Someone with their own videos has every section, and an empty one says so (#529).
   // Only the lives are left out when there are none (UI_SPEC §1.6).

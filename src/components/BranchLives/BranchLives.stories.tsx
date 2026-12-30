@@ -114,3 +114,13 @@ export const Empty: Story = {
     await expect(canvas.queryByRole('link')).toBeNull();
   },
 };
+
+/** The first one is today (#660). */
+export const Today: Story = {
+  args: { lives: meta.args.lives.map((one, i) => (i === 0 ? { ...one, mark: '本日開催' } : one)) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(within(canvas.getByTestId('live-stage')).getByText('本日開催')).toBeVisible();
+    await expect(canvas.getAllByTestId('today-mark')).toHaveLength(1);
+  },
+};

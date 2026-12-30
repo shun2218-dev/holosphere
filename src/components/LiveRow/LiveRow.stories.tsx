@@ -47,6 +47,34 @@ export const Bare: Story = {
   },
 };
 
+/** A show is today: in words, after the date in the reading order, and the row still opens. */
+export const Today: Story = {
+  args: { live: { ...live, mark: '本日開催' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const mark = canvas.getByText('本日開催');
+    await expect(mark).toBeVisible();
+    // Not in the date itself, but right after it.
+    await expect(canvasElement.querySelector('time')).toHaveTextContent(/^2025 03\.08–09$/);
+    await expect(mark.parentElement).toHaveTextContent('03.08–09 本日開催');
+    const { left, top } = mark.getBoundingClientRect();
+    await expect(document.elementFromPoint(left + 5, top + 5)).toBe(canvas.getByRole('link'));
+  },
+};
+
+/** The same on a narrow phone, with the most days a row has. */
+export const TodayOnAPhone: Story = {
+  args: {
+    live: { ...live, date: '08.03、09.17–18、2026.02.27', mark: '本日開催' },
+    place: '横浜、東京、クアラルンプール',
+  },
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const row = within(canvasElement).getByRole('article');
+    await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+  },
+};
+
 /** A long title and several days, on a phone. */
 export const LongOnAPhone: Story = {
   args: {

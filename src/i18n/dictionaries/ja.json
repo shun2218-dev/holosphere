@@ -846,6 +846,7 @@
       "none": "公演なし"
     },
     "upcoming": "開催予定",
+    "today": "本日開催",
     "yearCountOne": "1件",
     "yearCountOther": "{count}件",
     "performersOne": "1人が出演",

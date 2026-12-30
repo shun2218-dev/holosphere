@@ -846,6 +846,7 @@
       "none": "No lives"
     },
     "upcoming": "Upcoming",
+    "today": "Today",
     "yearCountOne": "1 live",
     "yearCountOther": "{count} lives",
     "performersOne": "1 performer",

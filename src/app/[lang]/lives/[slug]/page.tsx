@@ -1,8 +1,12 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { connection } from 'next/server';
+import { Suspense } from 'react';
+
 import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { type CastMember, LiveCast } from '@/components/LiveCast/LiveCast';
 import { LiveHeader } from '@/components/LiveHeader/LiveHeader';
+import { TodayMark } from '@/components/LiveRow/LiveRow';
 import { LiveSchedule } from '@/components/LiveSchedule/LiveSchedule';
 import {
   LiveSetlist,
@@ -27,6 +31,7 @@ import {
   type NumberedSong,
   viewSetlist,
 } from '@/domain/live/live';
+import { daysOf, hasShowOn } from '@/domain/live/live-calendar';
 import { countDays, longLiveDate, shortLiveDate, shortWeekday } from '@/domain/live/live-date';
 import { livePath, livesPath, parseSetlistChoice } from '@/domain/live/live-url';
 import { MEDLEY_JOIN, medleyOf } from '@/domain/live/setlist-title';
@@ -131,6 +136,11 @@ export default async function LivePage({ params, searchParams }: PageProps) {
           title={live.title}
           date={longLiveDate(live, locale)}
           startDate={live.startDate}
+          mark={
+            <Suspense fallback={null}>
+              <MarkOfToday live={live} label={dict.lives.today} />
+            </Suspense>
+          }
           venue={venueOf(live, locale, t.header)}
           artist={artist}
           // A tour's schedule says who joined in which city.
@@ -160,6 +170,13 @@ export default async function LivePage({ params, searchParams }: PageProps) {
       </main>
     </TalentTheme>
   );
+}
+
+/** The page is made ahead of time, so "today" waits for a request: else it could be yesterday's. */
+async function MarkOfToday({ live, label }: { live: Live; label: string }) {
+  await connection();
+  if (!hasShowOn(daysOf(live), japanToday(new Date()))) return null;
+  return <TodayMark>{label}</TodayMark>;
 }
 
 /** A tour with a schedule says only how many cities: the venues are in it. */

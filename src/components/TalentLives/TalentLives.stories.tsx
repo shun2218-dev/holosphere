@@ -186,3 +186,12 @@ export const Empty: Story = {
     await expect(within(canvasElement).queryByRole('heading')).toBeNull();
   },
 };
+
+/** The first one is today (#660). */
+export const Today: Story = {
+  args: { upcoming: [{ ...upcoming[0], mark: '本日開催' }, upcoming[1]] },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getAllByText('本日開催')).toHaveLength(1);
+    await fits(canvasElement);
+  },
+};
