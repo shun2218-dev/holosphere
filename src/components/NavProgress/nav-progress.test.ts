@@ -390,7 +390,7 @@ describe('waitForPlaceholders', () => {
     // while it was loading keeps its placeholder (#497).
     document.body.innerHTML =
       '<main><div style="display: none"><div data-loading-placeholder></div></div>' +
-      '<div hidden><div data-loading-placeholder></div></div><h1>楽曲</h1></main>';
+      '<div hidden><div data-loading-placeholder></div></div><h1>歌</h1></main>';
     const done = vi.fn();
     waitForPlaceholders(done);
     expect(done).toHaveBeenCalledOnce();
@@ -433,7 +433,7 @@ describe('a page that streams in after its route commits (#497)', () => {
     vi.advanceTimersByTime(SHOW_AFTER_MS);
     expect(navProgress.getPhase()).toBe('shown');
 
-    main.innerHTML = '<h1>楽曲</h1>';
+    main.innerHTML = '<h1>歌</h1>';
     await observed();
     expect(navProgress.getPhase()).toBe('finishing');
     expect(navProgress.isCommitted()).toBe(false);

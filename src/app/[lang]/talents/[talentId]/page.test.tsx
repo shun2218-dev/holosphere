@@ -215,8 +215,8 @@ it('says 「デビューしてからの」 for someone who debuted in the chart�
 });
 
 it.each([
-  ['ja', 'hoshimachi-suisei', '>次のお祝い　誕生日とデビュー9周年、3月22日（あと109日）<'],
-  ['ja', 'achichi-mela', '>次のお祝い　誕生日、4月16日（あと134日）<'],
+  ['ja', 'hoshimachi-suisei', '>次の記念日　誕生日とデビュー9周年、3月22日（あと109日）<'],
+  ['ja', 'achichi-mela', '>次の記念日　誕生日、4月16日（あと134日）<'],
   ['en', 'hyakuto-kyoko', '>Next celebration: birthday, May 8 in Japan (in 156 days)<'],
 ])('/%s/talents/%s counts the days to the next celebration from today in Japan', async (lang, id, line) => {
   expect(await htmlOf(lang, id)).toContain(line);

@@ -24,15 +24,18 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ### Changed
 
+- **Japanese words** (#655): 「楽曲」 is now 「歌」, in the titles, the menu and the page descriptions. Four
+  headings are shorter: 「開催予定」 and 「開催済み」 over lives, 「誕生日・記念日」 on the activity
+  page, and 「次の記念日」 on a talent's page.
 - **The titles of the main sections** are English on the Japanese site too, in a new wide typeface with
-  the Japanese word small beside them: 「Music 楽曲」, 「Talents タレント」, 「Lives ライブ」 and
+  the Japanese word small beside them: 「Music 歌」, 「Talents タレント」, 「Lives ライブ」 and
   「Tags タグ」. The menu's four main links say the same, and the links in the header and the footer are English. The count
   of videos moved from the title to right above the list, with the order (「2,380本　新しい順」), and
   the song list has it too, instead of its introduction (#650).
 - **The list pages start the same way** (#641): the title and the view switch, then
   the search, the filters and the list, at the same heights and widths on `/music`, `/talents` and
   `/lives`. The song list, the activity, the collabs, the calendar, the tags and the branches follow.
-  There is one view switch, a square frame, and 楽曲 has it too (動画, 曲の一覧). The talents'
+  There is one view switch, a square frame, and 歌 has it too (動画, 曲の一覧). The talents'
   アバター are as wide as the search field from 768px. The introduction on `/lives` is gone.
 - **The language switch** shows only the other language, with a globe, and no longer looks like the page
   you are on. It keeps the view and the filters. タグ moved from the header into the menu (#636).

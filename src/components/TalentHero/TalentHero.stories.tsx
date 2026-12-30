@@ -387,7 +387,7 @@ export const NewTalentSingingInKaraoke: Story = {
       partner: { name: '百灯キョーコ', sessions: 7 },
     }),
     penlight: null,
-    celebration: '次のお祝い　誕生日、4月16日（あと133日）',
+    celebration: '次の記念日　誕生日、4月16日（あと133日）',
     songs: { label: '歌枠を見る（2本）', href: '#songs' },
     channel: {
       label: 'YouTubeチャンネル',
@@ -556,14 +556,14 @@ const CHANNEL = {
  */
 export const WithCelebrationAndChannel: Story = {
   args: {
-    celebration: '次のお祝い　誕生日、3月5日（あと92日）',
+    celebration: '次の記念日　誕生日、3月5日（あと92日）',
     channel: CHANNEL,
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const line = canvas.getByTestId('talent-celebration');
     // The ideographic space is kept, so the label stands apart as in the design.
-    await expect(line.textContent).toBe('次のお祝い　誕生日、3月5日（あと92日）');
+    await expect(line.textContent).toBe('次の記念日　誕生日、3月5日（あと92日）');
     await expect(canvas.getByTestId('talent-penlight').nextElementSibling).toBe(line);
     const channel = canvas.getByTestId('talent-channel-link');
     await expect(channel).toHaveAttribute('target', '_blank');
@@ -581,7 +581,7 @@ export const WithCelebrationAndChannel: Story = {
 /** Their birthday is today. */
 export const BirthdayToday: Story = {
   args: {
-    celebration: '次のお祝い　誕生日とデビュー9周年、3月22日（今日）',
+    celebration: '次の記念日　誕生日とデビュー9周年、3月22日（今日）',
     channel: CHANNEL,
   },
 };
@@ -593,7 +593,7 @@ export const BirthdayToday: Story = {
 export const NumbersOnAPhone: Story = {
   globals: { viewport: { value: 'mobile2' } },
   args: {
-    celebration: '次のお祝い　誕生日、3月5日（あと92日）',
+    celebration: '次の記念日　誕生日、3月5日（あと92日）',
     channel: CHANNEL,
     stats: (
       <TalentStatRow
@@ -640,7 +640,7 @@ export const NewTalentWithPortrait: Story = {
     name: '宙科そぴあ',
     intro: introOf('ja', 'sorashina-sopia'),
     penlight: null,
-    celebration: '次のお祝い　誕生日、6月13日（あと192日）',
+    celebration: '次の記念日　誕生日、6月13日（あと192日）',
     songs: null,
     channel: { ...CHANNEL, label: 'YouTubeチャンネルを開く' },
     art: [],
@@ -852,7 +852,7 @@ export const SharedChannel: Story = {
     }),
     introNote: introNoteOf('ja', 'fuwawa-abyssgard'),
     penlight: '公式ペンライト：ライトブルー（hololive\u00a07th\u00a0fes.）',
-    celebration: '次のお祝い　デビュー4周年、7月31日（あと240日）',
+    celebration: '次の記念日　デビュー4周年、7月31日（あと240日）',
     channel: CHANNEL,
     stats: sharedStats('ja'),
   },

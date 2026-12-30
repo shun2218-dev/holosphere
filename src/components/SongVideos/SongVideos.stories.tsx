@@ -53,7 +53,7 @@ const meta = {
     ],
     clearHref: null,
     allHref: `${BASE}?all=1`,
-    asOf: '楽曲の再生数は2026年10月25日に更新。',
+    asOf: '歌の再生数は2026年10月25日に更新。',
     locale: 'ja',
     labels: ja.music.songHub.videos,
     cardLabels: ja.music.card,

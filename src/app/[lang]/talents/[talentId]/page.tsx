@@ -609,7 +609,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   ];
 
   // From a list kept by hand, so nothing is read. Counted from the request's day, like
-  // `/lives`: a cached "today" would leave a past live under 「これから」 (#505).
+  // `/lives`: a cached "today" would leave a past live under 「開催予定」 (#505).
   const lives = buildTalentLives(LIVES, talentId, today);
   const toLiveItem = ({ live, isGuest, days, cities }: TalentLive): TalentLiveItem => ({
     slug: live.slug,

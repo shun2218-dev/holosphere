@@ -253,7 +253,7 @@ test.describe('Feedback while a page loads', () => {
     await page.waitForLoadState('networkidle');
     await slowPageData(page);
 
-    // 楽曲 → タレント一覧
+    // 歌 → タレント一覧
     const toTalents = await followNavigation(page, '[data-testid="nav-talents"]');
     await expect(page).toHaveURL(/\/ja\/talents$/);
     expect(toTalents).toEqual({

@@ -96,7 +96,7 @@ phone), and at the same heights on every page.
   move. A line of introduction can go under the row.
 - **`SectionTitle`** is the title of the four main sections (#650): Music, Talents, Lives and Tags,
   in Archivo at its widest (`wdth` 125, weight 600, 54px, 33 on a phone). The Japanese site has its
-  own word small beside it, 「Music 楽曲」, in the same `<h1>`, with `lang="en"` on the English
+  own word small beside it, 「Music 歌」, in the same `<h1>`, with `lang="en"` on the English
   one. Archivo is only for these four. Tags' and branches' names stay in the site's font. The font
   is loaded in `SectionTitle.tsx`, so only these pages preload it: don't import that file in a
   component that other pages use. `WIDTHS` there is each word's width, so nothing beside it moves when
@@ -377,10 +377,10 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
   on the Japanese site too, with `lang="en"`, and the Japanese word is read out after each (#650).
 - **The menu** (`SiteMenu`) is the whole site, in a drawer from the right: 360px wide from `md`,
   else 312px or 80% of the window, as high as the window. Its links are in `site-menu.ts`: a new
-  page or view people should find goes there. In order: 楽曲 (曲の一覧), タレント (アクティビティ,
+  page or view people should find goes there. In order: 歌 (曲の一覧), タレント (アクティビティ,
   コラボ), ライブ (カレンダー), タグ, the branches, and the other language at the bottom. The sections
   are 22px, what is under them 16px (#643). On the Japanese site a section has its English name
-  first and its own word small beside it, 「Music 楽曲」 (#650), in the site's font. What is under
+  first and its own word small beside it, 「Music 歌」 (#650), in the site's font. What is under
   them is in Japanese. The footer's four links are like the header's: English, with the Japanese
   word read out.
 - It is opaque (`--hs-menu`, `#0b2263`) with the site's own colours, also over a talent's page.
@@ -508,7 +508,10 @@ one of the forms it can find; the rest, and text outside the dictionary, need a 
 | 本 for videos and streams, 回 for collabs, 回 or 回再生 for views | 5配信, 53 バージョン, 回視聴 | §3.8 |
 | 配信・動画の数, 配信・動画53本, 自分の配信・動画 (the name of a count) | 配信数, 53本の配信, 動画数 | The count has uploads in it too (#555) |
 | 絞り込む, 絞り込みを外す | 絞る, 絞り込みを解除, フィルタ | One word for one action |
-| 検索 (a search field and its button) | 探す | 「楽曲を探す」 as an invitation is fine |
+| 検索 (a search field and its button) | 探す | 「歌を探す」 as an invitation is fine |
+| 歌 (the section, its page and its search) | 楽曲 | The owner's choice (#655). 「オリジナル楽曲」 is only a tag in the data |
+| 開催予定, 開催済み (headings over lives) | これから, これまで | A heading is a short name (#655). A live under way is still in 開催予定 |
+| 誕生日・記念日, 次の記念日 (which can be a birthday) | お祝い | The owner's choice (#655) |
 | 閉じる | たたむ, 少なくする | One word for one action |
 | {count}人をすべて見る | すべてを出す, {count}人すべて | One word for one action |
 | タレント, タレント一覧 | ロスター | That is our word, not a visitor's |
@@ -520,8 +523,8 @@ one of the forms it can find; the rest, and text outside the dictionary, need a 
 | hololive JP; ホロライブ alone | ホロライブ JP | English with a branch's name |
 | ファンが作った非公式サイト | ファンが作る非公式のサイト | The approved sentence (#445) |
 
-- 楽曲 is the page and its search, 曲 is one song when counting, and 歌 is a video of a
-  talent singing (not 踊ってみた, Shorts or 歌枠).
+- 歌 is the section, its page and its search, and also a video of a talent singing (not 踊ってみた,
+  Shorts or 歌枠). 曲 is one song when counting.
 - **配信 is the main word (#555):** the talents mostly livestream, and 「動画」 alone reads as
   uploads only. So it stays in 配信時間の合計, 配信の傾向, 配信の時間帯, 最近の配信, 配信したタレント,
   配信者 and 「配信の{percent}%がコラボ」. Only the name of a **count** says 「配信・動画」: we don't

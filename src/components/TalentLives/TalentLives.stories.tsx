@@ -87,7 +87,7 @@ export const Populated: Story = {
     const canvas = within(canvasElement);
     await expect(
       canvas.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
-    ).toEqual(['これから', 'これまで']);
+    ).toEqual(['開催予定', '開催済み']);
     await expect(datesIn(canvasElement)).toEqual([
       '2027 01.09–10',
       '03.12–14',
@@ -128,7 +128,7 @@ export const GuestOfSomeStops: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.queryByText('これから')).toBeNull();
+    await expect(canvas.queryByText('開催予定')).toBeNull();
     await expect(canvas.getByText('シドニー、台北')).toBeVisible();
     await expect(canvas.getByText('ゲスト')).toBeVisible();
   },
@@ -138,7 +138,7 @@ export const GuestOfSomeStops: Story = {
 export const OnlyUpcoming: Story = {
   args: { past: [] },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByText('これまで')).toBeNull();
+    await expect(within(canvasElement).queryByText('開催済み')).toBeNull();
   },
 };
 

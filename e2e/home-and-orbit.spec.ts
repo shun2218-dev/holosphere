@@ -13,7 +13,7 @@ test.describe('Home hub', () => {
     await page.getByTestId('music-search-input').press('Enter');
     await expect(page).toHaveURL(/\/ja\/music\?q=/);
     // Next keeps the home page in the document, hidden, with its own box.
-    await expect(page.getByRole('searchbox', { name: '楽曲を検索', exact: true })).toHaveValue(
+    await expect(page.getByRole('searchbox', { name: '歌を検索', exact: true })).toHaveValue(
       'ビビデバ',
     );
   });
@@ -74,7 +74,7 @@ for (const [name, viewport] of [
       await page.keyboard.press('Tab');
       await expect(menu.getByTestId('menu-brand')).toBeFocused();
       await page.keyboard.press('Tab');
-      await expect(menu.getByRole('link', { name: 'Music 楽曲', exact: true })).toBeFocused();
+      await expect(menu.getByRole('link', { name: 'Music 歌', exact: true })).toBeFocused();
 
       // Once round: the focus never lands on the page behind.
       const links = await menu.getByRole('link').count();

@@ -50,7 +50,7 @@ describe('PageSuspense in the browser (#618)', () => {
 
   it('goes to the page asked for last, whichever arrives first', async () => {
     render(<Router first={<h1>ライブ</h1>} />);
-    const music = pageWithData('楽曲');
+    const music = pageWithData('歌');
     const tags = pageWithData('タグ');
 
     await navigate(music.page);
@@ -64,7 +64,7 @@ describe('PageSuspense in the browser (#618)', () => {
 
   it('can leave for a page that is ready while another never arrives', async () => {
     render(<Router first={<h1>ライブ</h1>} />);
-    await navigate(pageWithData('楽曲').page);
+    await navigate(pageWithData('歌').page);
     await navigate(<h1>タグ</h1>);
     expect(screen.getByRole('heading')).toHaveTextContent('タグ');
   });

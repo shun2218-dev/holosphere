@@ -24,10 +24,10 @@ describe('NavLinks', () => {
   });
 
   it('shows English on the Japanese site too, and reads out both words (#650)', () => {
-    const japanese = { talents: 'タレント', music: '楽曲', lives: 'ライブ' };
+    const japanese = { talents: 'タレント', music: '歌', lives: 'ライブ' };
     render(<NavLinks lang="ja" labels={japanese} pathname="/ja" />);
     for (const [english, word] of [
-      ['Music', '楽曲'],
+      ['Music', '歌'],
       ['Talents', 'タレント'],
       ['Lives', 'ライブ'],
     ]) {

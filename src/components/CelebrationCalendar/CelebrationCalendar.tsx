@@ -132,7 +132,7 @@ const LINK =
   'group outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4';
 
 /**
- * 「今週のお祝い」 (#419): whoever is celebrated today, large, then the next seven
+ * 「誕生日・記念日」 (#419): whoever is celebrated today, large, then the next seven
  * days as rows with their pictures, and the rest of the month behind a button.
  * When nobody is celebrated today, the next one leads.
  *

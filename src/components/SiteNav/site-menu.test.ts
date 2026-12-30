@@ -12,7 +12,7 @@ describe('the menu’s links (#636)', () => {
       ...it.under.map((link) => `${link.label} ${link.href}`),
     ]);
     expect(lines).toEqual([
-      ['Music 楽曲 /ja/music', '曲の一覧 /ja/music/songs'],
+      ['Music 歌 /ja/music', '曲の一覧 /ja/music/songs'],
       [
         'Talents タレント /ja/talents',
         'アクティビティ /ja/talents?view=activity',
