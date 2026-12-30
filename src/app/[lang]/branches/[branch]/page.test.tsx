@@ -106,7 +106,9 @@ it('has Fubuki once, with both groups, and the same head count (#654)', async ()
   expect(html).toContain('data-testid="branch-stat-members">43<');
   expect(html).toContain('"numberOfItems":43');
   expect(html.match(/<a[^>]*href="\/ja\/talents\/fubuki"/g)).toHaveLength(1);
-  expect(html.replace(/<[^>]+>/g, '')).toContain(
-    '白上フブキJP 1期生・ゲーマーズ大神ミオJP ゲーマーズ',
+  // The label right after their link, before the next person's.
+  const at = (id: string) => html.indexOf(`href="/ja/talents/${id}"`);
+  expect(html.slice(at('fubuki'), at('mio'))).toMatch(
+    />JP 1期生・<\/span><wbr\/?><span[^>]*>ゲーマーズ</,
   );
 });
