@@ -11,6 +11,8 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.39.0] - 2026-12-31
+
 ### Added
 
 - **「本日開催」** ("Today") is beside the date of a live on a day with a show: on `/lives`, on a talent's
