@@ -1,7 +1,7 @@
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { buildEgoMap } from '@/domain/collab/ego-map';
 import type { Talent } from '@/domain/types';
-import { affiliationLabel } from '@/i18n/affiliation-label';
+import { talentAffiliationLabel } from '@/i18n/affiliation-label';
 import type { Locale } from '@/i18n/config';
 import { localizedTalentName } from '@/i18n/talent-name';
 
@@ -43,7 +43,7 @@ export function egoFixture(
   return {
     centre: {
       ...person(centreId),
-      affiliation: affiliationLabel(centre.generation, locale),
+      affiliation: talentAffiliationLabel(centre, locale),
       ...counts,
     },
     map: { ...map, partners: map.partners.map((p) => ({ ...p, ...person(p.talentId) })) },

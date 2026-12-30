@@ -705,6 +705,19 @@ it('links the generation, but lists nobody, for someone who debuted years ago (#
   expect(html).not.toContain('data-testid="talent-unit-mates-');
 });
 
+it('names and links both groups of someone in two (#654)', async () => {
+  data.streams = [{ ...suiseiStream, id: 'f', hostId: 'fubuki', participantIds: ['fubuki'] }];
+  const html = await htmlOf('ja', 'fubuki');
+  expect(
+    [...html.matchAll(/data-testid="talent-unit-link"[^>]*href="([^"]+)">([^<]+)</g)].map(
+      ([, href, label]) => [href, label],
+    ),
+  ).toEqual([
+    ['/ja/talents?group=gen1', '1期生'],
+    ['/ja/talents?group=gamers', 'ゲーマーズ'],
+  ]);
+});
+
 /** The shared channel (#532): one video of both, and one of Fuwawa's alone. */
 const SHARED: Stream[] = [
   {

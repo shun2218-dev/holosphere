@@ -7,6 +7,7 @@ import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { ENDED_ACTIVITIES } from '@/data/ended-activities';
 import { TALENTS } from '@/data/hololive';
+import { groupsOf } from '@/data/talent-groups';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { buildTalentSummary, type TalentSummaryInput } from '@/domain/summary/talent-summary';
 import type { TalentDirection } from '@/domain/talent/direction';
@@ -37,12 +38,15 @@ const introOf = (
 ) => {
   const talent = TALENTS.find((entry) => entry.id === id);
   if (!talent) throw new Error(`No talent ${id}`);
-  const { branch, unit } = affiliationParts(talent.generation, lang);
+  const { branch } = affiliationParts(talent.generation, lang);
   return buildTalentSummary(
     {
       name: lang === 'ja' ? (talent.nameJp ?? talent.name) : talent.name,
       branch: { label: `hololive ${branch}`, href: `/${lang}/branches/${branch.toLowerCase()}` },
-      unit: { label: unit, href: `/${lang}/talents?group=${talent.generation}` },
+      units: groupsOf(talent).map((group) => ({
+        label: affiliationParts(group, lang).unit,
+        href: `/${lang}/talents?group=${group}`,
+      })),
       debut: new Intl.DateTimeFormat(lang, {
         year: 'numeric',
         month: 'long',
@@ -480,6 +484,43 @@ export const LongGenerationInEnglish: Story = {
   play: async ({ canvasElement }) => {
     const hero = within(canvasElement).getByTestId('talent-hero');
     await expect(hero).toHaveTextContent('ASOBI★MAWARI-TAI!');
+    await expect(hero.scrollWidth).toBeLessThanOrEqual(hero.clientWidth);
+  },
+};
+
+/** In two groups (#654): both are named, each a link to its own list. */
+export const TwoGroups: Story = {
+  args: { name: '白上フブキ', intro: introOf('ja', 'fubuki') },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('talent-intro')).toHaveTextContent(
+      '白上フブキは、hololive JP の1期生、ゲーマーズのタレントで、2018年6月1日にデビューしました。',
+    );
+    const links = canvas.getAllByTestId('talent-unit-link');
+    await expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/ja/talents?group=gen1',
+      '/ja/talents?group=gamers',
+    ]);
+    const hero = canvas.getByTestId('talent-hero');
+    await expect(hero.scrollWidth).toBeLessThanOrEqual(hero.clientWidth);
+  },
+};
+
+export const TwoGroupsOnAPhone: Story = {
+  ...TwoGroups,
+  globals: { viewport: { value: 'mobile1' } },
+};
+
+export const TwoGroupsInEnglishOnAPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: {
+    name: 'Shirakami Fubuki',
+    intro: introOf('en', 'fubuki'),
+    back: { label: 'Back to talents', href: '/en/talents', navLabel: 'Breadcrumb' },
+  },
+  play: async ({ canvasElement }) => {
+    const hero = within(canvasElement).getByTestId('talent-hero');
+    await expect(hero).toHaveTextContent('hololive JP’s Gen 1 and Gamers');
     await expect(hero.scrollWidth).toBeLessThanOrEqual(hero.clientWidth);
   },
 };

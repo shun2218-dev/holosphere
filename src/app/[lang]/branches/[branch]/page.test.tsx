@@ -70,7 +70,10 @@ it('says how many are active in how many groups, with the members number (#445)'
   const html = await htmlFor('jp', 'ja');
   const members = /data-testid="branch-stat-members">([^<]+)</.exec(html)?.[1];
   // Each group in the list once, as the list labels them.
-  const groups = new Set([...html.matchAll(/>JP ([^<]+)<\/span>/g)].map((match) => match[1])).size;
+  // Someone in two is written 「JP 1期生・ゲーマーズ」 (#654), each part in its own box.
+  const groups = new Set(
+    [...html.matchAll(/>JP ([^<]+)<\/span>/g)].map((match) => match[1].replace(/・$/, '')),
+  ).size;
   expect(summaryOf(html)).toBe(
     `hololive JP では、0期生から2026年デビューのアソビ★まわり隊！まで、${groups}グループの${members}人のタレントが活動しています。`,
   );
@@ -95,4 +98,15 @@ it('writes the total airtime in the page language, in whole hours when large (#3
   expect(airtime(await htmlFor('en', 'en'))).toBe('159,816h');
   reads.streams = [{ hostId: host?.id, durationMin: 3508 } as Stream];
   expect(airtime(await htmlFor('en', 'ja'))).toBe('58時間28分');
+});
+
+it('has Fubuki once, with both groups, and the same head count (#654)', async () => {
+  reads.roster = TALENTS;
+  const html = await htmlFor('jp', 'ja');
+  expect(html).toContain('data-testid="branch-stat-members">43<');
+  expect(html).toContain('"numberOfItems":43');
+  expect(html.match(/<a[^>]*href="\/ja\/talents\/fubuki"/g)).toHaveLength(1);
+  expect(html.replace(/<[^>]+>/g, '')).toContain(
+    '白上フブキJP 1期生・ゲーマーズ大神ミオJP ゲーマーズ',
+  );
 });

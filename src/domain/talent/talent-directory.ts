@@ -12,6 +12,7 @@
  * rows and the already-parsed filter, never a Next.js request object.
  */
 
+import { isInGroup } from '@/data/talent-groups';
 import {
   BRANCHES,
   type BranchId,
@@ -30,7 +31,7 @@ export interface TalentDirectoryFilter {
   branch?: BranchId;
   /**
    * Restrict to one generation or unit (#427): where the unit name on a talent's
-   * page leads. Shown with its own heading instead of the search and the tabs.
+   * page leads. Someone in two groups is in both lists (#654). Shown with its own heading instead of the search and the tabs.
    */
   group?: GenerationId;
 }
@@ -65,7 +66,7 @@ export function filterTalents(
 ): Talent[] {
   return talents.filter((talent) => {
     if (filter.branch && branchOf(talent) !== filter.branch) return false;
-    if (filter.group && talent.generation !== filter.group) return false;
+    if (filter.group && !isInGroup(talent, filter.group)) return false;
     return matchesTalentQuery(talent, filter.q ?? '');
   });
 }
@@ -113,16 +114,21 @@ export interface TalentBranchGroup {
  * Group the (already filtered) roster into branch sections in canonical branch
  * order. Empty branches are omitted, so a filtered view never renders a hollow
  * heading.
+ *
+ * With `group`, `talents` is that one group's list: ordered by {@link compareByDebut}
+ * alone, so someone whose `generation` is their other group isn't put last (#654).
  */
 export function groupTalentsByBranch(
   talents: readonly Talent[],
   rosterOrder: RosterOrder,
+  group?: GenerationId,
 ): TalentBranchGroup[] {
+  const compare = group ? compareByDebut : compareTalents;
   const groups: TalentBranchGroup[] = [];
   for (const branch of BRANCHES) {
     const members = talents
       .filter((talent) => branchOf(talent) === branch)
-      .sort((a, b) => compareTalents(a, b, rosterOrder));
+      .sort((a, b) => compare(a, b, rosterOrder));
     if (members.length > 0) groups.push({ branch, talents: members });
   }
   return groups;
@@ -138,20 +144,22 @@ export interface TalentSections {
 /**
  * Group by branch, but put the talents in `endedIds` in one last section, also
  * ordered by branch, generation, debut and roster file. Everyone is in exactly one
- * section.
+ * section. `group`: as in {@link groupTalentsByBranch}.
  */
 export function groupTalentsIntoSections(
   talents: readonly Talent[],
   endedIds: ReadonlySet<string>,
   rosterOrder: RosterOrder,
+  group?: GenerationId,
 ): TalentSections {
   const ended = talents.filter((talent) => endedIds.has(talent.id));
   return {
     branches: groupTalentsByBranch(
       talents.filter((talent) => !endedIds.has(talent.id)),
       rosterOrder,
+      group,
     ),
-    ended: groupTalentsByBranch(ended, rosterOrder).flatMap((group) => group.talents),
+    ended: groupTalentsByBranch(ended, rosterOrder, group).flatMap((section) => section.talents),
   };
 }
 

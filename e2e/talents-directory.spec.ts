@@ -843,3 +843,19 @@ test.describe('Talents directory focus in forced colours', () => {
     });
   }
 });
+
+test('Fubuki is in the lists of both groups, and once in the whole list (#654)', async ({
+  page,
+}) => {
+  for (const group of ['gen1', 'gamers']) {
+    await page.goto(`/ja/talents?group=${group}`);
+    const card = page.getByTestId('talent-group-members').getByTestId('talent-card-fubuki');
+    await expect(card).toHaveCount(1);
+    await expect(card).toContainText('JP 1期生・ゲーマーズ');
+  }
+  await page.goto('/ja/talents');
+  await expect(page.getByTestId('talent-card-fubuki')).toHaveCount(1);
+
+  await page.goto('/ja/talents/fubuki');
+  await expect(page.getByTestId('talent-unit-link')).toHaveText(['1期生', 'ゲーマーズ']);
+});

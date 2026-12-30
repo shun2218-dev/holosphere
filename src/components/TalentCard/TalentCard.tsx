@@ -80,9 +80,9 @@ export function TalentCard({ talent, href, picture, eager = false }: TalentCardP
         >
           <BreakBetween parts={nameParts} />
         </span>{' '}
-        {/* Like the name, but it can break after 「★」. */}
+        {/* Like the name, but it can break after 「★」, and between two groups (#654). */}
         <span className="mt-0.5 block break-keep text-[13px] text-muted leading-normal [overflow-wrap:anywhere]">
-          <BreakBetween parts={talent.generation.split(/(?<=★)/)} />
+          <BreakBetween parts={talent.generation.split(/(?<=[★・])/)} />
         </span>
       </span>
     </Link>

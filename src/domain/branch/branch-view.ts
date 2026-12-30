@@ -4,7 +4,7 @@ import type { BranchId, Stream, Talent } from '../types';
 /** One member of a branch, in the order the roster presents them. */
 export interface BranchMember {
   talentId: string;
-  /** Generation/unit label key — members are grouped under it on the page. */
+  /** Their place in the order. For the label, use `talentAffiliationLabel` (#654). */
   generation: Talent['generation'];
 }
 

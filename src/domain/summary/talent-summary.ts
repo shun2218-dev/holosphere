@@ -16,8 +16,11 @@ export interface TalentSummaryInput {
   name: string;
   /** 「hololive EN」, linked to the branch's page. */
   branch: { label: string; href: string };
-  /** 「Justice」「3期生」, linked to the rest of the unit when `href` is set. */
-  unit: { label: string; href: string | null };
+  /**
+   * 「Justice」「3期生」, each linked to the rest of the unit when `href` is set. Two for
+   * someone in two groups (#654): 「1期生、ゲーマーズ」, "Gen 1 and Gamers".
+   */
+  units: readonly { label: string; href: string | null }[];
   /** Already formatted, as the page dates their debut. */
   debut: string;
   /** The year they debuted. */
@@ -51,17 +54,24 @@ export function buildTalentSummary(
 ): SummaryPart[] {
   const labels = input.ended ? { ...allLabels, ...allLabels.ended } : allLabels;
   const number = new Intl.NumberFormat(locale);
-  const intro = summaryOf(labels.intro, {
+  const introTemplate = labels.intro.replace(
+    '{unit}',
+    input.units.map((_, index) => `{unit${index}}`).join(labels.unitJoin),
+  );
+  const intro = summaryOf(introTemplate, {
     name: input.name,
     branch: { text: input.branch.label, href: input.branch.href, testId: 'talent-branch-link' },
-    unit: input.unit.href
-      ? { text: input.unit.label, href: input.unit.href, testId: 'talent-unit-link' }
-      : input.unit.label,
+    ...Object.fromEntries(
+      input.units.map(({ label, href }, index) => [
+        `unit${index}`,
+        href ? { text: label, href, testId: 'talent-unit-link' } : label,
+      ]),
+    ),
     date: input.debut,
     // Japanese puts a space between Latin letters and kana (「EN の Justice のタレント」),
     // none otherwise (「JP の3期生のタレント」). English doesn't use these.
-    before: /^[A-Za-z]/.test(input.unit.label) ? ' ' : '',
-    after: /[A-Za-z]$/.test(input.unit.label) ? ' ' : '',
+    before: /^[A-Za-z]/.test(input.units[0]?.label ?? '') ? ' ' : '',
+    after: /[A-Za-z]$/.test(input.units.at(-1)?.label ?? '') ? ' ' : '',
   });
 
   const kinds = topKinds(input.direction);
