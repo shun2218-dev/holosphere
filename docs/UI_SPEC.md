@@ -106,8 +106,9 @@ phone), and at the same heights on every page.
   its two columns, both below the row.
 - **`/lives`** has icons. Its filters fit one row at 390px (15px text, 16px apart).
 - **`/tags`, `/tags/{tag}` and `/branches/{branch}`** have the row without a switch.
-- `e2e/list-pages.spec.ts` checks the heights, the widths, the one `<h1>`, and that nothing in
-  the row moves while the page streams in.
+- `e2e/list-pages.spec.ts` checks the heights, the widths, the one `<h1>`, that nothing in
+  the row moves while the page streams in, and that 楽曲 with a count of 2,380 and its switch
+  fit one row at 320px in both languages.
 
 ### 1.1 A talent's colours
 

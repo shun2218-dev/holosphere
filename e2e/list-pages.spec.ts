@@ -151,10 +151,53 @@ test('changing the view moves neither the title nor the search', async ({ page }
   }
 });
 
+/**
+ * CI's data has no songs, so the page says 0 there. This writes the real site's 2,380 over
+ * it, in the page itself, to measure the row at its fullest in the site's own font. It also
+ * measures it without a count, as it is until the count streams in: the switch must be in
+ * the same place, or the page would jump when the count arrives.
+ */
+for (const [lang, onAPhone] of [
+  ['ja', '2,380本'],
+  ['en', '2,380'],
+]) {
+  test(`/${lang}/music: the title, a count of 2,380 and the switch fit one row at 320px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 844 });
+    await open(page, `/${lang}/music`);
+    const count = page.getByTestId('page-count');
+    const views = page.getByTestId('music-view-switch');
+    await expect(count).toBeVisible();
+
+    await count.evaluate((element, text) => {
+      // In English the shown number is apart from the one that is read out.
+      (element.querySelector('[aria-hidden="true"]') ?? element).textContent = text;
+    }, onAPhone);
+    const heading = await boxOf(title(page));
+    const full = await boxOf(views);
+    expect(full.y + full.height / 2).toBe(heading.y + heading.height / 2);
+    expect((await boxOf(count)).right).toBeLessThan(full.x);
+    // Still the count written above: React hasn't put its own back.
+    await expect(count).toContainText(onAPhone);
+
+    await count.evaluate((element) => {
+      element.style.display = 'none';
+    });
+    expect(await boxOf(views)).toEqual(full);
+  });
+}
+
 test('nothing in the title row moves while the list streams in', async ({ page }) => {
-  for (const width of [390, 1280]) {
+  test.slow();
+  for (const [lang, width] of [
+    ['ja', 390],
+    ['ja', 1280],
+    ['en', 320],
+  ] as const) {
     await page.setViewportSize({ width, height: 844 });
-    for (const { path } of Object.values(PAGES)) {
+    for (const { path: japanese } of Object.values(PAGES)) {
+      const path = japanese.replace('/ja/', `/${lang}/`);
       await page.addInitScript(() => {
         const moved: string[] = [];
         new PerformanceObserver((list) => {
