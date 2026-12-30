@@ -5,6 +5,8 @@ import { TalentAvatar, type TalentAvatarProps } from '@/components/TalentAvatar/
 import { talentNameColor } from '@/domain/talent/talent-theme';
 import { cn } from '@/utils/cn';
 
+import { nameGroups } from './name-groups';
+
 export interface BranchPerson {
   id: string;
   /** In the page's language. */
@@ -48,7 +50,7 @@ export function BranchPeople({ people, wide = false, labelledBy }: BranchPeopleP
           >
             <TalentAvatar picture={picture} color={color} size="squareFill" />
             <span
-              className="mt-1.5 block text-xs leading-[1.4] tracking-[-0.02em] max-[359px]:tracking-[-0.05em] [line-break:strict] [overflow-wrap:anywhere] md:mt-2 md:text-sm"
+              className="mt-1.5 block text-xs leading-[1.4] tracking-[-0.02em] max-[359px]:tracking-[-0.05em] md:mt-2 md:text-sm"
               style={{ color: talentNameColor(color) ?? undefined }}
             >
               <NamePieces name={name} />
@@ -61,34 +63,29 @@ export function BranchPeople({ people, wide = false, labelledBy }: BranchPeopleP
 }
 
 /**
- * A name for a narrow column. It breaks at a space or after 「・」 first. When one piece is
- * wider than the column it breaks inside, but its first two letters stay together, and
- * so do its last two, so no line is a single letter.
+ * A name for a narrow column. It breaks at a space or after 「・」 first, and inside a piece
+ * wider than the column only between two groups of letters.
  */
 function NamePieces({ name }: { name: string }) {
   return name.split(' ').map((word, wordIndex) => (
     // biome-ignore lint/suspicious/noArrayIndexKey: a name's pieces never move.
     <Fragment key={wordIndex}>
       {wordIndex > 0 ? ' ' : null}
-      {word.split(/(?<=・)/).map((piece, index) => {
-        const letters = [...piece];
-        // The 「・」 isn't a letter, and stays with the two before it.
-        const end = Math.max(0, letters.length - (piece.endsWith('・') ? 3 : 2));
-        // One letter before the last two would be alone: then nothing breaks.
-        const start = end > 1 ? 2 : 0;
-        const last = end > 1 ? end : 0;
-        return (
-          <span
-            // biome-ignore lint/suspicious/noArrayIndexKey: a name's pieces never move.
-            key={index}
-            className="inline-block max-w-full decoration-1 underline-offset-4 group-hover:underline"
-          >
-            <span className="whitespace-nowrap">{letters.slice(0, start).join('')}</span>
-            {letters.slice(start, last).join('')}
-            <span className="whitespace-nowrap">{letters.slice(last).join('')}</span>
-          </span>
-        );
-      })}
+      {word.split(/(?<=・)/).map((piece, index) => (
+        <span
+          // biome-ignore lint/suspicious/noArrayIndexKey: a name's pieces never move.
+          key={index}
+          className="inline-block max-w-full decoration-1 underline-offset-4 group-hover:underline"
+        >
+          {nameGroups(piece).map((group, groupIndex) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: a name's groups never move.
+            <Fragment key={groupIndex}>
+              {groupIndex > 0 ? <wbr /> : null}
+              <span className="whitespace-nowrap">{group}</span>
+            </Fragment>
+          ))}
+        </span>
+      ))}
     </Fragment>
   ));
 }
