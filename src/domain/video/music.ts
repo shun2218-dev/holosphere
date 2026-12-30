@@ -481,6 +481,18 @@ export function listSongs(videos: readonly MusicVideo[], view: MusicView = {}): 
   return filterMusicItems(videos, view, []).filter((video) => !isDance(video));
 }
 
+/**
+ * What `/music?branch=…` lists, in the order of `videos`: a branch's songs without dance
+ * covers, Shorts and karaoke. Its page shows the first few and links there (#651).
+ */
+export function listBranchSongs(
+  videos: readonly MusicVideo[],
+  branch: BranchId,
+  roster: readonly Talent[],
+): MusicVideo[] {
+  return filterMusicItems(videos, { branch }, roster).filter((video) => !isDance(video));
+}
+
 export const MUSIC_PAGE_SIZE = 24;
 
 export interface Paged<T> {

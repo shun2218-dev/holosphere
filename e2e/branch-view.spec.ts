@@ -12,11 +12,61 @@ import { ENDED_ACTIVITIES } from '../src/data/ended-activities';
  * pair checks that the page uses the roster file's order.
  */
 test.describe('Branch view', () => {
-  test('lists the branch members and its activity', async ({ page }) => {
+  test('lists the branch’s groups and its totals', async ({ page }) => {
     await page.goto('/en/branches/jp');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('JP');
-    await expect(page.getByTestId('branch-stats')).toBeVisible();
-    await expect(page.getByTestId('branch-members')).toBeVisible();
+    await expect(page.getByTestId('branch-groups')).toBeVisible();
+    await expect(page.getByTestId('branch-totals')).toBeVisible();
+  });
+
+  test('leads from one branch to the others, and says which one is shown (#651)', async ({
+    page,
+  }) => {
+    await page.goto('/ja/branches/jp');
+    for (const branch of ['EN', 'ID', 'JP']) {
+      // Next keeps the page before this one in the document, hidden.
+      await page.getByTestId(`branch-switch-${branch}`).filter({ visible: true }).click();
+      await expect(page).toHaveURL(new RegExp(`/ja/branches/${branch.toLowerCase()}(#|$)`));
+      await expect(
+        page.getByRole('heading', { level: 1, name: `hololive ${branch}` }),
+      ).toBeVisible();
+      const current = page
+        .getByTestId('branch-switch')
+        .filter({ visible: true })
+        .locator('[aria-current="page"]');
+      await expect(current).toHaveText([branch]);
+      // Both pages have a section with this ID: the link goes to the one people see.
+      const lives = page.locator('#lives');
+      await expect(page.getByTestId('branch-totals').filter({ visible: true })).toBeVisible();
+      if ((await lives.filter({ visible: true }).count()) === 0) continue;
+      await page
+        .getByTestId('branch-toc')
+        .filter({ visible: true })
+        .locator('a[href="#lives"]')
+        .click();
+      await expect(lives.filter({ visible: true })).toBeInViewport();
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
+  });
+
+  test('a branch’s heading on /talents leads to its page (#651)', async ({ page }) => {
+    await page.goto('/ja/talents');
+    await page.getByRole('heading', { level: 2, name: /^JP/ }).getByRole('link').click();
+    await expect(page).toHaveURL(/\/ja\/branches\/jp$/);
+    await expect(page.getByTestId('branch-groups')).toBeVisible();
+  });
+
+  test('the links under the sentence lead to sections that are there (#651)', async ({ page }) => {
+    await page.goto('/ja/branches/jp');
+    await expect(page.getByTestId('branch-totals')).toBeVisible();
+    const targets = await page
+      .getByTestId('branch-toc')
+      .locator('a')
+      .evaluateAll((all) => all.map((a) => a.getAttribute('href') ?? ''));
+    for (const target of targets) await expect(page.locator(target)).toBeVisible();
+    for (const id of ['lives', 'songs', 'celebrations']) {
+      await expect(page.locator(`#${id}`)).toHaveCount(targets.includes(`#${id}`) ? 1 : 0);
+    }
   });
 
   for (const [lang, unit] of [
@@ -28,10 +78,10 @@ test.describe('Branch view', () => {
     }) => {
       await page.setViewportSize({ width: 320, height: 800 });
       await page.goto(`/${lang}/branches/jp`);
-      const rows = page.getByTestId('branch-members').locator('li');
+      const rows = page.getByTestId(/^branch-group-/);
       await expect(rows.first()).toBeVisible();
       // CI seeds everyone. Elsewhere, this unit may not be in the database.
-      if (process.env.CI) await expect(rows.filter({ hasText: unit })).toHaveCount(4);
+      if (process.env.CI) await expect(rows.filter({ hasText: unit })).toHaveCount(1);
       const tooWide = await rows.evaluateAll((all) =>
         all.filter((row) => row.scrollWidth > row.clientWidth).map((row) => row.textContent),
       );
@@ -41,7 +91,7 @@ test.describe('Branch view', () => {
 
   test('people who debuted on the same day are in the roster file order', async ({ page }) => {
     await page.goto('/ja/branches/jp');
-    const members = page.getByTestId('branch-members');
+    const members = page.getByTestId('branch-groups');
     await expect(members).toBeVisible();
     // By ID, these two would be the other way round.
     const pair = members.locator('a[href$="/suzuna-tsuzuri"], a[href$="/hyakuto-kyoko"]');
@@ -58,28 +108,30 @@ test.describe('Branch view', () => {
     const idsIn = (testId: string) =>
       page
         .getByTestId(testId)
-        .locator('a')
-        .evaluateAll((all) => all.map((a) => a.getAttribute('href')?.split('/').pop() ?? ''));
+        .locator('a[href*="/talents/"]')
+        // Someone in two groups is there twice, and one person (#654).
+        .evaluateAll((all) => [
+          ...new Set(all.map((a) => a.getAttribute('href')?.split('/').pop() ?? '')),
+        ]);
 
     for (const branch of ['JP', 'EN', 'ID']) {
       await page.goto(`/ja/talents?branch=${branch.toLowerCase()}`);
-      // As the tab shows it, formatted for ja: compared as text with the stat.
-      const tabText =
-        (await page.getByTestId(`talent-branch-${branch}`).innerText()).match(/\d[\d,]*/)?.[0] ??
-        '';
-      const tab = Number(tabText.replaceAll(',', ''));
+      const tab = Number(
+        (await page.getByTestId(`talent-branch-${branch}`).innerText()).replace(/\D/g, ''),
+      );
 
       // Elsewhere than CI, the database may have nobody in this branch.
       if (!process.env.CI && tab === 0) continue;
 
       await page.goto(`/ja/branches/${branch.toLowerCase()}`);
-      const members = await idsIn('branch-members');
+      await expect(page.getByTestId('branch-groups')).toBeVisible();
+      const members = await idsIn('branch-groups');
       expect(
         members.filter((id) => ended.has(id)),
         'graduated, but a member',
       ).toEqual([]);
       expect(members, `${branch}: the members and the tab on /talents`).toHaveLength(tab);
-      await expect(page.getByTestId('branch-stat-members')).toHaveText(tabText);
+      await expect(page.getByTestId('branch-summary')).toContainText(`${tab}人のタレント`);
 
       const rest = page.getByTestId('branch-ended');
       if ((await rest.count()) === 0) continue;
@@ -88,9 +140,7 @@ test.describe('Branch view', () => {
         others.filter((id) => !ended.has(id)),
         'active, but in the last list',
       ).toEqual([]);
-      await expect(page.getByRole('heading', { name: /卒業・活動終了/ })).toContainText(
-        `${others.length}人`,
-      );
+      await expect(rest.getByRole('heading', { name: '卒業・活動終了' })).toBeVisible();
     }
     // CI seeds everyone, and JP has people who graduated.
     if (process.env.CI) {

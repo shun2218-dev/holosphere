@@ -20,6 +20,7 @@ import {
   parseVideoList,
   planMateRepairs,
   RULES_VERSION,
+  recordId,
   type SavedStream,
 } from './_repair-phantom-mates';
 import { approvedChanges } from './_repair-phantom-mates-cli';
@@ -82,6 +83,7 @@ const STREAMS = Array.from({ length: 8 }, (_, i) => saved(i));
 const own = (n: number, change: Partial<OwnVideo> = {}): OwnVideo => ({
   id: `own${n}`,
   hostId: SANA,
+  participantIds: [SANA],
   title: 'Painting the stars',
   description: null,
   startedAt: saved(n).startedAt,
@@ -194,7 +196,9 @@ describe('preview', () => {
     const mine = decisions.filter(({ streamId }) => streamId === 'v0');
     expect(mine).toHaveLength(2);
     for (const decision of mine) expect(decision).toMatchObject({ reason: 'times-differ', detail });
-    expect(planMateRepairs(streams, decisions).map(({ streamId }) => streamId)).not.toContain('v0');
+    expect(
+      planMateRepairs(streams, decisions, new Map()).map(({ streamId }) => streamId),
+    ).not.toContain('v0');
     expect(ask.mock.calls.map(([video]) => video.id)).not.toContain('v0');
     expect(reasons(decisions).v1).toBe('removed');
   });
@@ -242,6 +246,38 @@ describe('preview', () => {
     expect(reasons(decisions)).toMatchObject({ v0: 'overlap-same-event', v1: 'removed' });
   });
 
+  it('has the ids that the description on YouTube links to, and none of its text (#663)', async () => {
+    const description = `A quiet description\nhttps://youtu.be/own-video-1\n${FOOTER.join('\n')}`;
+    const fetchBatch = async () =>
+      STREAMS.map((s) => details(s, s.id === 'v0' ? { description } : {}));
+    const { decisions, links } = await run({ fetchBatch }).result;
+    const repairs = planMateRepairs(STREAMS, decisions, links);
+    expect(repairs.map(({ linkedVideoIds }) => linkedVideoIds)).toEqual([
+      ['own-video-1'],
+      ...STREAMS.slice(1).map(() => []),
+    ]);
+    expect(JSON.stringify(repairs)).not.toContain('quiet');
+  });
+
+  it('keeps Mococo when a video of both, hosted by Fuwawa, names the host (#663)', async () => {
+    const [SHIORI, FUWAWA, MOCOCO] = ['shiori-novella', 'fuwawa-abyssgard', 'mococo-abyssgard'];
+    const channelId = ROSTER.find(({ id }) => id === SHIORI)?.channelId ?? '';
+    const streams = STREAMS.map((s) => ({
+      ...s,
+      hostId: SHIORI,
+      participantIds: [MOCOCO, SHIORI],
+    }));
+    const fetchBatch = async () =>
+      streams.map((s) => details(s, { channelId, description: 'Hello' }));
+    const theirs = { title: 'Skyrim with Shiori', hostId: FUWAWA };
+    const ownVideos = [
+      own(0, { ...theirs, participantIds: [FUWAWA, MOCOCO] }),
+      own(1, { ...theirs, participantIds: [FUWAWA] }),
+    ];
+    const { decisions } = await run({ fetchBatch, ownVideos }, streams).result;
+    expect(reasons(decisions)).toMatchObject({ v0: 'overlap-names-host', v1: 'removed' });
+  });
+
   it('decides about every generation-mate separately', async () => {
     const streams = STREAMS.map((s) => ({ ...s, participantIds: [FAUNA, KRONII, SANA] }));
     const ask = async () => [KRONII, FAUNA];
@@ -249,7 +285,7 @@ describe('preview', () => {
     const of = (id: string) => decisions.filter(({ talentId }) => talentId === id);
     expect(of(FAUNA).every(({ reason }) => reason === 'gemini-names-them')).toBe(true);
     expect(of(SANA).every(({ reason }) => reason === 'removed')).toBe(true);
-    expect(planMateRepairs(streams, decisions)[0].after).toEqual({
+    expect(planMateRepairs(streams, decisions, new Map())[0].after).toEqual({
       hostId: KRONII,
       kind: 'collab',
       participantIds: [FAUNA, KRONII],
@@ -497,7 +533,12 @@ function fakeDb(
       } else if (sql.includes('FROM talents')) {
         return { rows: ROSTER };
       } else if (sql.includes('FROM streams o')) {
-        return { rows: ownVideos.filter(({ hostId }) => (params[0] as string[]).includes(hostId)) };
+        const [mates, , , owners] = params as string[][];
+        const isRead = ({ hostId, participantIds }: OwnVideo) =>
+          mates.includes(hostId) ||
+          (owners.includes(hostId) &&
+            participantIds.some((id) => mates.includes(id) && owners.includes(id)));
+        return { rows: ownVideos.filter(isRead) };
       } else if (sql.includes('FROM streams s')) {
         const ids = params[0] as string[];
         const found = structuredClone(live.filter(({ id }) => ids.includes(id)));
@@ -521,6 +562,7 @@ describe('applyPlan and revertRun', () => {
       title: 'A',
       description: 'An invented text',
       startedAt: '2022-08-01T03:00:00.000Z',
+      durationMin: 90,
       hostId: KRONII,
       kind: 'collab',
       participantIds: [KRONII, SANA],
@@ -530,6 +572,7 @@ describe('applyPlan and revertRun', () => {
       title: 'B',
       description: null,
       startedAt: '2022-08-02T03:00:00.000Z',
+      durationMin: 90,
       hostId: KRONII,
       kind: 'collab',
       participantIds: [FAUNA, KRONII, SANA],
@@ -546,6 +589,7 @@ describe('applyPlan and revertRun', () => {
       reason: 'removed' as const,
       note: '',
     })),
+    new Map(rows.map(({ id }) => [id, []])),
   );
   const nothing = () => undefined;
   /** Apply, and return what the run's file would have. */
@@ -622,6 +666,7 @@ describe('applyPlan and revertRun', () => {
     ['the kind', { kind: 'solo' as const }],
     ['the host', { hostId: FAUNA }],
     ['the start', { startedAt: '2022-07-31T03:00:00.000Z' }],
+    ['the length (#663)', { durationMin: 91 }],
   ])('writes nothing at all when %s changed on one video', async (_, change) => {
     const now = [rows[0], { ...rows[1], ...change }];
     const db = fakeDb(now);
@@ -636,6 +681,7 @@ describe('applyPlan and revertRun', () => {
     const hers = (minutes: number, change: Partial<OwnVideo> = {}): OwnVideo => ({
       id: 'hers-video1',
       hostId: SANA,
+      participantIds: [SANA],
       title: 'Painting with Kronii',
       description: null,
       startedAt: new Date(START + minutes * 60_000 + 7000).toISOString(),
@@ -649,19 +695,26 @@ describe('applyPlan and revertRun', () => {
         startedAt: row.startedAt.replace(':00.000Z', ':05.000Z'),
         durationMin,
       }));
-    const planned = plan.map((repair, i) => ({ ...repair, startedAt: at(0)[i].startedAt }));
-    const run = (db: ReturnType<typeof fakeDb>, save = vi.fn(), checkOverlap = true) =>
-      applyPlan(db.client, planned, TABLES, save, { checkOverlap });
+    const planned = plan.map((repair, i) => ({
+      ...repair,
+      startedAt: at(60)[i].startedAt,
+      durationMin: 60,
+    }));
+    const run = (
+      db: ReturnType<typeof fakeDb>,
+      save = vi.fn(),
+      checkOverlap = true,
+      repairs: MateRepair[] = planned,
+    ) => applyPlan(db.client, repairs, TABLES, save, { checkOverlap });
 
-    it('refuses everything when a corrected length now brings hers into it', async () => {
-      const video = hers(120);
-      expect(await run(fakeDb(at(30), undefined, [video]))).toHaveLength(2);
+    it('refuses everything when hers was saved since', async () => {
+      expect(await run(fakeDb(at(60)))).toHaveLength(2);
 
-      const db = fakeDb(at(180), undefined, [video]);
+      const db = fakeDb(at(60), undefined, [hers(10)]);
       const save = vi.fn();
       await expect(run(db, save)).rejects.toThrow(/On 1 video.*v2.*another preview/);
       expect(save).not.toHaveBeenCalled();
-      expect(db.now()).toEqual(at(180));
+      expect(db.now()).toEqual(at(60));
       expect(db.log.some((sql) => /^(UPDATE|DELETE)/.test(sql))).toBe(false);
       // Read after the lock, or it could still change.
       const first = (part: string) => db.log.findIndex((sql) => sql.includes(part));
@@ -691,6 +744,44 @@ describe('applyPlan and revertRun', () => {
       expect(db.now()).toEqual(at(60));
       expect(db.log).not.toContain('COMMIT');
       expect(db.log.at(-1)).toBe('ROLLBACK');
+    });
+
+    it("refuses one that only YouTube's description linked to, at the preview (#663)", async () => {
+      const video = hers(10, { title: 'Painting' });
+      const linked = planned.map((repair) =>
+        repair.streamId === 'v2' ? { ...repair, linkedVideoIds: [video.id] } : repair,
+      );
+      // Without the link it is about something else.
+      expect(await run(fakeDb(at(60), undefined, [video]))).toHaveLength(2);
+
+      const db = fakeDb(at(60), undefined, [video]);
+      const save = vi.fn();
+      await expect(run(db, save, true, linked)).rejects.toThrow(/On 1 video.*v2/);
+      expect(save).not.toHaveBeenCalled();
+      expect(db.now()).toEqual(at(60));
+    });
+
+    it('refuses to take Mococo off when a video of both names the host (#663)', async () => {
+      const [SHIORI, FUWAWA, MOCOCO] = ['shiori-novella', 'fuwawa-abyssgard', 'mococo-abyssgard'];
+      // Mococo is the only mate on it, and the video of both has Fuwawa as its host.
+      const row: Row = { ...at(60)[1], hostId: SHIORI, participantIds: [MOCOCO, SHIORI] };
+      const about = { streamId: row.id, title: row.title, startedAt: row.startedAt };
+      const repairs = planMateRepairs(
+        [row],
+        [{ ...about, hostId: SHIORI, talentId: MOCOCO, reason: 'removed', note: '' }],
+        new Map([[row.id, []]]),
+      );
+      const joint = hers(10, {
+        title: 'Painting with Shiori',
+        hostId: FUWAWA,
+        participantIds: [FUWAWA, MOCOCO],
+      });
+      const db = fakeDb([row], undefined, [joint]);
+      await expect(run(db, vi.fn(), true, repairs)).rejects.toThrow(/On 1 video.*v2/);
+      expect(db.now()).toEqual([row]);
+      // Fuwawa alone says nothing about Mococo.
+      const solo = fakeDb([row], undefined, [{ ...joint, participantIds: [FUWAWA] }]);
+      expect(await run(solo, vi.fn(), true, repairs)).toHaveLength(1);
     });
 
     it("does not ask for a plan from the owner's list", async () => {
@@ -767,6 +858,53 @@ describe('applyPlan and revertRun', () => {
     expect(db.now()).toEqual(rows);
   });
 
+  // As the runs before this wrote them, key for key: with and without the start (#663).
+  it.each([
+    ['rules 4', 4, {}],
+    ['rules 7', 7, { startedAt: '2022-08-01T03:00:00.000Z' }],
+  ])('puts back a run from its old file, %s', async (_, rules, start) => {
+    const after = { hostId: KRONII, kind: 'solo' as const, participantIds: [KRONII] };
+    const db = fakeDb([{ ...rows[0], ...after }]);
+    db.live()[0].xmin = '42';
+    const old = {
+      tool: 'repair-phantom-mates' as const,
+      rules,
+      id: '',
+      mode: 'apply' as const,
+      complete: true,
+      target: 'here',
+      tables: TABLES,
+      createdAt: '2026-12-28T00:00:00.000Z',
+      transaction: '42',
+      source: 'plan.json',
+      repairs: [
+        {
+          streamId: 'v1',
+          title: 'A',
+          ...start,
+          before: { hostId: KRONII, kind: 'collab' as const, participantIds: [KRONII, SANA] },
+          after,
+          added: [],
+          removed: [SANA],
+          descriptionHash: '0123456789abcdef',
+        },
+      ],
+      decisions: [],
+    };
+    const text = JSON.stringify({ ...old, id: recordId(old) });
+    const applied = parseMateRecord(text, 'apply', 'here');
+    const run = { ...applied, transaction: applied.transaction as string };
+    const { reverts, skipped } = await revertRun(db.client, run, true, nothing);
+    expect([reverts.length, skipped]).toEqual([1, []]);
+    expect(db.now()).toEqual([rows[0]]);
+    // The same change as a plan is refused.
+    const plan = { ...old, mode: 'preview' as const };
+    const asPlan = JSON.stringify({ ...plan, id: recordId(plan) });
+    expect(() => parseMateRecord(asPlan, 'preview', 'here')).toThrow(
+      'made with other rules. Do another preview',
+    );
+  });
+
   it('puts back only what nobody wrote since', async () => {
     const db = fakeDb(rows);
     const run = await apply(db);
@@ -799,7 +937,7 @@ describe("a plan from the owner's list", () => {
     newRecord({
       ...content,
       mode: 'preview',
-      repairs: planMateRepairs(rows, decisions),
+      repairs: planMateRepairs(rows, decisions, new Map()),
       decisions,
     }),
   );
@@ -842,8 +980,11 @@ describe("a plan from the owner's list", () => {
     expect(db.now()).toEqual(rows);
   });
 
-  it('writes nothing when a video changed since', async () => {
-    const now = [rows[0], { ...rows[1], startedAt: '2022-07-01T00:00:00.000Z' }, rows[2]];
+  it.each([
+    ['its start', { startedAt: '2022-07-01T00:00:00.000Z' }],
+    ['its length (#663)', { durationMin: 91 }],
+  ])('writes nothing when a video changed since: %s', async (_, change) => {
+    const now = [rows[0], { ...rows[1], ...change }, rows[2]];
     const db = fakeDb(now);
     await expect(
       applyPlan(db.client, approved(), TABLES, () => undefined, { checkOverlap: false }),
@@ -917,8 +1058,12 @@ describe('readSelection', () => {
       [FAUNA, SANA],
       '2022-10-28T00:00:00.000Z',
       '2023-04-25T00:00:00.000Z',
+      ['fuwawa-abyssgard', 'mococo-abyssgard'],
     ]);
-    expect(theirs[0][0]).not.toContain('stream_participants');
+    // A video of both owners of the shared channel, when only its second one is a mate.
+    expect(theirs[0][0].replace(/\s+/g, ' ')).toContain(
+      'OR (o.host_id = ANY($4::text[]) AND EXISTS (',
+    );
     expect(calls[0][0]).toContain('READ ONLY');
     expect(calls.at(-1)?.[0]).toBe('ROLLBACK');
   });

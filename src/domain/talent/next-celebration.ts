@@ -6,7 +6,7 @@
  * Japan it is still the day before (#309).
  */
 import type { Talent } from '../types';
-import { buildCelebrationCalendar } from './calendar';
+import { buildCelebrationCalendar, type Celebration } from './calendar';
 
 /** Today's date in Japan, as `YYYY-MM-DD`. */
 export function japanToday(now: Date): string {
@@ -45,16 +45,50 @@ export function nextCelebration(talent: Talent, referenceDate: string): NextCele
   });
   const first = upcoming[0];
   if (!first) return null;
-  const sameDay = upcoming.filter((c) => c.daysUntil === first.daysUntil);
+  return merged(
+    upcoming.filter((c) => c.daysUntil === first.daysUntil),
+    referenceDate,
+  );
+}
+
+export interface TalentCelebration extends NextCelebration {
+  talentId: string;
+}
+
+/**
+ * Everyone's birthdays and debut anniversaries from today to `horizonDays` later, by date
+ * (#651). On one day, in the order of `talents`; both of one talent are one entry.
+ */
+export function upcomingCelebrations(
+  talents: readonly Talent[],
+  referenceDate: string,
+  horizonDays: number,
+): TalentCelebration[] {
+  return talents
+    .flatMap((talent) => {
+      const theirs = buildCelebrationCalendar([talent], { referenceDate, horizonDays });
+      const days = [...new Set(theirs.map((c) => c.daysUntil))];
+      return days.map((day) => ({
+        talentId: talent.id,
+        ...merged(
+          theirs.filter((c) => c.daysUntil === day),
+          referenceDate,
+        ),
+      }));
+    })
+    .sort((a, b) => a.daysUntil - b.daysUntil);
+}
+
+/** One talent's celebrations of one day. */
+function merged(sameDay: readonly Celebration[], referenceDate: string): NextCelebration {
+  const { daysUntil } = sameDay[0];
   const anniversary = sameDay.find((c) => c.kind === 'debut-anniversary');
   // The day that was counted, not the day on file: they differ for 29 February.
   const [year, month, day] = referenceDate.slice(0, 10).split('-').map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day + first.daysUntil))
-    .toISOString()
-    .slice(0, 10);
+  const date = new Date(Date.UTC(year, month - 1, day + daysUntil)).toISOString().slice(0, 10);
   return {
     date,
-    daysUntil: first.daysUntil,
+    daysUntil,
     birthday: sameDay.some((c) => c.kind === 'birthday'),
     anniversary: anniversary?.yearsSince ?? null,
   };
@@ -72,8 +106,32 @@ export interface NextCelebrationLabels {
   ordinal: Record<Intl.LDMLPluralRule, string>;
 }
 
+/** What is celebrated, and nothing about when. */
+export type CelebrationNameLabels = Pick<
+  NextCelebrationLabels,
+  'birthday' | 'anniversary' | 'both' | 'ordinal'
+>;
+
 const fill = (template: string, vars: Record<string, string | number>) =>
   template.replace(/\{(\w+)\}/g, (_, key) => String(vars[key] ?? ''));
+
+/** 「誕生日」, 「デビュー9周年」, or 「誕生日とデビュー9周年」. */
+export function celebrationName(
+  next: Pick<NextCelebration, 'birthday' | 'anniversary'>,
+  labels: CelebrationNameLabels,
+  locale: string,
+): string {
+  const anniversary =
+    next.anniversary === null
+      ? null
+      : fill(labels.anniversary, {
+          n: `${next.anniversary}${labels.ordinal[new Intl.PluralRules(locale, { type: 'ordinal' }).select(next.anniversary)]}`,
+        });
+  const birthday = next.birthday ? labels.birthday : null;
+  return birthday && anniversary
+    ? fill(labels.both, { a: birthday, b: anniversary })
+    : (birthday ?? anniversary ?? '');
+}
 
 /** 「次の記念日　誕生日とデビュー9周年、3月22日（あと110日）」 */
 export function formatNextCelebration(
@@ -88,17 +146,7 @@ export function formatNextCelebration(
     timeZone: 'UTC',
   }).format(new Date(`${next.date}T00:00:00Z`));
 
-  const anniversary =
-    next.anniversary === null
-      ? null
-      : fill(labels.anniversary, {
-          n: `${next.anniversary}${labels.ordinal[new Intl.PluralRules(locale, { type: 'ordinal' }).select(next.anniversary)]}`,
-        });
-  const birthday = next.birthday ? labels.birthday : null;
-  const what =
-    birthday && anniversary
-      ? fill(labels.both, { a: birthday, b: anniversary })
-      : (birthday ?? anniversary ?? '');
+  const what = celebrationName(next, labels, locale);
 
   const when =
     next.daysUntil === 0

@@ -27,7 +27,6 @@ import {
   type LivePerformer,
 } from '@/domain/live/live';
 import { calendarMonths, chooseYear, onTheirDays } from '@/domain/live/live-calendar';
-import { shortLiveDates } from '@/domain/live/live-date';
 import {
   LIVE_VIEWS,
   type LiveListChoice,
@@ -50,6 +49,7 @@ import { getSiteUrl, SITE_NAME } from '@/site';
 
 import { calendarView } from './calendar-view';
 import { livePeople } from './live-people';
+import { liveRow } from './live-row';
 
 const PICTURES = new Map(TALENT_PICTURES.map((picture) => [picture.talentId, picture]));
 
@@ -190,15 +190,9 @@ async function FilteredLives({ locale, dict, searchParams }: LivesViewProps) {
     ? [...new Set(months.flatMap(({ lives }) => lives.map(({ live }) => live)))]
     : [...upcoming, ...years.flatMap(({ lives }) => lives)].map(({ live }) => live);
 
-  const toRow = ({ live, days, cities }: ListedLive): LiveRowItem => ({
-    slug: live.slug,
-    href: livePath(locale, live.slug),
-    title: live.title,
+  const toRow = ({ live, ...listed }: ListedLive): LiveRowItem => ({
+    ...liveRow({ live, ...listed }, locale, t, today),
     isFes: live.kind === 'fes',
-    date: shortLiveDates(days).join(t.nameJoin),
-    startDate: days[0].startDate,
-    venue: cities?.map((city) => city[locale]).join(t.nameJoin) ?? live.venue?.[locale] ?? null,
-    stageCount: live.stageCount,
     people: chosenFirst(everyoneIn(live), choice.talentId).map(personOf),
     headCount: headCount(live),
   });

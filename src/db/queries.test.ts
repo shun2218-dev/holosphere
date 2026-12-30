@@ -75,6 +75,7 @@ import {
   getCollabShare,
   getCollabSuggestions,
   getDataset,
+  getHostTotals,
   getLatestStreamDate,
   getStreams,
   getTalentGrowth,
@@ -1066,6 +1067,22 @@ describe('getAnalyticsSnapshots', () => {
       'collab_egos',
       'collab_graph',
     ]);
+  });
+});
+
+describe('getHostTotals (#651)', () => {
+  it('adds up each host’s videos in the database, tagged "streams"', async () => {
+    const groupBy = vi.fn().mockResolvedValue([{ hostId: 'a', streamCount: 2, liveMinutes: 90 }]);
+    dbMock.selectFrom.mockReturnValue({ groupBy });
+    await expect(getHostTotals()).resolves.toEqual([
+      { hostId: 'a', streamCount: 2, liveMinutes: 90 },
+    ]);
+    expect(groupBy).toHaveBeenCalledOnce();
+    const [fields] = dbMock.select.mock.calls[0] as [Record<'streamCount' | 'liveMinutes', SQL>];
+    const text = (field: SQL) => new PgDialect().sqlToQuery(field).sql;
+    expect(text(fields.streamCount)).toBe('count(*)');
+    expect(text(fields.liveMinutes)).toBe('sum("streams"."duration_min")');
+    expect(cache.cacheTag).toHaveBeenCalledWith('streams');
   });
 });
 

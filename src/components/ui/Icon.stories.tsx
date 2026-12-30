@@ -36,6 +36,7 @@ const USES: Record<IconName, { group: Group; meaning: string; sizes: readonly Ic
     meaning: '数の右。その数の内訳へ進む。ページ送りの次のページ',
     sizes: ['text', 'md'],
   },
+  'arrow-down': { group: 'move', meaning: 'ページの下のほうにある欄に進む', sizes: ['text'] },
   'arrow-left': { group: 'move', meaning: '前のページや前の月に戻る', sizes: ['text'] },
   'arrow-up-right': { group: 'move', meaning: 'サイトの外へ出る', sizes: ['text'] },
   search: { group: 'act', meaning: '検索する', sizes: ['sm', 'lg'] },

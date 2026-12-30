@@ -16,6 +16,7 @@ import { ENDED_IDS } from '@/data/ended-activities';
 import { ROSTER_ORDER } from '@/data/roster-order';
 import { TALENT_PICTURES, TALENTS_BACKDROP } from '@/data/talent-pictures';
 import { getTalents } from '@/db/queries';
+import { branchPath } from '@/domain/branch/branch-param';
 import {
   branchCounts,
   filterTalents,
@@ -307,6 +308,7 @@ async function TalentDirectory({
                   key={section.branch}
                   id={`branch-${section.branch}`}
                   heading={BRANCH_LABELS[section.branch]}
+                  href={branchPath(locale, section.branch)}
                   count={countLabel(section.talents.length)}
                   cards={section.talents.map(toCard)}
                 />

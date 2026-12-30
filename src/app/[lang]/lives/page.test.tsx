@@ -65,6 +65,21 @@ it('moves a live to the past the day after its last day, in Japan', async () => 
   expect(await htmlFor()).not.toContain('id="lives-upcoming"');
 });
 
+it('marks the lives with a show today, in Japan, and only those (#660)', async () => {
+  const titleOf = (row: string) => row.match(/<h3[^>]*><a[^>]*>([^<]*)/)?.[1];
+  const markedAt = async (now: string, lang = 'ja') => {
+    vi.setSystemTime(new Date(now));
+    const rows = (await htmlFor({}, lang)).split('<article').slice(1);
+    return rows.filter((row) => row.includes('data-testid="today-mark"')).map(titleOf);
+  };
+  expect(await markedAt('2027-01-08T14:59:00Z')).toEqual([]);
+  expect(await markedAt('2027-01-08T15:00:00Z')).toEqual(['hololive RECORDS MUSIC STAGE 2027']);
+  expect(await markedAt('2027-01-10T14:59:00Z', 'en')).toEqual([
+    'hololive RECORDS MUSIC STAGE 2027',
+  ]);
+  expect(await markedAt('2027-01-10T15:00:00Z')).toEqual([]);
+});
+
 it('shows one person’s solo lives, with their name in the field', async () => {
   const html = await htmlFor({ talent: 'watame', kind: 'solo' });
   // Two of their own, and one they were a guest at.

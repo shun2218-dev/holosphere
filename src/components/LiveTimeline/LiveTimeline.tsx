@@ -153,23 +153,35 @@ function Section({ id, heading, count, labels, children }: SectionProps) {
   );
 }
 
-function Item(props: RowProps) {
+function Item(props: LiveFaceRowProps) {
   const { live } = props;
   return (
     <li data-testid={`live-${live.slug}`}>
-      {live.isFes && faces(live).length > 0 ? <FesRow {...props} /> : <Row {...props} />}
+      {live.isFes && faces(live).length > 0 ? <FesRow {...props} /> : <LiveFaceRow {...props} />}
     </li>
   );
 }
 
-interface RowProps {
+export interface LiveFaceRowProps {
   live: LiveRowItem;
   /** Over the date, when the heading doesn't say it. */
   year?: string;
-  labels: LiveTimelineLabels;
+  labels: Pick<
+    LiveTimelineLabels,
+    | 'performersOne'
+    | 'performersOther'
+    | 'moreOne'
+    | 'moreOther'
+    | 'cast'
+    | 'stages'
+    | 'placeJoin'
+    | 'venueUnknown'
+    | 'nameJoin'
+  >;
 }
 
-function Row({ live, year, labels }: RowProps) {
+/** One live with up to four faces, and how many more there are. A branch's page has it too. */
+export function LiveFaceRow({ live, year, labels }: LiveFaceRowProps) {
   const shown = faces(live).slice(0, ROW_FACES);
   const rest = live.headCount - shown.length;
   return (
@@ -183,6 +195,7 @@ function Row({ live, year, labels }: RowProps) {
       <LiveDate
         startDate={live.startDate}
         date={live.date}
+        mark={live.mark}
         year={year}
         className={cn('col-span-full md:col-span-1', LIVE_ROW_DATE)}
       />
@@ -216,7 +229,7 @@ function Row({ live, year, labels }: RowProps) {
   );
 }
 
-function FesRow({ live, year, labels }: RowProps) {
+function FesRow({ live, year, labels }: LiveFaceRowProps) {
   return (
     <article className="group relative isolate mt-3.5 mb-6">
       <div className="grid grid-cols-6 gap-1 md:grid-cols-12">
@@ -232,6 +245,7 @@ function FesRow({ live, year, labels }: RowProps) {
         <LiveDate
           startDate={live.startDate}
           date={live.date}
+          mark={live.mark}
           year={year}
           className={LIVE_ROW_DATE}
         />
@@ -250,7 +264,7 @@ function FesRow({ live, year, labels }: RowProps) {
   );
 }
 
-function Place({ live, labels }: Omit<RowProps, 'year'>) {
+function Place({ live, labels }: Omit<LiveFaceRowProps, 'year'>) {
   return (
     <LivePlace>
       {live.venue ?? labels.venueUnknown}
@@ -262,7 +276,7 @@ function Place({ live, labels }: Omit<RowProps, 'year'>) {
 }
 
 /** The names behind the faces, for screen readers. */
-function Cast({ live, labels }: Omit<RowProps, 'year'>) {
+function Cast({ live, labels }: Omit<LiveFaceRowProps, 'year'>) {
   if (live.people.length === 0) return null;
   const names = live.people.map(({ name }) => name).join(labels.nameJoin);
   return <p className="sr-only">{fillTemplate(labels.cast, { names })}</p>;

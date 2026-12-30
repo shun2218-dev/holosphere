@@ -153,6 +153,18 @@ export const NewUnit: Story = {
   },
 };
 
+/** A branch's heading leads to the branch's page (#651). The last section's isn't a link. */
+export const HeadingLink: Story = {
+  args: { ...NewUnit.args, href: '/ja/branches/jp' },
+  play: async ({ canvasElement }) => {
+    const heading = within(canvasElement).getByRole('heading', { level: 2 });
+    const link = within(heading).getByRole('link', { name: `JP ${newest.length}人` });
+    await expect(link).toHaveAttribute('href', '/ja/branches/jp');
+    // 24px is the least for a target (WCAG 2.5.8).
+    await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(24);
+  },
+};
+
 /** The same unit in English, as wide as on the narrowest phone: nothing is cut off. */
 export const NewUnitOnAPhone: Story = {
   parameters: { layout: 'fullscreen' },

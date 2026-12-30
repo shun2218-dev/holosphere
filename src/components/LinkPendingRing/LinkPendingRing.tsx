@@ -10,9 +10,10 @@ export interface LinkPendingRingProps {
    * `avatar`: over a round アバター, a dark veil with the ring in the middle (#524). The
    * element around everything about that person must have `data-nav-person`: it stays
    * bright while the page dims, and a press on any of its links marks the アバター.
+   * `square`: the same over a square アバター (#651).
    * `none`: draws nothing, for such a link that isn't on the アバター, like the name.
    */
-  placement?: 'end' | 'corner' | 'icon' | 'avatar' | 'none';
+  placement?: 'end' | 'corner' | 'icon' | 'avatar' | 'square' | 'none';
 }
 
 const CLASSES = {
@@ -20,6 +21,7 @@ const CLASSES = {
   corner: 'link-pending-ring link-pending-ring-corner',
   icon: 'link-pending-ring link-pending-ring-icon',
   avatar: 'link-pending-avatar',
+  square: 'link-pending-avatar link-pending-avatar-square',
   none: 'hidden',
 } as const;
 

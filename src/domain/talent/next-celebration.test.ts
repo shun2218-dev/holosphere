@@ -4,7 +4,13 @@ import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import type { Talent } from '../types';
-import { formatNextCelebration, japanToday, nextCelebration } from './next-celebration';
+import {
+  celebrationName,
+  formatNextCelebration,
+  japanToday,
+  nextCelebration,
+  upcomingCelebrations,
+} from './next-celebration';
 
 const talent = (debutDate: string, birthday: string | null): Talent => ({
   id: 't',
@@ -131,6 +137,50 @@ describe('formatNextCelebration', () => {
     expect(formatNextCelebration(on(0), ja_, 'ja')).toBe('次の記念日　誕生日、2月29日（今日）');
     expect(formatNextCelebration(on(1), en_, 'en')).toBe(
       'Next celebration: birthday, February 29 in Japan (tomorrow)',
+    );
+  });
+});
+
+describe('upcomingCelebrations (#651)', () => {
+  const someone = (id: string, debutDate: string, birthday: string | null) => ({
+    ...talent(debutDate, birthday),
+    id,
+  });
+  const days = (all: Talent[]) =>
+    upcomingCelebrations(all, '2026-12-30', 30).map(({ talentId, date }) => [talentId, date]);
+
+  it('has everything from today to 30 days later, by date, across the new year', () => {
+    expect(
+      days([
+        someone('last', '2020-01-29', null),
+        someone('too-late', '2020-01-30', null),
+        someone('today', '2020-06-01', '12-30'),
+        someone('yesterday', '2020-06-01', '12-29'),
+      ]),
+    ).toEqual([
+      ['today', '2026-12-30'],
+      ['last', '2027-01-29'],
+    ]);
+  });
+
+  it('keeps the given order on one day, and lists two days of one person apart', () => {
+    expect(
+      days([someone('b', '2020-01-04', '01-10'), someone('a', '2020-06-01', '01-04')]),
+    ).toEqual([
+      ['b', '2027-01-04'],
+      ['a', '2027-01-04'],
+      ['b', '2027-01-10'],
+    ]);
+  });
+
+  it('is one entry when both are on the same day, and says both', () => {
+    const all = upcomingCelebrations([someone('t', '2020-01-04', '01-04')], '2026-12-30', 30);
+    expect(all).toHaveLength(1);
+    expect(celebrationName(all[0], ja.talent.frame.celebration, 'ja')).toBe(
+      '誕生日とデビュー7周年',
+    );
+    expect(celebrationName(all[0], en.talent.frame.celebration, 'en')).toBe(
+      'birthday and 7th debut anniversary',
     );
   });
 });

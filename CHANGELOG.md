@@ -11,6 +11,26 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.39.0] - 2026-12-31
+
+### Added
+
+- **「本日開催」** ("Today") is beside the date of a live on a day with a show: on `/lives`, on a talent's
+  and a branch's page, and on the live's own page. A tour has it only on the days of its stops (#660).
+
+### Changed
+
+- **A branch's page** is new (#651): its groups with the year each one started and its active members,
+  the next three lives, the newest songs, the birthdays and anniversaries of the next 30 days, who
+  graduated, and the branch's totals. JP, EN and ID are linked from the title's row, and the branch
+  headings on `/talents` lead here. It no longer reads every stream.
+
+### Fixed
+
+- **`repair-phantom-mates.ts --apply`** also refuses a plan when a video's length changed since the
+  preview, or when a mate's new video is one that YouTube's description linked to then. A video of both
+  Fuwawa and Mococo now speaks for each of them. Plans made before this can't be applied (#663).
+
 ## [1.38.0] - 2026-12-30
 
 ### Added

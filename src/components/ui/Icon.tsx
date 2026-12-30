@@ -37,6 +37,7 @@ export type IconName =
   | 'caret-left' // the previous page of a list
   | 'caret-right' // beside a count that is a link; the next page of a list
   | 'arrow-left' // "back to the parent" breadcrumb
+  | 'arrow-down' // before a link to a section further down the page
   | 'arrow-up-right' // a link that leaves the site (a YouTube channel)
   | 'check' // selected facet / filter chip
   | 'caret-up' // trend rising
@@ -115,6 +116,12 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
     <>
       <path d="M19 12H6" />
       <path d="M11 7l-5 5 5 5" />
+    </>
+  ),
+  'arrow-down': (
+    <>
+      <path d="M12 5v13" />
+      <path d="M7 13l5 5 5-5" />
     </>
   ),
   'arrow-up-right': (

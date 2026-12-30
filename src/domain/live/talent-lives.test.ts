@@ -3,7 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { LIVES } from '@/data/lives';
 
 import { everyoneIn, filterLives, type Live, type LiveStop } from './live';
-import { buildTalentLives, listLives } from './talent-lives';
+import {
+  buildBranchLives,
+  buildTalentLives,
+  isOnToday,
+  listLives,
+  wholeLive,
+} from './talent-lives';
 
 const TODAY = '2026-12-28';
 
@@ -154,5 +160,99 @@ describe('listLives', () => {
         ...past,
       ]);
     }
+  });
+});
+
+describe('buildBranchLives (#651)', () => {
+  const inBranch =
+    (...ids: string[]) =>
+    (id: string) =>
+      ids.includes(id);
+
+  it('has only the lives with someone from the branch, soonest first, with only them', () => {
+    const lives = buildBranchLives(
+      [
+        live('later', '2027-03-12', { performers: ['miko', 'watame', 'risu'] }),
+        live('guest', '2027-01-09', { performers: ['miko'], guests: ['risu'] }),
+        live('nobody', '2027-01-01', { performers: ['miko', { name: { ja: '客', en: 'Guest' } }] }),
+        live('past', '2026-12-27', { performers: ['risu'] }),
+      ],
+      inBranch('watame', 'risu'),
+      TODAY,
+    );
+    expect(lives.map(({ live: { slug }, talentIds }) => [slug, talentIds])).toEqual([
+      ['guest', ['risu']],
+      ['later', ['watame', 'risu']],
+    ]);
+  });
+
+  it('keeps a live on its last day in Japan, and drops it the day after', () => {
+    const two = [live('two', '2026-12-28', { endDate: '2026-12-29' })];
+    expect(buildBranchLives(two, inBranch('watame'), '2026-12-29')).toHaveLength(1);
+    expect(buildBranchLives(two, inBranch('watame'), '2026-12-30')).toEqual([]);
+  });
+
+  it('has only the stops of a tour that any of them joined', () => {
+    // Watame was only in Tokyo, which is over.
+    expect(buildBranchLives([tour], inBranch('watame'), TODAY)).toEqual([]);
+    const [both] = buildBranchLives([tour], inBranch('watame', 'miko'), '2026-09-01');
+    expect(both.cities?.map(({ ja }) => ja)).toEqual(['東京', '福岡']);
+    const [own] = buildBranchLives([tour], inBranch('nene', 'watame'), '2026-09-01');
+    expect(own.cities).toBeNull();
+  });
+
+  it('leaves out a tour’s stops that are over, and who was only at those', () => {
+    const [left] = buildBranchLives([tour], inBranch('nene', 'watame', 'azki', 'miko'), TODAY);
+    expect(left).toEqual({
+      live: tour,
+      talentIds: ['nene', 'azki', 'miko'],
+      days: [{ startDate: '2027-02-01', endDate: '2027-02-01' }],
+      cities: [{ ja: '福岡', en: '福岡' }],
+    });
+  });
+
+  it('sorts a tour by its next stop, not by its first', () => {
+    const lives = [tour, live('january', '2027-01-09', { performers: ['nene'] })];
+    expect(slugs(buildBranchLives(lives, inBranch('nene'), TODAY))).toEqual(['january', 'tour']);
+  });
+
+  it('keeps a stop that is today, and drops it the day after', () => {
+    const cities = (today: string) =>
+      buildBranchLives([tour], inBranch('nene'), today)[0].cities?.map(({ ja }) => ja);
+    expect(cities('2026-11-01')).toEqual(['大阪', '福岡']);
+    expect(cities('2026-11-02')).toEqual(['福岡']);
+  });
+
+  it('drops a tour when every stop with the branch is over', () => {
+    const gone = (today: string) => buildBranchLives([tour], inBranch('watame', 'azki'), today);
+    expect(gone('2027-02-01')).toHaveLength(1);
+    expect(gone('2027-02-02')).toEqual([]);
+    expect(buildBranchLives([tour], inBranch('watame'), '2026-10-02')).toEqual([]);
+  });
+});
+
+describe('isOnToday (#660)', () => {
+  const daysOn = (listed: Parameters<typeof isOnToday>[0], days: readonly string[]) =>
+    days.filter((day) => isOnToday(listed, day));
+
+  it('is only the day of a live of one day', () => {
+    const one = wholeLive(live('one', '2027-02-11'));
+    expect(daysOn(one, ['2027-02-10', '2027-02-11', '2027-02-12'])).toEqual(['2027-02-11']);
+  });
+
+  it('is every day of a fes., over the end of a month too', () => {
+    const fes = wholeLive(live('fes', '2027-02-27', { endDate: '2027-03-01' }));
+    const days = ['2027-02-26', '2027-02-27', '2027-02-28', '2027-03-01', '2027-03-02'];
+    expect(daysOn(fes, days)).toEqual(['2027-02-27', '2027-02-28', '2027-03-01']);
+  });
+
+  it('is only the days of a tour’s stops, not the days between them', () => {
+    const days = ['2026-09-30', '2026-10-01', '2026-10-15', '2026-11-01', '2027-02-01'];
+    expect(daysOn(wholeLive(tour), days)).toEqual(['2026-10-01', '2026-11-01', '2027-02-01']);
+  });
+
+  it('is only the stops that someone joined, in the list of their lives', () => {
+    const [watame] = buildTalentLives([tour], 'watame', '2026-10-01').upcoming;
+    expect(daysOn(watame, ['2026-10-01', '2026-11-01', '2027-02-01'])).toEqual(['2026-10-01']);
   });
 });

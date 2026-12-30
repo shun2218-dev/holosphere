@@ -11,6 +11,7 @@ import {
   isKaraoke,
   isShorts,
   KARAOKE_MIN_DURATION_MIN,
+  listBranchSongs,
   MUSIC_CATEGORIES,
   MUSIC_PAGE_SIZE,
   MUSIC_SLICE_CATEGORIES,
@@ -533,6 +534,20 @@ describe('filterMusicItems', () => {
 
   it('matches full-width queries via NFKC', () => {
     expect(filterMusicItems(all, { q: 'ＫＩＮＧ' }, roster, NO_IDS)).toEqual([collab]);
+  });
+});
+
+describe('listBranchSongs (#651)', () => {
+  it('is what /music?branch= lists by default, in the same order', () => {
+    const videos = [
+      makeVideo({ id: 'newest', hostId: gura.id }),
+      makeVideo({ id: 'other-branch' }),
+      makeVideo({ id: 'short', hostId: gura.id, durationMin: 1 }),
+      makeVideo({ id: 'karaoke', hostId: gura.id, durationMin: 90 }),
+      makeVideo({ id: 'dance', hostId: gura.id, title: '踊ってみた', tags: ['dance'] }),
+      makeVideo({ id: 'older', hostId: gura.id }),
+    ];
+    expect(listBranchSongs(videos, 'EN', roster).map(({ id }) => id)).toEqual(['newest', 'older']);
   });
 });
 

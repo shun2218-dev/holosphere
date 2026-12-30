@@ -178,10 +178,20 @@ describe('they are not each other’s collab partner (#541)', () => {
 describe('over videos: the video counts once', () => {
   it('in the branch', () => {
     const ended = new Set(ENDED_ACTIVITIES.map(({ talentId }) => talentId));
-    expect(buildBranchView(TALENTS, STREAMS, 'EN', ROSTER_ORDER, ended)).toMatchObject({
+    const byHost = STREAMS.map(({ hostId, durationMin }) => ({
+      hostId,
+      streamCount: 1,
+      liveMinutes: durationMin,
+    }));
+    expect(buildBranchView(TALENTS, byHost, 'EN', ROSTER_ORDER, ended)).toMatchObject({
       streamCount: 4,
       liveMinutes: 240,
     });
+    // Why the page doesn't add up the nightly rows (#651): they have it twice.
+    const acc = createAirtimeAccumulator();
+    for (const one of STREAMS) accumulateAirtime(acc, scanned(one));
+    const nightly = finalizeAirtime(acc).reduce((all, row) => all + row.streamCount, 0);
+    expect(nightly).toBeGreaterThan(4);
   });
 
   it('on a tag, which lists both talents', () => {

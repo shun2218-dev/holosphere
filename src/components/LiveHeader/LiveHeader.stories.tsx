@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
+import { TodayMark } from '@/components/LiveRow/LiveRow';
 import type { LivePerson } from '@/components/LiveTimeline/LiveTimeline';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { TALENTS } from '@/data/hololive';
@@ -84,6 +85,35 @@ export const Fes: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.queryByTestId('talent-avatar')).toBeNull();
     await expect(canvas.queryByText('Guests')).toBeNull();
+  },
+};
+
+/** On a day with a show, the date says so in words (#660). */
+export const Today: Story = {
+  args: { mark: <TodayMark>本日開催</TodayMark> },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('2026年12月16日').parentElement).toHaveTextContent(
+      '2026年12月16日 本日開催',
+    );
+  },
+};
+
+/** The longest date, on a phone. */
+export const TodayOnAPhone: Story = {
+  args: {
+    title: 'HOSHIMACHI SUISEI ARENA TOUR 2026「Once Upon a Stellar」',
+    date: 'November 14, 2026 – February 27, 2027',
+    startDate: '2026-11-14',
+    artist: undefined,
+    guests: [],
+    mark: <TodayMark>Today</TodayMark>,
+    labels: en.lives.detail.header,
+  },
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const root = canvasElement.ownerDocument.documentElement;
+    await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
   },
 };
 
