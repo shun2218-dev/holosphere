@@ -4,7 +4,10 @@
  * something else, never removes anyone, and is only shown. No I/O here.
  *
  * Who is stored as a participant of their own video is never used: that has the same error.
+ * Only the two owners of the shared channel are, to tell whose video it is (#663).
  */
+import { isOwnVideo } from '@/data/shared-channel';
+
 import { mentions, ownTitleHintsAtCollab } from './_phantom-mate-names';
 import {
   type ComparedVideo,
@@ -20,6 +23,8 @@ import {
 export interface OwnVideo {
   id: string;
   hostId: string;
+  /** Only read for whose video it is: a video of both owners has the first one as its host. */
+  participantIds: string[];
   title: string;
   description: string | null;
   /** ISO-8601. Uploads have the time of publishing here, not of the event. */
@@ -167,7 +172,7 @@ export function overlapSign(
 ): OverlapSign | null {
   const host = roster.find(({ id }) => id === video.hostId);
   if (!host) return null;
-  const theirs = ownVideos.filter(({ id, hostId }) => hostId === mate.id && id !== video.id);
+  const theirs = ownVideos.filter((own) => isOwnVideo(own, mate.id) && own.id !== video.id);
   const signs = theirs.flatMap((own): OverlapSign[] => {
     const when = timingOf(video, own);
     if (!when) return [];

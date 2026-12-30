@@ -41,6 +41,7 @@ const stream = (change: Partial<SavedStream> = {}): SavedStream => ({
 const own = (change: Partial<OwnVideo> = {}): OwnVideo => ({
   id: 'sana-video1',
   hostId: SANA.id,
+  participantIds: [SANA.id],
   title: 'Painting the stars',
   description: null,
   startedAt: '2022-02-01T02:10:11.000Z',
@@ -213,6 +214,38 @@ describe('overlapSign', () => {
     // Only a clear one counts for others.
     expect(of([own({ title: 'A collab' })]).get(fauna.id)).toBeNull();
     expect(of([own()]).get(fauna.id)).toBeNull();
+  });
+
+  describe('on the shared channel (#663)', () => {
+    const [FUWAWA, MOCOCO] = ['fuwawa-abyssgard', 'mococo-abyssgard'].map(
+      (id) => ROSTER.find((person) => person.id === id) as RosterTalent,
+    );
+    const SHIORI = 'shiori-novella';
+    const video = asHostVideo(stream({ hostId: SHIORI }));
+    const theirs = (hostId: string, participantIds: string[]) => [
+      own({ title: 'Raft with Shiori', hostId, participantIds }),
+    ];
+    const signs = (videos: OwnVideo[]) =>
+      [FUWAWA, MOCOCO].map((mate) => overlapSign(video, mate, ROSTER, videos)?.reason ?? null);
+
+    it('takes a video of both for the own video of each, whoever its host is', () => {
+      for (const { id } of [FUWAWA, MOCOCO]) {
+        expect(signs(theirs(id, [FUWAWA.id, MOCOCO.id]))).toEqual([
+          'overlap-names-host',
+          'overlap-names-host',
+        ]);
+      }
+    });
+
+    it('never takes a solo video of one for the own video of the other', () => {
+      expect(signs(theirs(FUWAWA.id, [FUWAWA.id]))).toEqual(['overlap-names-host', null]);
+      expect(signs(theirs(MOCOCO.id, [MOCOCO.id]))).toEqual([null, 'overlap-names-host']);
+    });
+
+    it('still never uses who is stored on the video of anyone else', () => {
+      const videos = theirs('koseki-bijou', ['koseki-bijou', FUWAWA.id, MOCOCO.id]);
+      expect(signs(videos)).toEqual([null, null]);
+    });
   });
 
   it('takes the strongest of several, in any order', () => {

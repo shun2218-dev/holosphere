@@ -18,6 +18,12 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   graduated, and the branch's totals. JP, EN and ID are linked from the title's row, and the branch
   headings on `/talents` lead here. It no longer reads every stream.
 
+### Fixed
+
+- **`repair-phantom-mates.ts --apply`** also refuses a plan when a video's length changed since the
+  preview, or when a mate's new video is one that YouTube's description linked to then. A video of both
+  Fuwawa and Mococo now speaks for each of them. Plans made before this can't be applied (#663).
+
 ## [1.38.0] - 2026-12-30
 
 ### Added

@@ -38,6 +38,7 @@ import {
   fingerprint,
   hasNicknames,
   isSoundAnswer,
+  linkedVideoIds,
   type MateRepair,
   matesOn,
   type Reason,
@@ -103,7 +104,8 @@ async function readRoster(client: DbClient): Promise<RosterTalent[]> {
 
 /**
  * The videos on the channels of everyone who may be removed, from around that time. One
- * query for all of them. Which of them overlap is decided in `_phantom-mate-overlap`.
+ * query for all of them. A video of both owners of the shared channel is each one's own,
+ * whoever its host is (see `videoOwnerIds`). Which of them overlap is decided in `_phantom-mate-overlap`.
  */
 async function readOwnVideos(
   client: DbClient,
@@ -118,12 +120,24 @@ async function readOwnVideos(
   const last = times.reduce((a, b) => Math.max(a, b));
   const { rows } = await client.query(
     `SELECT o.id, o.host_id AS "hostId", o.title, o.description,
-            o.started_at AS "startedAt", o.duration_min AS "durationMin"
+            o.started_at AS "startedAt", o.duration_min AS "durationMin",
+            ARRAY(SELECT sp.talent_id FROM stream_participants sp
+                   WHERE sp.stream_id = o.id ORDER BY sp.talent_id) AS "participantIds"
        FROM streams o
-      WHERE o.host_id = ANY($1::text[])
+      WHERE (o.host_id = ANY($1::text[])
+             OR (o.host_id = ANY($4::text[])
+                 AND EXISTS (SELECT 1 FROM stream_participants sp
+                              WHERE sp.stream_id = o.id
+                                AND sp.talent_id = ANY($1::text[])
+                                AND sp.talent_id = ANY($4::text[]))))
         AND o.started_at BETWEEN $2::timestamptz AND $3::timestamptz
       ORDER BY o.started_at, o.id`,
-    [[...mates].sort(), day(first - OWN_VIDEO_DAYS * DAY_MS), day(last + OWN_VIDEO_DAYS * DAY_MS)],
+    [
+      [...mates].sort(),
+      day(first - OWN_VIDEO_DAYS * DAY_MS),
+      day(last + OWN_VIDEO_DAYS * DAY_MS),
+      [...SHARED_CHANNEL.owners],
+    ],
   );
   return rows.map((row) => ({ ...row, startedAt: new Date(row.startedAt).toISOString() }));
 }
@@ -232,6 +246,8 @@ export interface PreviewInput {
 
 export interface PreviewResult {
   decisions: Decision[];
+  /** By video, what YouTube's description links to now: see `linkedVideoIds`. */
+  links: Map<string, string[]>;
   /** Why it stopped early, or `null` when everything was checked. */
   stopped: string | null;
 }
@@ -354,7 +370,8 @@ export async function preview(input: PreviewInput): Promise<PreviewResult> {
     for (const { mate, note } of asking) decide(mate, problem ?? 'removed', problem ? '' : note);
     if ((index + 1) % 25 === 0) log(`${index + 1} of ${streams.length} video(s) checked.`);
   }
-  return { decisions, stopped };
+  const links = new Map([...found].map(([id, v]) => [id, linkedVideoIds(v.description)]));
+  return { decisions, links, stopped };
 }
 
 function limitReached(error: unknown): string | null {
@@ -554,8 +571,8 @@ type SaveFirst = (repairs: MateRepair[], transaction: string) => void;
 
 /**
  * The videos on which someone's own videos now speak against a removal. The preview looked
- * at the same, but a length, a title or a new video can have been saved since, and none of
- * that is in the plan. Whoever can't be checked counts too. `rows` are the videos as they
+ * at the same, but one of theirs can have been saved or changed since, and that isn't in
+ * the plan. Whoever can't be checked counts too. `rows` are the videos as they
  * were before the removal.
  */
 async function refuseProtected(
@@ -567,10 +584,14 @@ async function refuseProtected(
   const ownVideos = await readOwnVideos(client, rows, roster);
   const byId = new Map(rows.map((row) => [row.id, row]));
   const kept = repairs
-    .filter(({ streamId, removed }) => {
+    .filter(({ streamId, removed, linkedVideoIds: linked = [] }) => {
       const row = byId.get(streamId);
       if (!row) return true;
-      const signs = overlapSigns(asHostVideo(row), matesOn(row, roster), roster, ownVideos);
+      const video = asHostVideo(row);
+      // What only YouTube's description linked to counts as at the preview (#663).
+      const descriptions = [...video.descriptions, ...linked];
+      const mates = matesOn(row, roster);
+      const signs = overlapSigns({ ...video, descriptions }, mates, roster, ownVideos);
       return removed.some((id) => !signs.has(id) || Boolean(signs.get(id)?.reason));
     })
     .map(({ streamId }) => streamId);
@@ -656,6 +677,7 @@ export async function revertRun(
         ...r,
         descriptionHash: saved.get(r.streamId)?.descriptionHash ?? '',
         startedAt: saved.get(r.streamId)?.startedAt,
+        durationMin: saved.get(r.streamId)?.durationMin,
       })),
     };
     if (!writes || plan.reverts.length === 0) {
