@@ -13,12 +13,29 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ### Added
 
-- **`repair-phantom-mates.ts --preview-list <file>`** plans to take Tsukumo Sana, and nobody else, off
-  the videos on a list the owner checked, all from after her graduation. It only reads the database,
-  and also shows what it left out and which videos with her aren't on the list (#336).
 - **`repair-phantom-mates.ts --to <date>`** ends the selected days, and `--measure` writes two tables to
   label by hand from the database alone: likely real collabs, and a random sample. `--score` compares
   a plan with a labelled table (#336).
+
+### Changed
+
+- **`repair-phantom-mates.ts --apply`** needs `--number`, the number printed on the list that was read
+  (#336).
+
+### Fixed
+
+- **`repair-phantom-mates.ts`** also keeps everyone when a line of only that video, such as "Starring:",
+  "Talents:", "Performers:" or "Line up", is anywhere in the description, and keeps someone whose own
+  video from the same time names the host or shows the same event. A list with nothing to remove no
+  longer gives a reason. Plans made before this can't be applied (#336).
+
+## [1.37.0] - 2026-12-30
+
+### Added
+
+- **`repair-phantom-mates.ts --preview-list <file>`** plans to take Tsukumo Sana, and nobody else, off
+  the videos on a list the owner checked, all from after her graduation. It only reads the database,
+  and also shows what it left out and which videos with her aren't on the list (#336).
 
 ### Changed
 
@@ -33,11 +50,8 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 ### Fixed
 
 - **`repair-phantom-mates.ts`** keeps everyone when a line of only that video, such as "Starring:",
-  introduces people, wherever it is in the description, and also for "Talents:", "Performers:" and
-  "Line up". It also keeps someone whose own video from the same time names the host or shows the same
-  event. Plans made before this can't be applied (#336).
-- **`repair-phantom-mates.ts --apply`** needs `--number` with the plan number from the list the owner
-  read, and a list with nobody to remove no longer gives a reason for removing them (#336).
+  introduces people just above a repeated list of links (with at most three repeated lines between
+  them). Plans made before this can't be applied (#336).
 
 ## [1.36.0] - 2026-12-30
 
