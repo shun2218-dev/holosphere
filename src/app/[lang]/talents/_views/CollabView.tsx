@@ -20,7 +20,7 @@ import type { CollabEgoData } from '@/domain/collab/collab-snapshot';
 import { buildEgoMap, EGO_PARTNER_LIMIT, parseEgoTalent } from '@/domain/collab/ego-map';
 import { groupTalentsByBranch } from '@/domain/talent/talent-directory';
 import { GENERATION_BRANCH, type Talent } from '@/domain/types';
-import { affiliationLabel } from '@/i18n/affiliation-label';
+import { talentAffiliationLabel } from '@/i18n/affiliation-label';
 import type { Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { joinSentences } from '@/i18n/sentences';
@@ -244,7 +244,7 @@ function egoProps(
       name: talent.name,
       color: talent.color,
       picture: PICTURES.get(talent.id),
-      affiliation: affiliationLabel(talent.generation, locale),
+      affiliation: talentAffiliationLabel(talent, locale),
       guestAppearances: profile.guestAppearanceCount,
       hostedStreams: profile.hostedStreamCount,
     },

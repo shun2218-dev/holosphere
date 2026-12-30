@@ -30,7 +30,7 @@ import {
   talentViewHref,
 } from '@/domain/talent/talent-view';
 import { BRANCH_LABELS, GENERATION_BRANCH, type Talent } from '@/domain/types';
-import { affiliationLabel } from '@/i18n/affiliation-label';
+import { affiliationLabel, talentAffiliationLabel } from '@/i18n/affiliation-label';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
@@ -203,7 +203,7 @@ async function TalentDirectory({
   // search must match the Japanese name in either locale — see `matchesTalentQuery`.
   const roster = await getTalents();
   const matches = filterTalents(roster, filter);
-  const sections = groupTalentsIntoSections(matches, ENDED_IDS, ROSTER_ORDER);
+  const sections = groupTalentsIntoSections(matches, ENDED_IDS, ROSTER_ORDER, filter.group);
   // Active people only, so each tab says the same number as its heading (#429).
   const counts = branchCounts(roster, ENDED_IDS, filter);
 
@@ -220,7 +220,7 @@ async function TalentDirectory({
     talent: {
       id: talent.id,
       name: localizedTalentName(talent, locale),
-      generation: affiliationLabel(talent.generation, locale),
+      generation: talentAffiliationLabel(talent, locale),
       color: talent.color,
     },
     href: talentPath(locale, talent.id),

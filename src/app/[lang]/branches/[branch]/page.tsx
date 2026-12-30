@@ -21,7 +21,7 @@ import { buildBranchSummary } from '@/domain/summary/branch-summary';
 import { talentPath, talentsHref } from '@/domain/talent/talent-url';
 import { BRANCH_LABELS, BRANCHES } from '@/domain/types';
 import { talentRef } from '@/domain/view/refs';
-import { affiliationLabel, affiliationParts } from '@/i18n/affiliation-label';
+import { affiliationParts, talentAffiliationLabel } from '@/i18n/affiliation-label';
 import { DEFAULT_LOCALE, isLocale, LOCALES } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
@@ -123,7 +123,10 @@ async function BranchContent({ params }: PageProps) {
           talent ? { name: localizedTalentName(talent, locale), color: talent.color } : null,
           talentPath(locale, member.talentId),
         ),
-        generation: affiliationLabel(member.generation, locale),
+        generation: talentAffiliationLabel(
+          { id: member.talentId, generation: member.generation },
+          locale,
+        ),
       };
     });
   const endedCount =

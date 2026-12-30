@@ -1,3 +1,4 @@
+import { groupsOf } from '@/data/talent-groups';
 import type { Dictionary } from '@/i18n/types';
 
 import type { BranchMember } from '../branch/branch-view';
@@ -25,7 +26,10 @@ export function buildBranchSummary(
   number: (value: number) => string,
 ): SummaryPart[] {
   if (members.length === 0) return [];
-  const groups = new Set(members.map((member) => member.generation));
+  // A set: someone in two groups (#654) adds no group that is already there.
+  const groups = new Set(
+    members.flatMap(({ talentId, generation }) => groupsOf({ id: talentId, generation })),
+  );
   const first = members[0].generation;
   // The group of whoever debuted last; the roster order wins a tie.
   let newest = members[0];

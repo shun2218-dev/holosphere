@@ -90,6 +90,24 @@ describe('filterTalents', () => {
     expect(filterTalents(ROSTER, { group: 'asobimawaritai' })).toEqual([]);
   });
 
+  it('puts someone in two groups in both lists, and once in every other (#654)', () => {
+    const count = (filter: Parameters<typeof filterTalents>[1]) =>
+      filterTalents(TALENTS, filter).filter(({ id }) => id === 'fubuki').length;
+    expect(count({ group: 'gen1' })).toBe(1);
+    expect(count({ group: 'gamers' })).toBe(1);
+    expect(count({ group: 'gen2' })).toBe(0);
+    expect(count({ branch: 'JP' })).toBe(1);
+    expect(count({})).toBe(1);
+  });
+
+  it('leaves every other group as it was (#654)', () => {
+    for (const group of GENERATIONS.filter((id) => id !== 'gen1')) {
+      expect(filterTalents(TALENTS, { group })).toEqual(
+        TALENTS.filter(({ generation }) => generation === group),
+      );
+    }
+  });
+
   it('combines branch and query as AND', () => {
     expect(filterTalents(ROSTER, { branch: 'JP', q: 'peko' }).map((t) => t.id)).toEqual(['pekora']);
     expect(filterTalents(ROSTER, { branch: 'EN', q: 'peko' })).toEqual([]);
@@ -159,6 +177,33 @@ describe('groupTalentsIntoSections', () => {
     );
     expect(branches.map((g) => [g.branch, ids(g.talents)])).toEqual([['JP', ['fubuki']]]);
     expect(ids(ended)).toEqual(['sora', 'pekora', 'marine', 'kronii', 'ollie']);
+  });
+
+  it('orders one group by debut, then the roster file, whoever has another group (#654)', () => {
+    const listOf = (group: GenerationId) => {
+      const { branches, ended } = groupTalentsIntoSections(
+        filterTalents(TALENTS, { group }),
+        new Set(ENDED_ACTIVITIES.map((entry) => entry.talentId)),
+        ROSTER_ORDER,
+        group,
+      );
+      return [...branches.flatMap((section) => section.talents), ...ended];
+    };
+    // Aki, Matsuri and Fubuki debuted on the same day; Haato the day after.
+    expect(ids(listOf('gen1')).slice(0, 4)).toEqual([
+      'aki-rosenthal',
+      'natsuiro-matsuri',
+      'fubuki',
+      'akai-haato',
+    ]);
+    expect(groupDebutSpan(listOf('gen1'))).toEqual({ from: '2018-06-01', to: '2018-06-02' });
+    expect(ids(listOf('gamers'))).toEqual(['fubuki', 'mio', 'nekomata-okayu', 'korone']);
+  });
+
+  it('keeps Fubuki first in Gamers, once, in the whole list (#654)', () => {
+    const jp = ids(groupTalentsByBranch(TALENTS, ROSTER_ORDER)[0].talents);
+    expect(jp.filter((id) => id === 'fubuki')).toHaveLength(1);
+    expect(jp[jp.indexOf('fubuki') + 1]).toBe('mio');
   });
 
   it('leaves out sections with nobody in them', () => {

@@ -8,7 +8,7 @@ import { ROSTER_ORDER } from '@/data/roster-order';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { groupTalentsIntoSections } from '@/domain/talent/talent-directory';
 import type { Talent } from '@/domain/types';
-import { affiliationLabel } from '@/i18n/affiliation-label';
+import { talentAffiliationLabel } from '@/i18n/affiliation-label';
 import type { Locale } from '@/i18n/config';
 import { localizedTalentName } from '@/i18n/talent-name';
 
@@ -25,7 +25,7 @@ const toCards = (talents: readonly Talent[], locale: Locale) =>
     talent: {
       id: talent.id,
       name: localizedTalentName(talent, locale),
-      generation: affiliationLabel(talent.generation, locale),
+      generation: talentAffiliationLabel(talent, locale),
       color: talent.color,
     },
     href: `/${locale}/talents/${talent.id}`,

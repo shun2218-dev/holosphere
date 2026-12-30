@@ -188,6 +188,19 @@ unit (`affiliationParts`), so it reads "EN Justice", not "EN, EN Justice". On a
 card, the label can break after 「★」. In a branch's list, it goes on its own line if
 it doesn't fit.
 
+**Someone in two groups (#654).** Shirakami Fubuki is in the 1st generation and in
+Gamers, and is the only one with two (owner, 2026-12-30). For a person, use
+`talentAffiliationLabel`; `affiliationLabel` is for a group's own name. It says both
+groups everywhere, however narrow the place: 「JP 1期生・ゲーマーズ」, `JP Gen 1 & Gamers`.
+It is never shortened or made smaller. If it doesn't fit, it breaks between the two groups
+(`AffiliationText`). The talent hero says 「hololive JP の1期生、ゲーマーズのタレント」 ("hololive
+JP’s Gen 1 and Gamers"), and each name links to its own list. Fubuki is in both groups'
+lists (`/talents?group=`), each in the order debut, then roster file, and is counted in
+both. In the whole list, in a branch's list and in every other count, Fubuki is there once, at
+the place of `Talent.generation` (Gamers). The second group is in
+`src/data/talent-groups.ts`, not in the database: ask `groupsOf` or `isInGroup` who is in
+a group, and never compare `generation`.
+
 **Sentences side by side.** When two dictionary strings make one paragraph, join
 them with `joinSentences` (or put `sentenceGap` between text and a link): a space in
 English, nothing in Japanese. The story tests fail when English text runs together,

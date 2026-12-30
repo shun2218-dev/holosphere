@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { TALENTS } from '@/data/hololive';
 import { GENERATIONS } from '@/domain/types';
 
-import { affiliationLabel, affiliationParts } from './affiliation-label';
+import { affiliationLabel, affiliationParts, talentAffiliationLabel } from './affiliation-label';
 
 describe('affiliationLabel', () => {
   it.each([
@@ -47,6 +48,24 @@ describe('affiliationLabel', () => {
     for (const generation of GENERATIONS) {
       const { branch, unit } = affiliationParts(generation, 'en');
       expect(affiliationLabel(generation, 'en')).toBe(`${branch} ${unit}`);
+    }
+  });
+});
+
+describe('talentAffiliationLabel (#654)', () => {
+  it('says both groups of someone in two, with the branch once', () => {
+    const fubuki = { id: 'fubuki', generation: 'gamers' } as const;
+    expect(talentAffiliationLabel(fubuki, 'ja')).toBe('JP 1期生・ゲーマーズ');
+    expect(talentAffiliationLabel(fubuki, 'en')).toBe('JP Gen 1 & Gamers');
+  });
+
+  it("is the group's own label for everyone else", () => {
+    for (const talent of TALENTS.filter(({ id }) => id !== 'fubuki')) {
+      for (const locale of ['ja', 'en'] as const) {
+        expect(talentAffiliationLabel(talent, locale)).toBe(
+          affiliationLabel(talent.generation, locale),
+        );
+      }
     }
   });
 });

@@ -51,6 +51,9 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ### Fixed
 
+- **Shirakami Fubuki** is now in both the 1st generation and Gamers: in both lists, and with both names
+  wherever a talent's group is shown (「JP 1期生・ゲーマーズ」, "JP Gen 1 & Gamers"). The branch lists and
+  the head counts still have each talent once (#654).
 - **When the Gemini prepaid credits run out**, the ingest, the backfill and the repair scripts say so
   again, and all but the ingest stop early. Google now answers with HTTP 402 instead of 429, which they didn't know (#645).
 - **`repair-phantom-mates.ts`** also keeps everyone when a line of only that video, such as "Starring:",

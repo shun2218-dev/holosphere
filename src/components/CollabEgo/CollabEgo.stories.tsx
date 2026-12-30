@@ -435,6 +435,48 @@ export const EnglishPhone: Story = {
   },
 };
 
+/** Someone in two groups in the middle (#654): both are in the line under the name. */
+const FUBUKI_PARTNERS = [
+  ['mio', 520],
+  ['hoshimachi-suisei', 431],
+  ['korone', 390],
+  ['nekomata-okayu', 377],
+  ['miko', 240],
+] as const;
+
+export const TwoGroups: Story = {
+  args: egoFixture(TALENTS, 'fubuki', FUBUKI_PARTNERS),
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText('JP 1期生・ゲーマーズ')).toBeVisible();
+  },
+};
+
+export const TwoGroupsPhone: Story = {
+  ...TwoGroups,
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByText('JP 1期生・ゲーマーズ・ほかの人の配信・動画への出演 1,101本'),
+    ).toBeVisible();
+    await fitsTheScreen();
+  },
+};
+
+export const TwoGroupsEnglishPhone: Story = {
+  args: {
+    ...egoFixture(TALENTS, 'fubuki', FUBUKI_PARTNERS, 'en'),
+    labels: en.collabView.ego,
+    locale: 'en',
+  },
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByText("JP Gen 1 & Gamers · On other people's streams: 1,101"),
+    ).toBeVisible();
+    await fitsTheScreen();
+  },
+};
+
 const NEARLY_EQUAL_EN = egoFixture(
   TALENTS,
   'hoshimachi-suisei',

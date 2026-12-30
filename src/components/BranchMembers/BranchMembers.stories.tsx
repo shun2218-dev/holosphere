@@ -7,7 +7,7 @@ import { ROSTER_ORDER } from '@/data/roster-order';
 import { type BranchMember, buildBranchView } from '@/domain/branch/branch-view';
 import { BRANCH_LABELS, type BranchId } from '@/domain/types';
 import { talentRef } from '@/domain/view/refs';
-import { affiliationLabel } from '@/i18n/affiliation-label';
+import { affiliationLabel, talentAffiliationLabel } from '@/i18n/affiliation-label';
 import type { Locale } from '@/i18n/config';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
@@ -31,7 +31,10 @@ const toItems = (members: readonly BranchMember[], locale: Locale): BranchMember
         talent ? { name: localizedTalentName(talent, locale), color: talent.color } : null,
         `/${locale}/talents/${member.talentId}`,
       ),
-      generation: affiliationLabel(member.generation, locale),
+      generation: talentAffiliationLabel(
+        { id: member.talentId, generation: member.generation },
+        locale,
+      ),
     };
   });
 
@@ -85,6 +88,9 @@ export const ActiveMembers: Story = {
     await expect(within(list).getAllByRole('listitem')).toHaveLength(43);
     // Nobody who graduated is in this list.
     await expect(within(list).queryByRole('link', { name: '湊あくあ' })).toBeNull();
+    // Someone in two groups is one row, with both (#654).
+    await expect(within(list).getAllByRole('link', { name: '白上フブキ' })).toHaveLength(1);
+    await expect(list).toHaveTextContent('白上フブキJP 1期生・ゲーマーズ大神ミオJP ゲーマーズ');
   },
 };
 
@@ -139,6 +145,24 @@ export const BranchPageEn: Story = {
     await expect(
       canvas.getByRole('heading', { name: /Graduated or no longer active/ }),
     ).toHaveTextContent('Graduated or no longer active 5 talents');
+  },
+};
+
+/** Edge: two groups on the narrowest phone (#654). The label wraps; the name isn't cut. */
+export const TwoGroupsOnAPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: {
+    ...cards('JP', 'en').members,
+    members: cards('JP', 'en').members.members.filter(({ talent }) =>
+      ['oozora-subaru', 'fubuki', 'mio'].includes(talent.id),
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const [, fubuki] = within(canvasElement).getAllByRole('listitem');
+    await expect(fubuki).toHaveTextContent('Shirakami FubukiJP Gen 1 & Gamers');
+    await expect(fubuki.scrollWidth).toBeLessThanOrEqual(fubuki.clientWidth);
+    const name = within(fubuki).getByText('Shirakami Fubuki');
+    await expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
   },
 };
 

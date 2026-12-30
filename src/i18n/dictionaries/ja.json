@@ -1091,6 +1091,7 @@
   "summary": {
     "talent": {
       "intro": "{name}は、{branch} の{before}{unit}{after}のタレントで、[{date}]にデビューしました。",
+      "unitJoin": "、",
       "year": "[{year}年]の動画は",
       "sinceDebut": "デビューしてからの動画は",
       "twoWithPartner": "{period}[{a}（{aShare}）]と[{b}（{bShare}）]が多く、よく一緒に配信してきたのは[{partner}（{count}）]です。",
