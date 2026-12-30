@@ -1,16 +1,18 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
+import { useId, useState } from 'react';
 
 import { Button } from '@/components/ui/Button';
-import { Icon } from '@/components/ui/Icon';
-import { useHeaderMenu } from '@/hooks/useHeaderMenu';
+import { dialogCommand, useHeaderMenu } from '@/hooks/useHeaderMenu';
 import { DEFAULT_LOCALE, type Locale } from '@/i18n/config';
-import { cn } from '@/utils/cn';
 
 import { LocaleSwitch } from './LocaleSwitch';
+import { MenuLines } from './MenuLines';
 import { NavBrand } from './NavBrand';
 import { NavLinks } from './NavLinks';
+import { PageQuery } from './PageQuery';
+import { SiteMenu } from './SiteMenu';
 
 export interface SiteNavLabels {
   /** Accessible name for the brand mark, which links to the home hub. */
@@ -19,9 +21,15 @@ export interface SiteNavLabels {
   music: string;
   lives: string;
   tags: string;
-  language: string;
-  /** Accessible name for the mobile hamburger toggle. */
+  /** In the menu only: the other pages and views of each section. */
+  songs: string;
+  activity: string;
+  collab: string;
+  calendar: string;
+  branches: string;
+  /** The menu's name, and its button's. */
   menu: string;
+  closeMenu: string;
   /** Accessible name for the whole bar. */
   main: string;
 }
@@ -33,8 +41,13 @@ const DEFAULT_LABELS: SiteNavLabels = {
   music: 'Music',
   lives: 'Lives',
   tags: 'Tags',
-  language: 'Language',
+  songs: 'All songs',
+  activity: 'Activity',
+  collab: 'Collaborations',
+  calendar: 'Calendar',
+  branches: 'Branches',
   menu: 'Menu',
+  closeMenu: 'Close menu',
   main: 'Primary',
 };
 
@@ -46,64 +59,65 @@ export interface SiteNavProps {
 }
 
 /**
- * Top navigation shared across routes. A thin client orchestrator: it reads
- * `usePathname()` and the {@link useHeaderMenu} disclosure state, then composes
- * the presentational `NavBrand` / `NavLinks` / `LocaleSwitch` parts.
+ * Top navigation shared across routes: the logo, the main sections, the other language
+ * and the button of the menu, which has the whole site (#636). On a phone Lives and the
+ * language are only in the menu. It scrolls away with the page (#300).
  *
- * It has no background of its own, so a page's artwork can run up behind it.
- * Below `md` the two main sections stay in the bar; Lives, Tags and the language
- * switch move into the menu. At `md`+ everything is inline. The desktop bar carries the
- * test ids; the mobile parts do not, so each id resolves uniquely.
+ * It has no background of its own, so a page's artwork can run up behind it. While the
+ * menu is open, the logo stays, dimmed like the page, and the rest is hidden: the menu's
+ * × lies over the button (`.site-header` in `globals.css`).
  */
 export function SiteNav({ lang = DEFAULT_LOCALE, labels = DEFAULT_LABELS }: SiteNavProps) {
   const pathname = usePathname();
-  const { open, toggle, menuId, triggerRef } = useHeaderMenu();
-  const { talents, music, lives, tags } = labels;
-  const navLabels = { talents, music, lives, tags };
+  // Null until the scripts have read it (`PageQuery`).
+  const [knownQuery, setQuery] = useState<string | null>(null);
+  const query = knownQuery ?? '';
+  const menuId = useId();
+  const { triggerRef, onOpenClick, ...menu } = useHeaderMenu(
+    knownQuery === null ? null : `${pathname}?${knownQuery}`,
+  );
 
   return (
-    <header className="relative z-40">
+    <header className="site-header relative z-40">
+      <PageQuery onChange={setQuery} />
       <nav aria-label={labels.main} className="mx-auto w-full max-w-[1280px] px-5 md:px-10">
-        <div className="flex items-center justify-between gap-3 py-4">
+        <div className="flex h-19 items-center justify-between gap-3">
           <NavBrand lang={lang} homeLabel={labels.home} />
-
-          {/* Desktop: every link + the language switcher (md and up). */}
-          <div className="hidden items-center gap-7 md:flex">
-            <NavLinks lang={lang} labels={navLabels} pathname={pathname} withTestIds />
-            <LocaleSwitch lang={lang} pathname={pathname} label={labels.language} withTestIds />
+          <div className="flex items-center gap-4 md:gap-7">
+            <div className="site-header-fade flex items-center gap-7">
+              <NavLinks lang={lang} labels={labels} pathname={pathname} />
+              <LocaleSwitch
+                lang={lang}
+                pathname={pathname}
+                query={query}
+                className="relative before:absolute before:left-0 before:h-4 before:w-px before:bg-white/28 max-md:hidden md:pl-7"
+              />
+            </div>
+            {/* Not every browser could open it without scripts; the footer has every section. */}
+            <div className="site-header-swap -mr-2 noscript:hidden">
+              <Button
+                ref={triggerRef}
+                aria-label={labels.menu}
+                aria-haspopup="dialog"
+                aria-expanded={menu.open}
+                aria-controls={menuId}
+                onClick={onOpenClick}
+                {...dialogCommand(menuId, 'show-modal')}
+              >
+                <MenuLines />
+              </Button>
+            </div>
           </div>
-
-          {/* Mobile: the two main sections + a menu toggle (below md). */}
-          <div className="flex items-center gap-4 md:hidden">
-            <NavLinks
-              lang={lang}
-              labels={navLabels}
-              pathname={pathname}
-              only={['music', 'talents']}
-            />
-            <Button
-              ref={triggerRef}
-              className="-mr-3"
-              aria-label={labels.menu}
-              aria-expanded={open}
-              aria-controls={menuId}
-              onClick={toggle}
-            >
-              <Icon name={open ? 'close' : 'menu'} size="md" />
-            </Button>
-          </div>
-        </div>
-
-        {/* Mobile disclosure panel. Always mounted (stable `aria-controls`
-            target) but hidden until open and at md+, where the inline bar wins. */}
-        <div
-          id={menuId}
-          className={cn('items-center justify-between pb-4 md:hidden', open ? 'flex' : 'hidden')}
-        >
-          <NavLinks lang={lang} labels={navLabels} pathname={pathname} only={['lives', 'tags']} />
-          <LocaleSwitch lang={lang} pathname={pathname} label={labels.language} />
         </div>
       </nav>
+      <SiteMenu
+        id={menuId}
+        lang={lang}
+        labels={labels}
+        pathname={pathname}
+        query={query}
+        menu={menu}
+      />
     </header>
   );
 }

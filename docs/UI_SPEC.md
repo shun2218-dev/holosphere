@@ -304,7 +304,8 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
 - Text that only narrows a list or switches a view can stay plain text with an
   underline, the chosen one in the accent (`/lives`, the branches).
 - Every icon the site draws is in `Icon` and in the UI/Icon story, never an `<svg>` or a
-  text symbol inside a component (#526). A link's words end with → (`arrow-right`), and a
+  text symbol inside a component (#526). One exception: the menu button's three lines
+  (`MenuLines`), which move one by one. A link's words end with → (`arrow-right`), and a
   count that is a link has › on its right (`caret-right`).
 - The pager (`MusicPagination`) also uses ‹ and › (`caret-left`, `caret-right`), alone, for
   the previous and the next page (#630). Each is 44px square with no background, and named
@@ -329,6 +330,39 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
 - A plain text link that can be narrower than 44px uses `focus-box` (#521), not
   `min-w-11`: the link stays as wide as its text, so a row still starts at the page's left
   edge, and the box to tap and the focus ring are centred on the text.
+
+### 1.4.0 The header and its menu (#636)
+
+- **The bar** is 76px high at every width and scrolls away with the page. On a PC: the logo,
+  楽曲, タレント, ライブ, the other language, the menu's button. On a phone: the logo, 楽曲, タレント,
+  the button (`NavLinks`). Narrower than 360px the logo is its mark only.
+- **The menu** (`SiteMenu`) is the whole site, in a drawer from the right: 360px wide from `md`,
+  else 312px or 80% of the window, as high as the window. Its links are in `site-menu.ts`: a new
+  page or view people should find goes there. In order: 楽曲 (曲の一覧), タレント (アクティビティ,
+  コラボ), ライブ (カレンダー), タグ, the branches, and the other language at the bottom. The sections
+  are 22px, what is under them 16px (#643).
+- It is opaque (`--hs-menu`, `#0b2263`) with the site's own colours, also over a talent's page.
+  The rest of the window is darkened (`rgb(4 8 24 / 0.6)`).
+- The drawer has a logo of its own at its top left, in one row with the ×. The header's logo stays
+  where it is, dimmed like the page. The header's links and button are hidden while it is open.
+- The section you are in has the accent. A line is under exactly the page shown, `?view=`
+  included. A filter (`?q=`, `?branch=`) doesn't change which page it is.
+- It is a modal `<dialog>`: the browser keeps the page behind it inert and closes it on Escape.
+  The ×, the page behind and every link in it close it too, a link to the page shown included.
+  So does a new page or view that comes while it is open.
+  Focus starts on the × and goes back to the button. The page behind doesn't scroll, and nothing
+  moves when its scrollbar goes (`useHeaderMenu`).
+- Its buttons also have `commandfor`, so the browser opens and closes it by itself before the scripts
+  run (Chrome 135, Firefox 144, Safari 26.2). An older browser waits for the scripts.
+- Every link has at least 44px each way to press, by an invisible area where the word is smaller.
+- It opens in 320ms and closes in 220ms, its words one group after another. Only `transform` and
+  `opacity` move, and nothing does with `prefers-reduced-motion: reduce`.
+- **The language switch** (`LocaleSwitch`) is the same in the header, the menu and the footer: only
+  the other language, by its own name, with the `globe`. It is muted and never underlined, so it
+  isn't taken for the page shown. It keeps the page's query. The query is only known once the
+  scripts run, so that prerendered pages stay prerendered: until then the link has the path alone.
+- Without scripts the menu's button isn't shown. The footer has every section and the other
+  language, so it is the way around then.
 
 ### 1.4.1 Something failed (#528)
 

@@ -26,6 +26,14 @@ test.describe('Footer and summaries', () => {
     await expect(page).toHaveURL(/\/en\/talents\/pekora$/);
   });
 
+  test('the other language keeps the view of the page', async ({ page }) => {
+    await page.goto('/ja/talents?view=collab');
+    const english = page.getByRole('contentinfo').getByRole('link', { name: 'English' });
+    await expect(english).toHaveAttribute('href', '/en/talents?view=collab');
+    await english.click();
+    await expect(page).toHaveURL(/\/en\/talents\?view=collab$/);
+  });
+
   test('a talent, a branch and the home page have their summary', async ({ page }) => {
     await page.goto('/ja/talents/pekora');
     await expect(page.getByTestId('talent-intro')).toContainText('デビューしました。');
@@ -61,6 +69,23 @@ test.describe('Footer and summaries', () => {
         await expect(note).toContainText(text);
       });
     }
+
+    // The menu needs a script (#636), so the footer is the way to every section.
+    test('every section and the other language can be reached on a phone', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto('/ja/tags');
+      await expect(page.locator('button[aria-haspopup="dialog"]')).toBeHidden();
+      const footer = page.getByRole('contentinfo');
+      for (const name of ['楽曲', 'タレント', 'ライブ', 'タグ']) {
+        await expect(footer.getByRole('link', { name, exact: true })).toBeVisible();
+      }
+      await expect(footer.getByRole('link', { name: 'English' })).toHaveAttribute(
+        'href',
+        '/en/tags',
+      );
+      await footer.getByRole('link', { name: 'ライブ' }).click();
+      await expect(page).toHaveURL(/\/ja\/lives$/);
+    });
   });
 
   // The pages with a sentence that #459's guard (streamed-segments.spec) doesn't

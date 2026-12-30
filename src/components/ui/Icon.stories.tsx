@@ -40,7 +40,7 @@ const USES: Record<IconName, { group: Group; meaning: string; sizes: readonly Ic
   'arrow-up-right': { group: 'move', meaning: 'サイトの外へ出る', sizes: ['text'] },
   search: { group: 'act', meaning: '検索する', sizes: ['sm', 'lg'] },
   close: { group: 'act', meaning: '入力を消す、選択を外す、閉じる', sizes: ['sm', 'md', 'lg'] },
-  menu: { group: 'act', meaning: 'メニューを開く', sizes: ['md'] },
+  globe: { group: 'move', meaning: 'もう一方の言語のページへ', sizes: ['text'] },
   share: { group: 'act', meaning: '共有する', sizes: ['md'] },
   sort: { group: 'act', meaning: '並べ替える', sizes: ['md'] },
   list: { group: 'show', meaning: '一覧で見る', sizes: ['lg'] },
@@ -91,6 +91,7 @@ export const AllIcons: Story = {
         <h2 className="border-line border-b pb-2 text-lg">ここにないもの</h2>
         <ul className="mt-4 flex list-disc flex-col gap-1.5 pl-5 text-muted">
           <li>ロゴ: UI/Logo</li>
+          <li>メニューのボタンの3本線と、メニューの×: Site/SiteNav（線が1本ずつ動く）</li>
           <li>読み込み中の輪: Site/LinkPendingRing（CSS の動き）</li>
           <li>図とグラフの線や形: それぞれの部品</li>
           <li>時差の「‹」「›」: 前の日と次の日の記号。説明文でも文字として使う</li>

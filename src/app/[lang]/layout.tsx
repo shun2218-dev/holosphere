@@ -131,8 +131,8 @@ export default async function RootLayout({
     home: dict.nav.home,
     music: dict.nav.music,
     talents: dict.nav.talents,
+    lives: dict.nav.lives,
     tags: dict.nav.tags,
-    language: dict.nav.language,
   };
 
   return (
@@ -167,7 +167,7 @@ export default async function RootLayout({
           fallback={
             <header className="relative z-40">
               <div className="mx-auto w-full max-w-[1280px] px-5 md:px-10">
-                <div className="flex items-center justify-between gap-3 py-4">
+                <div className="flex h-19 items-center justify-between gap-3">
                   <NavBrand lang={lang} homeLabel={dict.nav.home} />
                 </div>
               </div>
