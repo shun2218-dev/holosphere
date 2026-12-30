@@ -76,14 +76,14 @@ test.describe('Footer and summaries', () => {
       await page.goto('/ja/tags');
       await expect(page.locator('button[aria-haspopup="dialog"]')).toBeHidden();
       const footer = page.getByRole('contentinfo');
-      for (const name of ['楽曲', 'タレント', 'ライブ', 'タグ']) {
+      for (const name of ['Music 楽曲', 'Talents タレント', 'Lives ライブ', 'Tags タグ']) {
         await expect(footer.getByRole('link', { name, exact: true })).toBeVisible();
       }
       await expect(footer.getByRole('link', { name: 'English' })).toHaveAttribute(
         'href',
         '/en/tags',
       );
-      await footer.getByRole('link', { name: 'ライブ' }).click();
+      await footer.getByRole('link', { name: 'Lives ライブ' }).click();
       await expect(page).toHaveURL(/\/ja\/lives$/);
     });
   });

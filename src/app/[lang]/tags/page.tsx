@@ -5,6 +5,7 @@ import { EngagementByTag } from '@/components/EngagementByTag/EngagementByTag';
 import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategoryTrends';
 import { LIST_PAGE } from '@/components/ui/list-page';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { SectionTitle } from '@/components/ui/SectionTitle';
 import { TALENT_NAME_TAGS } from '@/data/talent-name-tags';
 import { getAnalyticsSnapshots, getCategoryTrends } from '@/db/queries';
 import { topEngagementTags } from '@/domain/analytics';
@@ -82,7 +83,10 @@ export default async function TagsPage({ params }: PageProps) {
         ])}
       />
       <GradientBackdrop />
-      <PageHeader title={dict.tags.title} intro={dict.tags.intro} />
+      <PageHeader
+        title={<SectionTitle section="tags" locale={locale} label={dict.tags.title} />}
+        intro={dict.tags.intro}
+      />
 
       <div className="mt-9 md:mt-14">
         <EngagementByTag

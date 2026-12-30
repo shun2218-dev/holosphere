@@ -4,6 +4,7 @@ import { expect, within } from 'storybook/test';
 import { NavBrand } from '@/components/SiteNav/NavBrand';
 import { LIST_PAGE } from '@/components/ui/list-page';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { SectionTitle } from '@/components/ui/SectionTitle';
 import { ViewSwitchFallback } from '@/components/ui/ViewSwitch';
 import ja from '@/i18n/dictionaries/ja.json';
 
@@ -64,7 +65,7 @@ export const UnderATitle: Story = {
   render: (args) => (
     <main className={LIST_PAGE}>
       <PageHeader
-        title={ja.lives.title}
+        title={<SectionTitle section="lives" locale="ja" label={ja.lives.title} />}
         views={
           <ViewSwitchFallback
             views={[

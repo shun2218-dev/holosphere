@@ -90,25 +90,35 @@ Every list page starts the same way: a row with the title, then the search, the 
 the list. All are as wide as the page (40px from the window's edges at 1280px, 20px on a
 phone), and at the same heights on every page.
 
-- **`PageHeader`** is the row: the page's only `<h1>` (56px on 68, 34 on 46 on a phone), a
-  small count of what the title names (`PageCount`) when the page has one, and the view
-  switch at the right end. The switch goes to a second row when it doesn't fit. A page that
+- **`PageHeader`** is the row: the page's only `<h1>` (56px on 68, 34 on 46 on a phone) and the
+  view switch at the right end. The switch goes to a second row when it doesn't fit. A page that
   is inside a list has its `Breadcrumb` in the space above the title, so the title doesn't
   move. A line of introduction can go under the row.
+- **`SectionTitle`** is the title of the four main sections (#650): Music, Talents, Lives and Tags,
+  in Archivo at its widest (`wdth` 125, weight 600, 54px, 33 on a phone). The Japanese site has its
+  own word small beside it, 「Music 楽曲」, in the same `<h1>`, with `lang="en"` on the English
+  one. Archivo is only for these four. Tags' and branches' names stay in the site's font. The font
+  is loaded in `SectionTitle.tsx`, so only these pages preload it: don't import that file in a
+  component that other pages use. `WIDTHS` there is each word's width, so nothing beside it moves when
+  the font comes; measure again if a word or the font changes. The font is a 4 KB file in the
+  repository (`src/components/ui/fonts/`) with only the letters A–Z and a–z.
+- **`ListCount`** says how many things a list has and their order, right above the list:
+  「2,380本　新しい順」. It follows the filters and isn't there for an empty list.
 - **`ViewSwitch`** is the only view switch: a 46px square frame with the chosen view filled in
   the accent. Each view is a link with its own address, as a word or as an icon with a name.
   The views of an object share its title: the switch says which one is shown.
 - The spaces and widths are in `list-page.ts`. Don't set them on a page.
-- **`/music`** has the count of videos beside the title. After a search it is in the heading of
+- **`/music`** has the count of videos below the filters. After a search it is in the heading of
   the results instead, because the song that was found comes first. `/music/songs` counts songs.
 - **`/talents`** has 一覧, アクティビティ and コラボ, in that order. A unit (`?group=`) has its name as
   the heading below. Activity's text stays 1080px wide, and the entrance to the collabs keeps
   its two columns, both below the row.
 - **`/lives`** has icons. Its filters fit one row at 390px (15px text, 16px apart).
 - **`/tags`, `/tags/{tag}` and `/branches/{branch}`** have the row without a switch.
-- `e2e/list-pages.spec.ts` checks the heights, the widths, the one `<h1>`, that nothing in
-  the row moves while the page streams in, and that 楽曲 with a count of 2,380 and its switch
-  fit one row at 320px in both languages.
+- `e2e/list-pages.spec.ts` checks the heights, the widths, the one `<h1>` and that no heading
+  level is skipped, that nothing in the row moves while the page streams in or the font loads, that
+  the title and its switch fit one row at 320px in both languages (but `/talents`), and that no
+  other page preloads Archivo.
 
 ### 1.1 A talent's colours
 
@@ -362,13 +372,17 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
 ### 1.4.0 The header and its menu (#636)
 
 - **The bar** is 76px high at every width and scrolls away with the page. On a PC: the logo,
-  楽曲, タレント, ライブ, the other language, the menu's button. On a phone: the logo, 楽曲, タレント,
-  the button (`NavLinks`). Narrower than 360px the logo is its mark only.
+  Music, Talents, Lives, the other language, the menu's button. On a phone: the logo, Music, Talents,
+  the button (`NavLinks`). Narrower than 360px the logo is its mark only. The links are in English
+  on the Japanese site too, with `lang="en"`, and the Japanese word is read out after each (#650).
 - **The menu** (`SiteMenu`) is the whole site, in a drawer from the right: 360px wide from `md`,
   else 312px or 80% of the window, as high as the window. Its links are in `site-menu.ts`: a new
   page or view people should find goes there. In order: 楽曲 (曲の一覧), タレント (アクティビティ,
   コラボ), ライブ (カレンダー), タグ, the branches, and the other language at the bottom. The sections
-  are 22px, what is under them 16px (#643).
+  are 22px, what is under them 16px (#643). On the Japanese site a section has its English name
+  first and its own word small beside it, 「Music 楽曲」 (#650), in the site's font. What is under
+  them is in Japanese. The footer's four links are like the header's: English, with the Japanese
+  word read out.
 - It is opaque (`--hs-menu`, `#0b2263`) with the site's own colours, also over a talent's page.
   The rest of the window is darkened (`rgb(4 8 24 / 0.6)`).
 - The drawer has a logo of its own at its top left, in one row with the ×. The header's logo stays

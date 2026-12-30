@@ -23,6 +23,20 @@ describe('NavLinks', () => {
     ]);
   });
 
+  it('shows English on the Japanese site too, and reads out both words (#650)', () => {
+    const japanese = { talents: 'タレント', music: '楽曲', lives: 'ライブ' };
+    render(<NavLinks lang="ja" labels={japanese} pathname="/ja" />);
+    for (const [english, word] of [
+      ['Music', '楽曲'],
+      ['Talents', 'タレント'],
+      ['Lives', 'ライブ'],
+    ]) {
+      expect(screen.getByRole('link', { name: `${english} ${word}` })).toBeInTheDocument();
+      expect(screen.getByText(english)).toHaveAttribute('lang', 'en');
+      expect(screen.getByText(word)).toHaveClass('sr-only');
+    }
+  });
+
   it.each([
     ['/en', []],
     ['/en/tags', []],

@@ -3,21 +3,22 @@ import { MusicPagination } from '@/components/MusicPagination/MusicPagination';
 import { PageSuspense } from '@/components/PageLoading/PageSuspense';
 import { SongCard } from '@/components/SongCard/SongCard';
 import { Card } from '@/components/ui/Card';
-import { LIST_PAGE } from '@/components/ui/list-page';
+import { ListCount } from '@/components/ui/ListCount';
+import { LIST_AFTER_COUNT, LIST_PAGE, LIST_SEARCH } from '@/components/ui/list-page';
 import { listSongs } from '@/db/song-list';
 import { songHubHref } from '@/domain/song/song-url';
 import { paginate } from '@/domain/video/music';
 import { parseMusicSearchParams } from '@/domain/video/video-url';
 import { songRef } from '@/domain/view/refs';
-import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
+import { DEFAULT_LOCALE, isLocale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
-import type { Dictionary } from '@/i18n/types';
 import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd, buildItemListJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
+import { cn } from '@/utils/cn';
 
-import { MusicCount, MusicHeader } from '../music-header';
+import { MusicHeader } from '../music-header';
 
 interface PageProps {
   params: Promise<{ lang: string }>;
@@ -70,25 +71,12 @@ export default async function SongsPage({ params, searchParams }: PageProps) {
           { name: t.title, path: `/${locale}/music/songs` },
         ])}
       />
-      <MusicHeader
-        locale={locale}
-        dict={dict}
-        view="songs"
-        intro={t.intro}
-        count={<SongCount locale={locale} dict={dict} />}
-      />
+      <MusicHeader locale={locale} dict={dict} view="songs" />
       <PageSuspense>
         <SongCollection lang={locale} searchParams={searchParams} />
       </PageSuspense>
     </main>
   );
-}
-
-async function SongCount({ locale, dict }: { locale: Locale; dict: Dictionary }) {
-  const { length } = await listSongs();
-  if (length === 0) return null;
-  const { countLine, countLineOne } = dict.songs;
-  return <MusicCount count={length} one={countLineOne} other={countLine} locale={locale} />;
 }
 
 async function SongCollection({
@@ -120,7 +108,15 @@ async function SongCollection({
   }
 
   return (
-    <div className="mt-6 flex flex-col gap-4 md:mt-8">
+    <>
+      <ListCount
+        count={songs.length}
+        one={t.countLineOne}
+        other={t.countLine}
+        order={t.order}
+        locale={locale}
+        className={LIST_SEARCH}
+      />
       {/* The first page's songs, in its order, so positions 1… are the list's own
         (#440, #441). The canonical URL is that page; later pages aren't described. */}
       {page === 1 && items.length > 0 ? (
@@ -134,33 +130,35 @@ async function SongCollection({
           })}
         />
       ) : null}
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {items.map((song) => (
-          <li key={song.songKey}>
-            <SongCard
-              song={songRef(song.songKey, song.displayName, songHubHref(locale, song.songKey))}
-              versionCount={song.videoCount}
-              singerCount={song.talentCount}
-              labels={{
-                versions: t.versions,
-                versionsOne: t.versionsOne,
-                singers: t.singers,
-                singersOne: t.singersOne,
-                reachJoin: t.reachJoin,
-              }}
-            />
-          </li>
-        ))}
-      </ul>
-      <MusicPagination
-        lang={locale}
-        filter={{}}
-        basePath={`/${locale}/music/songs`}
-        page={page}
-        totalPages={totalPages}
-        labels={dict.music.pagination}
-        locale={locale}
-      />
-    </div>
+      <div className={cn(LIST_AFTER_COUNT, 'flex flex-col gap-4')}>
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {items.map((song) => (
+            <li key={song.songKey}>
+              <SongCard
+                song={songRef(song.songKey, song.displayName, songHubHref(locale, song.songKey))}
+                versionCount={song.videoCount}
+                singerCount={song.talentCount}
+                labels={{
+                  versions: t.versions,
+                  versionsOne: t.versionsOne,
+                  singers: t.singers,
+                  singersOne: t.singersOne,
+                  reachJoin: t.reachJoin,
+                }}
+              />
+            </li>
+          ))}
+        </ul>
+        <MusicPagination
+          lang={locale}
+          filter={{}}
+          basePath={`/${locale}/music/songs`}
+          page={page}
+          totalPages={totalPages}
+          labels={dict.music.pagination}
+          locale={locale}
+        />
+      </div>
+    </>
   );
 }

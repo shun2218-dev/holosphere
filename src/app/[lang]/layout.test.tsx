@@ -51,6 +51,8 @@ describe('the root layout (#445)', () => {
     for (const path of ['music', 'talents', 'lives', 'tags']) {
       expect(footer).toContain(`href="/ja/${path}"`);
     }
+    // In English, with the Japanese word for screen readers (#650).
+    expect(footer).toContain('<span lang="en">Tags</span> <span class="sr-only">タグ</span>');
   });
 
   it('links the footer’s language switch to the same page in the other language', async () => {

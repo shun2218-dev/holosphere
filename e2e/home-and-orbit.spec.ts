@@ -74,7 +74,7 @@ for (const [name, viewport] of [
       await page.keyboard.press('Tab');
       await expect(menu.getByTestId('menu-brand')).toBeFocused();
       await page.keyboard.press('Tab');
-      await expect(menu.getByRole('link', { name: '楽曲', exact: true })).toBeFocused();
+      await expect(menu.getByRole('link', { name: 'Music 楽曲', exact: true })).toBeFocused();
 
       // Once round: the focus never lands on the page behind.
       const links = await menu.getByRole('link').count();
@@ -135,7 +135,7 @@ for (const [name, viewport] of [
       const collab = menu.getByRole('link', { name: 'コラボ' });
       await button.click();
       await expect(menu).toBeVisible();
-      await expect(menu.locator('[aria-current="page"]')).toHaveText('タレント');
+      await expect(menu.locator('[aria-current="page"]')).toHaveText('Talents タレント');
       await collab.click();
       await expect(menu).toBeHidden();
       await expect(page).toHaveURL(/\/ja\/talents\?view=collab$/);
@@ -215,7 +215,7 @@ test.describe('The menu while something is slow (#636)', () => {
     await button.click();
     await expect(page.locator('html')).toHaveAttribute('data-menu-open', '');
     const release = await holdBack(page, (url) => url.searchParams.has('_rsc'));
-    await menu.getByRole('link', { name: 'タレント', exact: true }).click();
+    await menu.getByRole('link', { name: 'Talents タレント', exact: true }).click();
     await expect(menu).toBeHidden();
     await button.click();
     await expect(menu).toBeVisible();

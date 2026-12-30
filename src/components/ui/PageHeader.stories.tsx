@@ -6,7 +6,8 @@ import ja from '@/i18n/dictionaries/ja.json';
 
 import { Breadcrumb } from './Breadcrumb/Breadcrumb';
 import { LIST_PAGE } from './list-page';
-import { PageCount, PageHeader } from './PageHeader';
+import { PageHeader } from './PageHeader';
+import { SectionTitle } from './SectionTitle';
 import { ViewSwitch } from './ViewSwitch';
 
 const music = (dict: typeof ja, lang: string) => (
@@ -64,7 +65,10 @@ const meta = {
       </main>
     ),
   ],
-  args: { title: ja.music.title, count: <PageCount label="2,380本" />, views: music(ja, 'ja') },
+  args: {
+    title: <SectionTitle section="music" locale="ja" label={ja.music.title} />,
+    views: music(ja, 'ja'),
+  },
 } satisfies Meta<typeof PageHeader>;
 
 export default meta;
@@ -86,7 +90,7 @@ const checkRow = async (canvasElement: HTMLElement) => {
 const heightOf = (canvasElement: HTMLElement) =>
   within(canvasElement).getByTestId('page-header').getBoundingClientRect().height;
 
-/** `/music`: the count beside the title it counts, the switch at the right end. */
+/** `/music`: a main section's title, and the switch at the right end. */
 export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -100,33 +104,35 @@ export const Populated: Story = {
 export const PopulatedPhone: Story = { ...Populated, globals: PHONE };
 
 /**
- * In English a phone shows the number alone, so it all fits one row. The story tests have
- * another font, so `e2e/list-pages.spec.ts` checks that.
+ * It all fits one row. The story tests have another font, so `e2e/list-pages.spec.ts`
+ * checks that in the site's own.
  */
 export const EnglishPhone: Story = {
   args: {
-    title: en.music.title,
-    count: <PageCount label="2,380 videos" phoneLabel="2,380" />,
+    title: <SectionTitle section="music" locale="en" label={en.music.title} />,
     views: music(en, 'en'),
   },
   globals: PHONE,
-  play: async ({ canvasElement }) => {
-    await checkRow(canvasElement);
-    await expect(within(canvasElement).getByTestId('page-count').innerText).toMatch(/^2,380/);
-  },
+  play: async ({ canvasElement }) => checkRow(canvasElement),
 };
 
-/** `/lives`: no count, and icons. */
-export const NoCount: Story = {
-  args: { title: ja.lives.title, count: undefined, views: lives },
+/** `/lives`: the views are icons. */
+export const Icons: Story = {
+  args: {
+    title: <SectionTitle section="lives" locale="ja" label={ja.lives.title} />,
+    views: lives,
+  },
   play: Populated.play,
 };
 
-export const NoCountPhone: Story = { ...NoCount, globals: PHONE };
+export const IconsPhone: Story = { ...Icons, globals: PHONE };
 
 /** `/talents`: three words get a row to themselves on a phone. */
 export const ThreeViews: Story = {
-  args: { title: en.talents.heading, count: undefined, views: talents(en, 'en') },
+  args: {
+    title: <SectionTitle section="talents" locale="en" label={en.talents.heading} />,
+    views: talents(en, 'en'),
+  },
   play: async ({ canvasElement }) => {
     await checkRow(canvasElement);
     await expect(heightOf(canvasElement)).toBe(isPhone() ? 124 : 104);
@@ -137,7 +143,11 @@ export const ThreeViewsPhone: Story = { ...ThreeViews, globals: PHONE };
 
 /** `/tags`: the title and a line under it. */
 export const TitleAndIntro: Story = {
-  args: { title: ja.tags.title, count: undefined, views: undefined, intro: ja.tags.intro },
+  args: {
+    title: <SectionTitle section="tags" locale="ja" label={ja.tags.title} />,
+    views: undefined,
+    intro: ja.tags.intro,
+  },
   play: async ({ canvasElement }) => checkRow(canvasElement),
 };
 
@@ -145,7 +155,6 @@ export const TitleAndIntro: Story = {
 export const WithAWayBack: Story = {
   args: {
     title: 'hololive EN',
-    count: undefined,
     views: undefined,
     back: (
       <Breadcrumb
@@ -169,7 +178,6 @@ export const WithAWayBackPhone: Story = { ...WithAWayBack, globals: PHONE };
 export const LongTitle: Story = {
   args: {
     title: `#${'Supercalifragilistic'.repeat(4)} hololive English -Myth-`,
-    count: <PageCount label="1,234 videos" phoneLabel="1,234" />,
     views: undefined,
     intro: '1,234 streams, 12 hosts',
   },

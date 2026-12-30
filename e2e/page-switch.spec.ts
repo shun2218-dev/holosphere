@@ -105,7 +105,7 @@ const LINKS: { name: string; from: string; link: string; shows: string }[] = [
     name: 'the music page',
     from: '/ja/lives',
     link: 'a[href="/ja/music"]',
-    shows: testId('music-video-count'),
+    shows: testId('music-videos-heading'),
   },
   {
     name: 'a filter on the music page',
@@ -232,15 +232,15 @@ test.describe('Going to another page (#618)', () => {
     await hydrated(page, 'a[href="/ja/talents"]');
     await page.getByTestId('nav-talents').click();
     await expect(page).toHaveURL(/\/ja\/talents$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'タレント' })).toBeAttached();
+    await expect(page.getByRole('heading', { level: 1, name: 'Talents タレント' })).toBeAttached();
 
     await record(page);
     await page.goBack();
-    await expect(page.getByRole('heading', { level: 1, name: 'ライブ' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Lives ライブ' })).toBeVisible();
     await page.goForward();
-    await expect.poll(() => heading(page)).toBe('タレント');
+    await expect.poll(() => heading(page)).toBe('Talents タレント');
     expect(await seenIn(page)).toMatchObject({
-      pages: ['タレント', 'ライブ', 'タレント'],
+      pages: ['Talents タレント', 'Lives ライブ', 'Talents タレント'],
       placeholders: 0,
       empty: 0,
     });
@@ -250,9 +250,9 @@ test.describe('Going to another page (#618)', () => {
     await hydrated(page, 'a[href="/ja/lives"]');
     await record(page);
     await page.goBack();
-    await expect(page.getByRole('heading', { level: 1, name: 'ライブ' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Lives ライブ' })).toBeVisible();
     expect(await seenIn(page)).toMatchObject({
-      pages: ['タレント', 'ライブ'],
+      pages: ['Talents タレント', 'Lives ライブ'],
       placeholders: 0,
       empty: 0,
     });
@@ -264,14 +264,14 @@ test.describe('Going to another page (#618)', () => {
     const songs = await heading(page);
     await hydrated(page, 'a[href="/ja/lives"]');
     await page.getByTestId('nav-lives').click();
-    await expect(page.getByRole('heading', { level: 1, name: 'ライブ' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Lives ライブ' })).toBeVisible();
     await page.reload();
     await hydrated(page, 'a[href="/ja/lives"]');
     await record(page);
     await page.goBack();
     await expect.poll(() => heading(page)).toBe(songs);
     expect(await seenIn(page)).toMatchObject({
-      pages: ['ライブ', songs],
+      pages: ['Lives ライブ', songs],
       placeholders: 0,
       empty: 0,
     });
@@ -290,7 +290,7 @@ test.describe('Going to another page (#618)', () => {
     // Longer than the first one takes.
     await page.waitForTimeout(DELAY_MS);
     expect(await seenIn(page)).toMatchObject({
-      pages: ['ライブ', 'タレント'],
+      pages: ['Lives ライブ', 'Talents タレント'],
       placeholders: 0,
       empty: 0,
     });
