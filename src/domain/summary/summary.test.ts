@@ -72,7 +72,7 @@ const DIRECTION: TalentDirection = {
 const talent = (more: Partial<TalentSummaryInput> = {}): TalentSummaryInput => ({
   name: 'エリザベス・ローズ・ブラッドフレイム',
   branch: { label: 'hololive EN', href: '/ja/branches/en' },
-  unit: { label: 'Justice', href: '/ja/talents?group=en_justice' },
+  units: [{ label: 'Justice', href: '/ja/talents?group=en_justice' }],
   debut: '2024年6月22日',
   debutYear: 2024,
   direction: DIRECTION,
@@ -116,6 +116,41 @@ describe('buildTalentSummary', () => {
     ]);
   });
 
+  it('names and links both groups of someone in two (#654)', () => {
+    const fubuki = (locale: 'ja' | 'en') =>
+      talent({
+        name: locale === 'ja' ? '白上フブキ' : 'Shirakami Fubuki',
+        branch: { label: 'hololive JP', href: `/${locale}/branches/jp` },
+        units: [
+          {
+            label: locale === 'ja' ? '1期生' : 'Gen 1',
+            href: `/${locale}/talents?group=gen1`,
+          },
+          {
+            label: locale === 'ja' ? 'ゲーマーズ' : 'Gamers',
+            href: `/${locale}/talents?group=gamers`,
+          },
+        ],
+        debut: locale === 'ja' ? '2018年6月1日' : 'June 1, 2018',
+        direction: null,
+        partner: null,
+      });
+    expect(text(fubuki('ja'))).toBe(
+      '白上フブキは、hololive JP の1期生、ゲーマーズのタレントで、2018年6月1日にデビューしました。',
+    );
+    expect(text(fubuki('en'), 'en')).toBe(
+      'Shirakami Fubuki is a member of hololive JP’s Gen 1 and Gamers who debuted on June 1, 2018.',
+    );
+    expect(
+      buildTalentSummary(fubuki('ja'), ja.summary.talent, 'ja')
+        .filter((part) => part.testId === 'talent-unit-link')
+        .map(({ text: label, href }) => [label, href]),
+    ).toEqual([
+      ['1期生', '/ja/talents?group=gen1'],
+      ['ゲーマーズ', '/ja/talents?group=gamers'],
+    ]);
+  });
+
   it('says it in English', () => {
     expect(
       text(
@@ -136,7 +171,7 @@ describe('buildTalentSummary', () => {
       talent({
         name: '湊あくあ',
         branch: { label: 'hololive JP', href: '/ja/branches/jp' },
-        unit: { label: '2期生', href: '/ja/talents?group=jp_gen2' },
+        units: [{ label: '2期生', href: '/ja/talents?group=jp_gen2' }],
         debut: '2018年8月8日',
         debutYear: 2018,
         direction: { ...DIRECTION, years: [2023, 2024] },
@@ -151,7 +186,7 @@ describe('buildTalentSummary', () => {
       text(
         graduate({
           name: 'Minato Aqua',
-          unit: { label: 'Gen 2', href: null },
+          units: [{ label: 'Gen 2', href: null }],
           debut: 'August 8, 2018',
         }),
         'en',
@@ -191,7 +226,7 @@ describe('buildTalentSummary', () => {
         talent({
           name: '熱千めら',
           branch: { label: 'hololive JP', href: '/ja/branches/jp' },
-          unit: { label: 'アソビ★まわり隊！', href: null },
+          units: [{ label: 'アソビ★まわり隊！', href: null }],
           debut: '2026年9月24日',
           debutYear: 2026,
           direction,
@@ -642,6 +677,15 @@ describe('buildBranchSummary', () => {
     expect(text(members, 'en')).toBe(
       'hololive JP has 4 active talents in 3 groups, from Gen 0 to アソビ★まわり隊！ (debuted 2026).',
     );
+  });
+
+  it("doesn't count a group twice for someone in two (#654)", () => {
+    const [aki, fubuki, mio] = [
+      member('a', 'gen1'),
+      member('fubuki', 'gamers'),
+      member('b', 'gamers'),
+    ];
+    expect(text([aki, fubuki, mio], 'en')).toContain('3 active talents in 2 groups');
   });
 
   it('says one group, and nothing with nobody', () => {

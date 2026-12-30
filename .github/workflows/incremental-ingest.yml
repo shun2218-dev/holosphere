@@ -46,7 +46,7 @@ env:
   # Aggregate alert thresholds (R7): breach ⇒ the job fails ⇒ GitHub notifies on
   # the scheduled-workflow failure. Tune as operational experience accumulates.
   MAX_GEMINI_FAILED: 10 # scattered blocks self-heal; a spike means trouble
-  MAX_QUOTA_EXHAUSTED: 1 # any hard-cap 429 means the Gemini daily quota is gone
+  MAX_QUOTA_EXHAUSTED: 1 # any hard cap from Gemini (402, or 429): daily quota or credits gone
   MAX_DB_FAILED: 1 # the DB should never reject a validated upsert
   MAX_HTTP_FAILED: 5 # poll requests that failed outright (5xx, timeout, …)
 

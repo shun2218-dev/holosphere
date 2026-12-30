@@ -30,7 +30,7 @@ export interface TalentHeroProps {
    */
   penlight: string | null;
   /**
-   * Already formatted: 「次のお祝い　誕生日、6月13日（あと192日）」. Null when there is
+   * Already formatted: 「次の記念日　誕生日、6月13日（あと192日）」. Null when there is
    * nothing to celebrate within a year.
    */
   celebration?: string | null;

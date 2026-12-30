@@ -117,7 +117,7 @@ export const Upcoming: Story = {
     const canvas = within(canvasElement);
     const headings = canvas.getAllByRole('heading', { level: 2 });
     await expect(headings.map((heading) => heading.textContent)).toEqual([
-      'これから 3件',
+      '開催予定 3件',
       '2024 3件',
       '2023 1件',
     ]);
@@ -148,7 +148,7 @@ export const OnlyUpcomingOnPhone: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.queryByTestId('lives-empty')).toBeNull();
-    await expect(canvas.getByRole('heading', { level: 2, name: 'これから 1件' })).toBeVisible();
+    await expect(canvas.getByRole('heading', { level: 2, name: '開催予定 1件' })).toBeVisible();
     const root = canvasElement.ownerDocument.documentElement;
     await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
   },

@@ -13,12 +13,18 @@ test.describe('Song collection', () => {
     page,
   }) => {
     await page.goto('/en/music/songs');
-    await expect(page.getByTestId('back-to-music')).toHaveAttribute('href', '/en/music');
-    await expect(page.getByTestId('songs-count').or(page.getByTestId('songs-empty'))).toBeVisible();
+    await expect(page.getByTestId('music-view-videos')).toHaveAttribute('href', '/en/music');
+    await expect(page.getByTestId('list-count').or(page.getByTestId('songs-empty'))).toBeVisible();
   });
 
   test('the video catalog links to it — the two collections are siblings', async ({ page }) => {
     await page.goto('/en/music');
-    await expect(page.getByTestId('music-songs-link')).toHaveAttribute('href', '/en/music/songs');
+    // Next keeps the page just left in the document, hidden.
+    const songs = page.getByTestId('music-view-songs').filter({ visible: true });
+    await expect(songs).toHaveAttribute('href', '/en/music/songs');
+    await expect(page.getByTestId('music-view-videos')).toHaveAttribute('aria-current', 'true');
+    await songs.click();
+    await expect(page).toHaveURL(/\/en\/music\/songs$/);
+    await expect(songs).toHaveAttribute('aria-current', 'true');
   });
 });

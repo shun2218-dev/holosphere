@@ -2,10 +2,9 @@ import type { Metadata } from 'next';
 import { MusicPagination } from '@/components/MusicPagination/MusicPagination';
 import { PageSuspense } from '@/components/PageLoading/PageSuspense';
 import { SongCard } from '@/components/SongCard/SongCard';
-import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { Card } from '@/components/ui/Card';
-import { PageContainer } from '@/components/ui/PageContainer';
-import { PageHeader } from '@/components/ui/PageHeader';
+import { ListCount } from '@/components/ui/ListCount';
+import { LIST_AFTER_COUNT, LIST_PAGE, LIST_SEARCH } from '@/components/ui/list-page';
 import { listSongs } from '@/db/song-list';
 import { songHubHref } from '@/domain/song/song-url';
 import { paginate } from '@/domain/video/music';
@@ -17,7 +16,9 @@ import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd, buildItemListJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
-import { fillTemplate } from '@/utils/template';
+import { cn } from '@/utils/cn';
+
+import { MusicHeader } from '../music-header';
 
 interface PageProps {
   params: Promise<{ lang: string }>;
@@ -44,6 +45,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  * collection — it lists uploads, with durations and view counts — and the two
  * were conflated down to the component name (`docs/OOUI_MODEL.md` §3.2).
  *
+ * The two share one title and are its two views (#641), each at its own address. The switch
+ * leads back to the videos, so there is no breadcrumb.
+ *
  * Ordering is **most widely covered first**, which ranks a *work* and not a
  * person — the distinction the no-shaming rule turns on (§6.1). No singer is
  * named or ordered here; that is the hub's job, in first-sung order.
@@ -59,7 +63,7 @@ export default async function SongsPage({ params, searchParams }: PageProps) {
   const t = dict.songs;
 
   return (
-    <PageContainer gap="md">
+    <main className={LIST_PAGE}>
       <JsonLd
         data={buildBreadcrumbJsonLd(getSiteUrl(), [
           { name: SITE_NAME, path: `/${locale}` },
@@ -67,17 +71,11 @@ export default async function SongsPage({ params, searchParams }: PageProps) {
           { name: t.title, path: `/${locale}/music/songs` },
         ])}
       />
-      <Breadcrumb
-        href={`/${locale}/music`}
-        label={t.backToMusic}
-        navLabel={dict.nav.breadcrumb}
-        testId="back-to-music"
-      />
-      <PageHeader title={t.title} intro={t.intro} />
+      <MusicHeader locale={locale} dict={dict} view="songs" />
       <PageSuspense>
         <SongCollection lang={locale} searchParams={searchParams} />
       </PageSuspense>
-    </PageContainer>
+    </main>
   );
 }
 
@@ -99,18 +97,26 @@ async function SongCollection({
   // Paged in memory over one cached read, exactly like the video catalog: a
   // server-side LIMIT/OFFSET would mint a cache entry per page for a slice
   // small enough to hold whole.
-  const { items, page, totalPages, totalCount } = paginate(songs, requestedPage);
+  const { items, page, totalPages } = paginate(songs, requestedPage);
 
   if (songs.length === 0) {
     return (
-      <Card as="p" className="text-sm text-muted" data-testid="songs-empty">
+      <Card as="p" className="mt-6 text-sm text-muted" data-testid="songs-empty">
         {t.empty}
       </Card>
     );
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <>
+      <ListCount
+        count={songs.length}
+        one={t.countLineOne}
+        other={t.countLine}
+        order={t.order}
+        locale={locale}
+        className={LIST_SEARCH}
+      />
       {/* The first page's songs, in its order, so positions 1… are the list's own
         (#440, #441). The canonical URL is that page; later pages aren't described. */}
       {page === 1 && items.length > 0 ? (
@@ -124,38 +130,35 @@ async function SongCollection({
           })}
         />
       ) : null}
-      <p className="text-sm text-muted" data-testid="songs-count">
-        {totalCount === 1
-          ? t.countLineOne
-          : fillTemplate(t.countLine, { count: new Intl.NumberFormat(locale).format(totalCount) })}
-      </p>
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {items.map((song) => (
-          <li key={song.songKey}>
-            <SongCard
-              song={songRef(song.songKey, song.displayName, songHubHref(locale, song.songKey))}
-              versionCount={song.videoCount}
-              singerCount={song.talentCount}
-              labels={{
-                versions: t.versions,
-                versionsOne: t.versionsOne,
-                singers: t.singers,
-                singersOne: t.singersOne,
-                reachJoin: t.reachJoin,
-              }}
-            />
-          </li>
-        ))}
-      </ul>
-      <MusicPagination
-        lang={locale}
-        filter={{}}
-        basePath={`/${locale}/music/songs`}
-        page={page}
-        totalPages={totalPages}
-        labels={dict.music.pagination}
-        locale={locale}
-      />
-    </div>
+      <div className={cn(LIST_AFTER_COUNT, 'flex flex-col gap-4')}>
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {items.map((song) => (
+            <li key={song.songKey}>
+              <SongCard
+                song={songRef(song.songKey, song.displayName, songHubHref(locale, song.songKey))}
+                versionCount={song.videoCount}
+                singerCount={song.talentCount}
+                labels={{
+                  versions: t.versions,
+                  versionsOne: t.versionsOne,
+                  singers: t.singers,
+                  singersOne: t.singersOne,
+                  reachJoin: t.reachJoin,
+                }}
+              />
+            </li>
+          ))}
+        </ul>
+        <MusicPagination
+          lang={locale}
+          filter={{}}
+          basePath={`/${locale}/music/songs`}
+          page={page}
+          totalPages={totalPages}
+          labels={dict.music.pagination}
+          locale={locale}
+        />
+      </div>
+    </>
   );
 }

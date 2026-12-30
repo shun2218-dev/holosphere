@@ -69,14 +69,27 @@ export const Empty: Story = {
   },
 };
 
-/** First page: the previous icon stays, dim, but isn't a link. */
+/** One caret, the current page at the very end of the row, and the row in the middle. */
+async function expectOneCaret(canvasElement: HTMLElement, end: 'first' | 'last') {
+  await expect(canvasElement.querySelectorAll('svg')).toHaveLength(1);
+  const slots = [...canvasElement.querySelectorAll('li')];
+  const [outer, other] = end === 'first' ? [slots[0], slots.at(-1)] : [slots.at(-1), slots[0]];
+  await expect(outer?.querySelector('[aria-current="page"]')).not.toBeNull();
+  await expect(other?.querySelector('svg')).not.toBeNull();
+  const row = canvasElement.querySelector('ul')?.getBoundingClientRect();
+  const left = slots[0].getBoundingClientRect().left - (row?.left ?? 0);
+  const right = (row?.right ?? 0) - (slots.at(-1)?.getBoundingClientRect().right ?? 0);
+  await expect(Math.abs(left - right)).toBeLessThanOrEqual(1);
+}
+
+/** First page: no previous icon, and no gap where it would be (#639). */
 export const FirstPage: Story = {
   args: { page: 1, totalPages: 3 },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.queryByRole('link', { name: 'Previous page' })).not.toBeInTheDocument();
-    const disabled = canvas.getByTestId('pagination-previous-disabled');
-    await expect(disabled).toHaveTextContent('Previous page');
+    await expect(canvas.queryByText('Previous page')).not.toBeInTheDocument();
+    await expectOneCaret(canvasElement, 'first');
     await expect(canvas.getByRole('link', { name: 'Next page' })).toHaveAttribute(
       'href',
       '/en/music?page=2',
@@ -86,13 +99,16 @@ export const FirstPage: Story = {
   },
 };
 
-/** Last page: the next icon stays, dim, but isn't a link. */
+/** Last page: no next icon, and no gap where it would be (#639). */
 export const LastPage: Story = {
   args: { page: 100, totalPages: 100 },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.queryByRole('link', { name: 'Next page' })).not.toBeInTheDocument();
-    await expect(canvas.getByTestId('pagination-next-disabled')).toHaveTextContent('Next page');
+    await expect(canvas.queryByText('Next page')).not.toBeInTheDocument();
+    await expectOneCaret(canvasElement, 'last');
+    // Three numbers at the end, not two.
+    await expect(canvas.getByTestId('pagination-page-98')).toBeInTheDocument();
     await expect(canvas.getByRole('link', { name: 'Previous page' })).toHaveAttribute(
       'href',
       '/en/music?page=99',
@@ -145,4 +161,12 @@ export const Phone: Story = {
 export const PhoneNarrow: Story = {
   ...Phone,
   globals: { viewport: { value: 'phone320' } },
+};
+
+/** The last page at 320px: three wide numbers and one row. */
+export const PhoneNarrowLast: Story = {
+  args: { ...japanese, page: 100, totalPages: 100 },
+  parameters: { viewport: { options: viewports } },
+  globals: { viewport: { value: 'phone320' } },
+  play: async ({ canvasElement }) => expectOneRow(canvasElement),
 };

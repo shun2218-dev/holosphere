@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 
 import { TalentChip } from '@/components/TalentChip/TalentChip';
+import { AffiliationText, affiliationLines } from '@/components/ui/AffiliationText';
 import { DashboardCard } from '@/components/ui/DashboardCard';
 import type { TalentRef } from '@/domain/view/refs';
+import { cn } from '@/utils/cn';
 
 /** One row: the talent, and their generation or unit in the page's language. */
 export interface BranchMemberItem {
@@ -44,12 +46,29 @@ export function BranchMembers({
         aria-label={ariaLabel}
         data-testid={testId}
       >
-        {members.map((member) => (
-          <li key={member.talent.id} className="flex flex-wrap items-center gap-x-2">
-            <TalentChip className="min-w-0 flex-1" talent={member.talent} />
-            <span className="ml-auto shrink-0 text-xs text-muted">{member.generation}</span>
-          </li>
-        ))}
+        {members.map((member) => {
+          // Two groups take more room (#654): their label wraps, and the name stays whole.
+          const isLong = affiliationLines(member.generation).length > 1;
+          return (
+            <li
+              key={member.talent.id}
+              className={cn('flex items-center gap-x-2', !isLong && 'flex-wrap')}
+            >
+              <TalentChip
+                className={isLong ? 'shrink-0 grow' : 'min-w-0 flex-1'}
+                talent={member.talent}
+              />
+              <span
+                className={cn(
+                  'ml-auto text-xs text-muted',
+                  isLong ? 'min-w-0 text-right' : 'shrink-0',
+                )}
+              >
+                <AffiliationText label={member.generation} />
+              </span>
+            </li>
+          );
+        })}
       </ul>
     </DashboardCard>
   );

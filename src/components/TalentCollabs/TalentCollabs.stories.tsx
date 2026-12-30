@@ -4,7 +4,7 @@ import { expect, within } from 'storybook/test';
 import { TALENTS } from '@/data/hololive';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { talentPairPath } from '@/domain/talent/talent-url';
-import { affiliationLabel } from '@/i18n/affiliation-label';
+import { talentAffiliationLabel } from '@/i18n/affiliation-label';
 import type { Locale } from '@/i18n/config';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
@@ -19,7 +19,7 @@ const collab = (talentId: string, sessions: number, locale: Locale = 'ja'): Tale
   return {
     id: talent.id,
     name: localizedTalentName(talent, locale),
-    generation: affiliationLabel(talent.generation, locale),
+    generation: talentAffiliationLabel(talent, locale),
     color: talent.color,
     sessions,
     picture: TALENT_PICTURES.find((picture) => picture.talentId === talentId),
@@ -112,6 +112,35 @@ export const OneWithoutAPicture: Story = {
     await expect(within(canvasElement).getByTestId('collaborator-miko')).toHaveTextContent(
       'JP 0期生・1回',
     );
+  },
+};
+
+/** Someone in two groups (#654): both are named, and neither breaks inside. */
+export const TwoGroupsOnAPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: { collabs: [collab('fubuki', 1431), collab('mio', 353)] },
+  play: async ({ canvasElement }) => {
+    const rows = within(canvasElement).getByTestId('collab-rows');
+    await expect(rows.scrollWidth).toBeLessThanOrEqual(rows.clientWidth);
+    const [fubuki] = within(rows).getAllByRole('link');
+    await expect(fubuki).toHaveTextContent('白上フブキJP 1期生・ゲーマーズ1,431回');
+    for (const group of ['JP 1期生・', 'ゲーマーズ']) {
+      await expect(within(fubuki).getByText(group).getClientRects()).toHaveLength(1);
+    }
+  },
+};
+
+export const TwoGroupsInEnglishOnAPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: {
+    collabs: [collab('fubuki', 1431, 'en'), collab('mio', 353, 'en')],
+    labels: en.talent.collabs,
+    locale: 'en' as const,
+  },
+  play: async ({ canvasElement }) => {
+    const rows = within(canvasElement).getByTestId('collab-rows');
+    await expect(rows.scrollWidth).toBeLessThanOrEqual(rows.clientWidth);
+    await expect(within(rows).getAllByRole('link')[0]).toHaveTextContent('JP Gen 1 & Gamers');
   },
 };
 

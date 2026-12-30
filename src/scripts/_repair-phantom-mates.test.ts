@@ -204,6 +204,28 @@ describe('titleSign', () => {
     expect(of(title)).toBe(expected);
   });
 
+  // The hosts also put this hashtag on streams they did alone (#336).
+  it.each([
+    ['【HITMAN 2】 slap to kill #holoCouncil', null],
+    ['＃holocouncil 【HITMAN 2】', null],
+    ['＃ｈｏｌｏＣｏｕｎｃｉｌ 【HITMAN 2】', null],
+    ['【HITMAN 2】 slap to kill holoCouncil', 'title-collab-word'],
+    ['【HITMAN 2】 slap to kill #holoCouncilRelay', 'title-collab-word'],
+    // Something invisible in the tag doesn't end it.
+    ['【HITMAN 2】 slap to kill #holoCouncil\u200bArt', 'title-collab-word'],
+    // The words around the tag don't become "members only".
+    ['Members #holoCouncil only', 'title-collab-word'],
+    ['【HITMAN 2】 slap to kill #holo Council', 'title-collab-word'],
+    ['【HITMAN 2】 slap to kill #holoPromise', 'title-collab-word'],
+    ['【COUNCIL MEETING】 In session #holoCouncil', 'title-collab-word'],
+    ['【MINECRAFT】 go fast #holoCouncil', 'title-collab-word'],
+    ['【SKYRIM】 with a pal #holoCouncil', 'title-collab-word'],
+    ['【SKYRIM】 Hello Kaela #holoCouncil', 'title-names-them'],
+    ['【SKYRIM】 Hello Zeta #holoCouncil', 'title-names-other'],
+  ])('does not count the hashtag #holoCouncil alone: %s → %s', (title, expected) => {
+    expect(of(title)).toBe(expected);
+  });
+
   // Each may be on a server, in a call or with a group, even if the title doesn't say so.
   it.each([
     ['Building a barn (open vc!)', 'open vc'],
@@ -787,6 +809,7 @@ describe('descriptionSign', () => {
       "Tonight's stars",
       'Playing with',
       'Council',
+      '#holoCouncil',
       'The gang',
       'Look who is here',
       'Calli and her Twitter',
@@ -861,6 +884,60 @@ describe('descriptionSign', () => {
     });
   });
 
+  describe('a line of only this video that introduces people', () => {
+    const SUPPORT = ['↓↓↓ Support holoh3ro ↓↓↓', ...PROFILES];
+    const HOST_LINKS = ['Twitter', 'https://twitter.com/ceresfauna', '@ceresfauna'];
+    const GENERATION = ['tsukumo sana', 'ouro kronii', 'nanashi mumei', 'hakos baelz'].flatMap(
+      (name) => [name, `[Twitter] https://twitter.com/${name.replace(' ', '')}`],
+    );
+    type List = [name: string, links: string[], mateId: string, hostId: string];
+    const lists: List[] = [
+      ['below a heading', SUPPORT, ZETA, KOBO],
+      ['of the whole generation', [...HOST_LINKS, ...GENERATION], SANA, 'ceres-fauna'],
+    ];
+    const USUAL = ['Art: #example', 'Be kind', 'Rules', 'No spam', 'Have fun'];
+    const reasonOf = (list: List, above: string[], repeated: string[], below: string[] = []) => {
+      const [, links, mateId, hostId] = list;
+      const block = [...repeated, ...links, 'Thanks for reading', 'See you'];
+      return sign(
+        [...above, ...block, ...below],
+        mateId,
+        weekly(10, () => block),
+        hostId,
+      );
+    };
+
+    describe.each(lists)('with a list %s', (...list) => {
+      it.each([
+        'Starring:',
+        'Voices:',
+        'Appearing',
+        'The gang',
+        'Talents:',
+        '【Talents】',
+        'Performers:',
+        'Line up',
+        'Lineup:',
+        'Line-up',
+      ])('keeps everyone for "%s", however far above or below', (line) => {
+        for (const count of [1, 4, 5]) {
+          expect(reasonOf(list, [line], USUAL.slice(0, count))).toBe('description-collab-word');
+        }
+        expect(reasonOf(list, [], USUAL, [line])).toBe('description-collab-word');
+      });
+
+      it.each([
+        'Building a house by the sea',
+        'Our talents work hard, so be nice',
+        // Only a reason right above a list, where it says when the people take part.
+        'Tonight I build a house',
+      ])('does not keep them for "%s"', (line) => {
+        expect(reasonOf(list, [line], USUAL)).toBeNull();
+        expect(reasonOf(list, [], USUAL, [line])).toBeNull();
+      });
+    });
+  });
+
   it('ignores the "with" of a rights notice, and no other word', () => {
     for (const line of [
       'This game is being streamed and monetized after confirming with Example Games.',
@@ -875,6 +952,11 @@ describe('descriptionSign', () => {
       expect(descriptionCollabWord(line), line).toBeNull();
       expect(sign([line, '', ...FOOTER], KAELA), line).toBeNull();
     }
+    // The hashtag of the generation is also on streams alone. Right above the list it
+    // could be the heading, so there it keeps everyone.
+    expect(descriptionCollabWord('#holoCouncil')).toBeNull();
+    expect(sign([...FOOTER, '', '#holoCouncil'], KAELA)).toBeNull();
+    expect(sign(['#holoCouncil', '', ...FOOTER], KAELA)).toBe('block-not-links');
     for (const [line, word] of [
       ['Playing with a pal', 'with'],
       ['Playing with Bob, used with permission', 'with'],
@@ -891,6 +973,9 @@ describe('descriptionSign', () => {
       ['This game is being streamed and monetized after confirming with two callers', 'with'],
       ['This game is being streamed after confirming with Bob', 'with'],
       ['Team B, go', 'team'],
+      ['Council meeting #holoCouncil', 'council'],
+      ['#holoCouncil collab', 'collab'],
+      ['With #holoCouncil approval from Example Games', 'with'],
       ['Team2 practice', 'team'],
       ['Team170 practice', 'team'],
       ['Open VC, hop in', 'open vc'],
@@ -1321,6 +1406,15 @@ describe('ownerList', () => {
     expect(examples).toHaveLength(20);
     expect(examples.map(({ streamId }) => streamId)).toContain('m1');
     expect(examples.map(({ streamId }) => streamId)).not.toContain('s1');
+  });
+
+  it('has no reason for removing anyone when nobody is removed', () => {
+    const kept = [decision('t1', SANA, 'title-collab-word')];
+    const plan = { id: 'p', complete: true, decisions: kept, repairs: [] };
+    const text = ownerList(plan, ROSTER, []);
+    expect(text).toContain('外す人（動画 0本、0件）\nなし');
+    expect(text).not.toContain('どれも');
+    expect(text).not.toContain(REASONS.removed.text);
   });
 
   it('counts the finer causes under their reason', () => {

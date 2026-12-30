@@ -3,7 +3,7 @@ import { expect, waitFor, within } from 'storybook/test';
 
 import { TALENTS } from '@/data/hololive';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
-import { affiliationLabel } from '@/i18n/affiliation-label';
+import { talentAffiliationLabel } from '@/i18n/affiliation-label';
 import type { Locale } from '@/i18n/config';
 import { localizedTalentName } from '@/i18n/talent-name';
 
@@ -26,7 +26,7 @@ const rosterArgs = (talentId: string, locale: Locale): TalentCardProps => {
     talent: {
       id: talent.id,
       name: localizedTalentName(talent, locale),
-      generation: affiliationLabel(talent.generation, locale),
+      generation: talentAffiliationLabel(talent, locale),
       color: talent.color,
     },
     href: `/${locale}/talents/${talent.id}`,
@@ -167,6 +167,30 @@ export const LongGenerationInEnglish: Story = {
   ...LongGenerationOnAPhone,
   args: rosterArgs('sorashina-sopia', 'en'),
 };
+
+/** In two groups (#654): on a phone, the second one goes on its own line, whole. */
+export const TwoGroupsOnAPhone: Story = {
+  ...LongGenerationOnAPhone,
+  args: rosterArgs('fubuki', 'ja'),
+  play: async ({ canvasElement }) => {
+    const link = within(canvasElement).getByRole('link', {
+      name: '白上フブキ JP 1期生・ゲーマーズ',
+    });
+    await expect(link.scrollWidth).toBeLessThanOrEqual(link.clientWidth);
+    // One line for each group: neither is broken.
+    const label = link.lastElementChild?.lastElementChild as HTMLElement;
+    const lines = label.offsetHeight / Number.parseFloat(getComputedStyle(label).lineHeight);
+    await expect(Math.round(lines)).toBe(2);
+  },
+};
+
+export const TwoGroupsInEnglish: Story = {
+  ...LongGenerationOnAPhone,
+  args: rosterArgs('fubuki', 'en'),
+};
+
+/** As wide as on a PC. */
+export const TwoGroups: Story = { args: rosterArgs('fubuki', 'ja') };
 
 /** A colour the theme can't read: the site's colours are used. */
 export const MalformedColour: Story = {

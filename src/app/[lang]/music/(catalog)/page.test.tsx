@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { TALENTS } from '@/data/hololive';
 import type { MusicVideo } from '@/domain/video/music';
 
-import MusicPage from './page';
+import MusicPage, { generateMetadata } from './page';
 
 vi.mock('server-only', () => ({}));
 
@@ -37,10 +37,10 @@ afterEach(() => {
   VIDEOS.length = 0;
 });
 
-const htmlFor = async (q: string, lang = 'ja') => {
+const htmlFor = async (q: string, lang = 'ja', filters: Record<string, string> = {}) => {
   const page = await MusicPage({
     params: Promise.resolve({ lang }),
-    searchParams: Promise.resolve({ q }),
+    searchParams: Promise.resolve({ q, ...filters }),
   });
   const stream = await renderToReadableStream(page);
   await stream.allReady;
@@ -94,4 +94,44 @@ it('names the original in the picture when it is not the first video (#616)', as
 it('calls the original the first when it is (#616)', async () => {
   VIDEOS.push({ ...video('mv', [FUWAWA], 1), tags: ['original', '怪物'] }, video('b', [MOCOCO], 2));
   expect(matchOf(await htmlFor('怪物'))).toContain('最初はフワワ・アビスガード、2026年10月1日');
+});
+
+it('says the count and the order above the list, once (#650)', async () => {
+  VIDEOS.push(video('a', [FUWAWA], 1), video('b', [MOCOCO], 2), {
+    ...video('c', [MOCOCO], 3),
+    tags: ['original', '怪物'],
+  });
+  const line = (html: string) =>
+    /data-testid="list-count"[\s\S]*?<\/p>/.exec(html)?.[0].replace(/<[^>]*>/g, ' ') ?? null;
+
+  const all = await htmlFor('');
+  expect(line(all)).toMatch(/3本\s+新しい順/);
+  expect(all.indexOf('data-testid="list-count"')).toBeLessThan(all.indexOf('music-grid"'));
+  expect(all).not.toContain('動画 3本</h2>');
+  expect(line(await htmlFor('', 'en'))).toMatch(/3 videos\s+Newest first/);
+  // It follows the filters.
+  expect(line(await htmlFor('', 'ja', { type: 'original' }))).toMatch(/1本\s+新しい順/);
+
+  // After a search the heading has it instead.
+  const found = await htmlFor('怪物');
+  expect(line(found)).toBeNull();
+  expect(found).toContain('動画 3本</h2>');
+});
+
+it('has no count over an empty list (#650)', async () => {
+  const html = await htmlFor('');
+  expect(html).toContain('data-testid="music-grid-empty"');
+  expect(html).not.toContain('data-testid="list-count"');
+});
+
+it.each([
+  ['ja', 'ホロライブの歌 — HoloSphere'],
+  ['en', 'Music — HoloSphere'],
+])('says whose songs they are in the %s page title (#658)', async (lang, title) => {
+  const metadata = await generateMetadata({
+    params: Promise.resolve({ lang }),
+    searchParams: Promise.resolve({}),
+  } as Parameters<typeof generateMetadata>[0]);
+  expect(JSON.stringify(metadata.title)).toContain(lang === 'ja' ? 'ホロライブの歌' : 'Music');
+  expect(metadata.openGraph?.title).toBe(title);
 });

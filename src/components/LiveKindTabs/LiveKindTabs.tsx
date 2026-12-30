@@ -19,7 +19,7 @@ export interface LiveKindTabsProps {
 
 /**
  * The kinds of live on `/lives`, each a link to the same list with only that kind
- * (#503). A kind with nothing to show is left out, unless it is the one chosen.
+ * (#503). On a 390px phone all five fit one row (#641). A kind with nothing to show is left out, unless it is the one chosen.
  */
 export function LiveKindTabs({ locale, choice, counts, labels }: LiveKindTabsProps) {
   const total = LIVE_KINDS.reduce((sum, kind) => sum + counts[kind], 0);
@@ -27,7 +27,7 @@ export function LiveKindTabs({ locale, choice, counts, labels }: LiveKindTabsPro
   return (
     <nav
       aria-label={labels.aria}
-      className="flex min-w-0 flex-wrap gap-x-5 text-base tabular-nums md:gap-x-7"
+      className="flex min-w-0 flex-wrap gap-x-4 text-[15px] tabular-nums md:gap-x-7 md:text-base"
     >
       {([null, ...kinds] as const).map((kind) => {
         const active = kind === choice.kind;

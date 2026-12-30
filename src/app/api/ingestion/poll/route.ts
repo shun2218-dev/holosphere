@@ -248,7 +248,7 @@ export async function POST(request: Request): Promise<Response> {
     geminiFailed: 0,
     quotaExhausted: 0,
     /**
-     * Why the hard-cap 429s happened, when there were any (#276). `quotaExhausted`
+     * Why the hard caps (402, or 429) happened, when there were any (#276). `quotaExhausted`
      * alone cannot tell "credits ran out" (never heals) from "per-day quota spent"
      * (heals at midnight Pacific), and the scheduler's failure line has to say
      * which — see `describeHardCap`.

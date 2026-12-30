@@ -95,7 +95,7 @@ APP_URL="${APP_URL%/}"
 # one that failed matters.
 : "${MAX_YOUTUBE_FAILED:=1}"
 : "${MAX_GEMINI_FAILED:=10}"  # scattered blocks clear up by themselves; a spike means trouble
-: "${MAX_QUOTA_EXHAUSTED:=1}" # any hard-cap 429
+: "${MAX_QUOTA_EXHAUSTED:=1}" # any hard cap from Gemini (402, or 429)
 : "${MAX_DB_FAILED:=1}"       # the DB should never reject a validated upsert
 : "${MAX_HTTP_FAILED:=5}"     # failed poll requests, lost ones included
 for name in MAX_YOUTUBE_FAILED MAX_GEMINI_FAILED MAX_QUOTA_EXHAUSTED MAX_DB_FAILED MAX_HTTP_FAILED; do

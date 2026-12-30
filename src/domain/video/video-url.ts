@@ -116,15 +116,17 @@ export function musicCatalogHref(lang: string, filter: MusicFilter = {}, page = 
 export type PaginationItem = number | 'ellipsis';
 
 /**
- * The compact page-number window the pager renders: first, last, and ±1 around
- * the current page, with `'ellipsis'` marking each elided run. Out-of-range
+ * The compact page-number window the pager renders: first, last, and three pages
+ * around the current one (at either end, the three nearest that end, #639), with `'ellipsis'` marking each elided run. Out-of-range
  * `page` values are clamped so a stale URL still renders a sane pager.
  */
 export function paginationItems(page: number, totalPages: number): PaginationItem[] {
   if (totalPages <= 1) return totalPages === 1 ? [1] : [];
   const current = Math.min(Math.max(page, 1), totalPages);
 
-  const wanted = new Set<number>([1, totalPages, current - 1, current, current + 1]);
+  // The middle of the three: never page 1 or the last page, so an end has three too.
+  const middle = Math.min(Math.max(current, 2), totalPages - 1);
+  const wanted = new Set<number>([1, totalPages, middle - 1, middle, middle + 1]);
   const pages = Array.from(wanted)
     .filter((n) => n >= 1 && n <= totalPages)
     .sort((a, b) => a - b);

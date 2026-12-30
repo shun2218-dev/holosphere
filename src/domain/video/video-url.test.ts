@@ -157,6 +157,15 @@ describe('paginationItems', () => {
     expect(paginationItems(5, 9)).toEqual([1, 'ellipsis', 4, 5, 6, 'ellipsis', 9]);
   });
 
+  it('has three pages at either end too, the same as one page further in', () => {
+    expect(paginationItems(1, 100)).toEqual([1, 2, 3, 'ellipsis', 100]);
+    expect(paginationItems(2, 100)).toEqual([1, 2, 3, 'ellipsis', 100]);
+    expect(paginationItems(99, 100)).toEqual([1, 'ellipsis', 98, 99, 100]);
+    expect(paginationItems(100, 100)).toEqual([1, 'ellipsis', 98, 99, 100]);
+    expect(paginationItems(1, 2)).toEqual([1, 2]);
+    expect(paginationItems(2, 2)).toEqual([1, 2]);
+  });
+
   it('fills a single-page gap with the number instead of an ellipsis', () => {
     // 1 [2] 3 ... 9 — the gap between 3 and 1 is zero; between 3 and 9 elided.
     expect(paginationItems(2, 9)).toEqual([1, 2, 3, 'ellipsis', 9]);

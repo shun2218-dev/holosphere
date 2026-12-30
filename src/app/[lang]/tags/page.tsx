@@ -3,6 +3,9 @@ import type { Metadata } from 'next';
 import { GradientBackdrop } from '@/components/Backdrop/GradientBackdrop';
 import { EngagementByTag } from '@/components/EngagementByTag/EngagementByTag';
 import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategoryTrends';
+import { LIST_PAGE } from '@/components/ui/list-page';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { SectionTitle } from '@/components/ui/SectionTitle';
 import { TALENT_NAME_TAGS } from '@/data/talent-name-tags';
 import { getAnalyticsSnapshots, getCategoryTrends } from '@/db/queries';
 import { topEngagementTags } from '@/domain/analytics';
@@ -13,8 +16,6 @@ import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
-import { cn } from '@/utils/cn';
-import { displayTitleClass } from '@/utils/display-title';
 import { formatPeriod } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
@@ -74,7 +75,7 @@ export default async function TagsPage({ params }: PageProps) {
   const lastMonth = months.at(-1);
 
   return (
-    <main className="mx-auto w-full max-w-[1280px] flex-1 px-5 pt-5 pb-12 text-ink md:px-10 md:pt-9 md:pb-16">
+    <main className={LIST_PAGE}>
       <JsonLd
         data={buildBreadcrumbJsonLd(getSiteUrl(), [
           { name: SITE_NAME, path: `/${locale}` },
@@ -82,10 +83,10 @@ export default async function TagsPage({ params }: PageProps) {
         ])}
       />
       <GradientBackdrop />
-      <h1 className={cn('font-light', displayTitleClass(dict.tags.title, 'tag'))}>
-        {dict.tags.title}
-      </h1>
-      <p className="mt-3 text-[17px]">{dict.tags.intro}</p>
+      <PageHeader
+        title={<SectionTitle section="tags" locale={locale} label={dict.tags.title} />}
+        intro={dict.tags.intro}
+      />
 
       <div className="mt-9 md:mt-14">
         <EngagementByTag

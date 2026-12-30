@@ -33,6 +33,7 @@ import { LIVE_SETLISTS } from '@/data/live-setlists';
 import { LIVES } from '@/data/lives';
 import { findPenlight } from '@/data/penlight-colors';
 import { channelIdOf, isSharedChannelOwner } from '@/data/shared-channel';
+import { groupsOf, isInGroup } from '@/data/talent-groups';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import type { TalentMilestone } from '@/db/mappers';
 import {
@@ -84,7 +85,11 @@ import {
   type ViewGains,
 } from '@/domain/talent/weekly-views';
 import { isShorts } from '@/domain/video/music';
-import { affiliationLabel, affiliationParts } from '@/i18n/affiliation-label';
+import {
+  affiliationLabel,
+  affiliationParts,
+  talentAffiliationLabel,
+} from '@/i18n/affiliation-label';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName, sharedChannelNote } from '@/i18n/talent-name';
@@ -187,7 +192,7 @@ export async function generateMetadata({ params, searchParams }: PageParams): Pr
     title: talent.name,
     description: fillTemplate(dict.meta.talentDescription, {
       name: talent.name,
-      affiliation: affiliationLabel(talent.generation, locale),
+      affiliation: talentAffiliationLabel(talent, locale),
     }),
     image: ogImage ? { url: ogImage, alt: fullTitle(talent.name) } : undefined,
   });
@@ -411,6 +416,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   ].filter((line) => line !== null);
 
   const picture = PICTURES.get(talentId);
+  // The group whose members are listed for a new talent: the one in the database.
   const generation = affiliationLabel(talent.generation, locale);
   const affiliation = affiliationParts(talent.generation, locale);
 
@@ -435,7 +441,10 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
           label: `hololive ${affiliation.branch}`,
           href: branchPath(locale, profile.branch),
         },
-        unit: { label: affiliation.unit, href: talentsHref(locale, { group: talent.generation }) },
+        units: groupsOf(talent).map((group) => ({
+          label: affiliationParts(group, locale).unit,
+          href: talentsHref(locale, { group }),
+        })),
         debut: debutDate,
         debutYear: new Date(talent.debutDate).getUTCFullYear(),
         direction,
@@ -521,9 +530,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
     const mates = roster
       .filter(
         (other) =>
-          other.generation === talent.generation &&
-          other.id !== talentId &&
-          !ENDED_IDS.has(other.id),
+          isInGroup(other, talent.generation) && other.id !== talentId && !ENDED_IDS.has(other.id),
       )
       .map((other) => ({
         id: other.id,
@@ -609,7 +616,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   ];
 
   // From a list kept by hand, so nothing is read. Counted from the request's day, like
-  // `/lives`: a cached "today" would leave a past live under 「これから」 (#505).
+  // `/lives`: a cached "today" would leave a past live under 「開催予定」 (#505).
   const lives = buildTalentLives(LIVES, talentId, today);
   const toLiveItem = ({ live, isGuest, days, cities }: TalentLive): TalentLiveItem => ({
     slug: live.slug,
@@ -646,7 +653,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   // Someone who debuted within the year: the others in their unit or generation, and
   // the way to all of them on `/talents` (#427). Roster order; nobody who has left.
   const unitMembers = isNewcomer(talent.debutDate, today)
-    ? roster.filter((other) => other.generation === talent.generation && !ENDED_IDS.has(other.id))
+    ? roster.filter((other) => isInGroup(other, talent.generation) && !ENDED_IDS.has(other.id))
     : [];
   // A date without a time: read it as UTC, so it never moves by a day.
   const debutDay = (date: string, withYear: boolean) =>
@@ -900,7 +907,9 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
                   collabs={profile.collaborators.map((c) => ({
                     id: c.talentId,
                     name: c.name,
-                    generation: c.generation && affiliationLabel(c.generation, locale),
+                    generation:
+                      c.generation &&
+                      talentAffiliationLabel({ id: c.talentId, generation: c.generation }, locale),
                     color: c.color,
                     sessions: c.sessions,
                     picture: PICTURES.get(c.talentId),

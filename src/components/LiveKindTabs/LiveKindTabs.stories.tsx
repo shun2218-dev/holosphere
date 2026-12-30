@@ -66,3 +66,22 @@ export const Empty: Story = {
     await expect(canvas.getByTestId('live-kind-tour')).toHaveTextContent('TOUR 0');
   },
 };
+
+/**
+ * As wide as a 390px phone's page: every kind is on one row (#641). It fits only in the
+ * site's font, which the story tests don't load, so `e2e/list-pages.spec.ts` checks it.
+ */
+export const OneRowOnAPhone: Story = {
+  args: { counts: { solo: 44, group: 23, fes: 8, tour: 4 } },
+  decorators: [
+    (Story) => (
+      <div style={{ width: 350 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  globals: { viewport: { value: 'mobile2' } },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getAllByRole('link')).toHaveLength(5);
+  },
+};

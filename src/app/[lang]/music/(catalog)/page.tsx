@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 
 import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { MusicFacetBar } from '@/components/MusicFacetBar/MusicFacetBar';
@@ -10,7 +9,14 @@ import { PageSuspense } from '@/components/PageLoading/PageSuspense';
 import { SongMatch, type SongMatchData } from '@/components/SongMatch/SongMatch';
 import { SongRankingCard, type SongRankingRow } from '@/components/SongRankingCard/SongRankingCard';
 import { TalentMatches } from '@/components/TalentMatches/TalentMatches';
-import { PageContainer } from '@/components/ui/PageContainer';
+import { ListCount } from '@/components/ui/ListCount';
+import {
+  LIST_AFTER_COUNT,
+  LIST_CHIPS,
+  LIST_COUNT,
+  LIST_PAGE,
+  LIST_SEARCH,
+} from '@/components/ui/list-page';
 import type { VideoCardData } from '@/components/VideoCard/VideoCard';
 import { ROSTER_ORDER } from '@/data/roster-order';
 import { videoOwnerIds } from '@/data/shared-channel';
@@ -47,8 +53,11 @@ import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
+import { cn } from '@/utils/cn';
 import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
+
+import { MusicHeader } from '../music-header';
 
 interface PageProps {
   params: Promise<{ lang: string }>;
@@ -63,7 +72,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return pageMetadata({
     locale,
     path: '/music',
-    title: dict.meta.musicTitle,
+    // Longer than the breadcrumb's name: one character says little in search results.
+    title: dict.meta.musicPageTitle,
     description: dict.meta.musicDescription,
   });
 }
@@ -96,10 +106,9 @@ const formatMusicDay = (iso: string, locale: Locale): string =>
  * the whole pipeline is: parse URL → cached reads → pure in-memory derivation.
  *
  * Rendering: the header/shell prerenders statically (locale params come from
- * the layout's `generateStaticParams`); only {@link MusicCatalog} — the part
- * that reads `searchParams` — is request-bound, so it sits under `<Suspense>`
- * exactly like the talent page's params-bound content (Cache Components'
- * blocking-route rule).
+ * the layout's `generateStaticParams`); only {@link MusicCatalog} reads
+ * `searchParams` and is request-bound, so it sits under `<Suspense>` exactly like the
+ * talent page's params-bound content (Cache Components' blocking-route rule).
  *
  * Data: `getMusicCatalog()` + `getTalents()` only — both `use cache` reads.
  * Search/facets/paging/song-grouping are pure `src/domain` derivations, so
@@ -112,38 +121,34 @@ export default async function MusicPage({ params, searchParams }: PageProps) {
   const dict = await getDictionary(locale);
 
   return (
-    <PageContainer gap="md">
+    <main className={LIST_PAGE}>
       <JsonLd
         data={buildBreadcrumbJsonLd(getSiteUrl(), [
           { name: SITE_NAME, path: `/${locale}` },
           { name: dict.meta.musicTitle, path: `/${locale}/music` },
         ])}
       />
-      <h1 className="sr-only">{dict.music.title}</h1>
+      <MusicHeader locale={locale} dict={dict} view="videos" />
       <PageSuspense>
         <MusicCatalog locale={locale} dict={dict} searchParams={searchParams} />
       </PageSuspense>
-    </PageContainer>
+    </main>
   );
 }
 
-async function MusicCatalog({
-  locale,
-  dict,
-  searchParams,
-}: {
+interface CatalogProps {
   locale: Locale;
   dict: Dictionary;
   searchParams: PageProps['searchParams'];
-}) {
-  const { filter, page } = parseMusicSearchParams(await searchParams);
+}
 
-  // Cached (`use cache`) reads: the whole-slice catalog + roster, plus the nightly rising snapshot
-  // (#159). The passed-down board is built from the catalog. All read the DB only.
+async function MusicCatalog({ locale, dict, searchParams }: CatalogProps) {
+  const { filter, page } = parseMusicSearchParams(await searchParams);
+  // Cached (`use cache`) reads of the DB: the whole-slice catalog, the roster, and the
+  // nightly rising snapshot (#159), whose boards show only without a search.
   const [catalog, roster, rankings] = await Promise.all([
     getMusicCatalog(),
     getTalents(),
-    // The boards show only without a search.
     filter.q ? null : getMusicRankings(),
   ]);
 
@@ -352,50 +357,51 @@ async function MusicCatalog({
     };
   });
 
+  const videosHeading = fillTemplate(dict.music.results.videos, {
+    count: number.format(totalCount),
+  });
+  // After a search the heading has the count, and an empty list says so itself.
+  const counted = !filter.q && totalCount > 0;
   const backdrop =
     songMatch?.art ??
     (items[0] ? { videoId: items[0].id, vertical: isShorts(items[0]) } : undefined);
 
   return (
-    <div className="flex flex-col gap-10">
+    <>
       {backdrop ? <Backdrop art={[backdrop]} /> : null}
-      <div>
-        <MusicSearchForm
-          lang={locale}
-          filter={filter}
-          labels={dict.music.search}
-          result={fillTemplate(dict.music.results.videos, { count: number.format(totalCount) })}
-        />
-        {/* The sibling collection: this page lists videos, that one lists the
-            songs they are versions of (docs/OOUI_MODEL.md §3.2). */}
-        <Link
-          href={`/${locale}/music/songs`}
-          data-testid="music-songs-link"
-          className="mt-2 inline-flex min-h-11 items-center hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
-        >
-          {dict.songs.title}
-        </Link>
-      </div>
+      <MusicSearchForm
+        lang={locale}
+        filter={filter}
+        labels={dict.music.search}
+        result={videosHeading}
+        className={LIST_SEARCH}
+      />
 
-      {songMatch ? (
-        <SongMatch
-          song={songMatch}
-          others={otherMatches.map(({ key, hub }) => ({
-            title: hub.displayName,
-            href: songHubHref(locale, key),
-          }))}
-          othersLabel={dict.music.results.otherSongs}
-        />
+      {songMatch || talentMatches.length > 0 ? (
+        <div className="mt-10 flex flex-col gap-10">
+          {songMatch ? (
+            <SongMatch
+              song={songMatch}
+              others={otherMatches.map(({ key, hub }) => ({
+                title: hub.displayName,
+                href: songHubHref(locale, key),
+              }))}
+              othersLabel={dict.music.results.otherSongs}
+            />
+          ) : null}
+          <TalentMatches heading={dict.music.results.talents} talents={talentMatches} />
+        </div>
       ) : null}
-      <TalentMatches heading={dict.music.results.talents} talents={talentMatches} />
 
-      <section aria-labelledby="music-videos" className="flex flex-col gap-5">
+      <section aria-labelledby="music-videos" className={filter.q ? 'mt-10' : undefined}>
+        {/* Shown, with the count, only after a search, when it comes below the songs and the
+            talents. Without one, the line above the list says the count. */}
         <h2
           id="music-videos"
-          className="font-light text-2xl tabular-nums tracking-[-0.02em]"
-          data-testid="music-video-count"
+          className={filter.q ? 'font-light text-2xl tabular-nums tracking-[-0.02em]' : 'sr-only'}
+          data-testid="music-videos-heading"
         >
-          {fillTemplate(dict.music.results.videos, { count: number.format(totalCount) })}
+          {filter.q ? videosHeading : dict.music.views.videos}
         </h2>
         <MusicFacetBar
           lang={locale}
@@ -403,28 +409,41 @@ async function MusicCatalog({
           counts={counts}
           labels={dict.music.facets}
           locale={locale}
+          className={LIST_CHIPS}
         />
-        <MusicGrid
-          videos={cards}
-          locale={locale}
-          labels={dict.music.grid}
-          cardLabels={dict.music.card}
-          anniversaryLabels={dict.music.anniversary}
-          emptyShortcuts={emptyShortcuts}
-        />
-        <MusicPagination
-          lang={locale}
-          filter={filter}
-          page={currentPage}
-          totalPages={totalPages}
-          labels={dict.music.pagination}
-          locale={locale}
-        />
+        {counted ? (
+          <ListCount
+            count={totalCount}
+            one={dict.music.countOne}
+            other={dict.music.countOther}
+            order={dict.music.order}
+            locale={locale}
+            className={LIST_COUNT}
+          />
+        ) : null}
+        <div className={cn(counted ? LIST_AFTER_COUNT : 'mt-5', 'flex flex-col gap-5')}>
+          <MusicGrid
+            videos={cards}
+            locale={locale}
+            labels={dict.music.grid}
+            cardLabels={dict.music.card}
+            anniversaryLabels={dict.music.anniversary}
+            emptyShortcuts={emptyShortcuts}
+          />
+          <MusicPagination
+            lang={locale}
+            filter={filter}
+            page={currentPage}
+            totalPages={totalPages}
+            labels={dict.music.pagination}
+            locale={locale}
+          />
+        </div>
       </section>
 
       {/* Discovery boards (#159): only when nothing is searched, below the videos. */}
       {filter.q ? null : (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="mt-10 grid gap-6 lg:grid-cols-2">
           <SongRankingCard
             testId="music-rising"
             heading={dict.music.rising.heading}
@@ -447,10 +466,10 @@ async function MusicCatalog({
           />
         </div>
       )}
-      <footer className="flex flex-col gap-1 text-xs text-muted">
+      <footer className="mt-10 flex flex-col gap-1 text-xs text-muted">
         {statsAsOf && <p data-testid="music-as-of">{statsAsOf}</p>}
         <p data-testid="music-caveat">{dict.music.footer.caveat}</p>
       </footer>
-    </div>
+    </>
   );
 }

@@ -3,93 +3,50 @@ import { describe, expect, it } from 'vitest';
 
 import { NavLinks } from './NavLinks';
 
-const labels = { talents: 'Talents', music: 'Music', lives: 'Lives', tags: 'Tags' };
+const labels = { talents: 'Talents', music: 'Music', lives: 'Lives' };
+const at = (pathname: string) => render(<NavLinks lang="en" labels={labels} pathname={pathname} />);
+const current = () =>
+  screen
+    .getAllByRole('link')
+    .filter((link) => link.getAttribute('aria-current') === 'page')
+    .map((link) => link.textContent);
 
 describe('NavLinks', () => {
-  it('renders one link per object collection, in Music → Talents → Lives → Tags order', () => {
-    render(<NavLinks lang="en" labels={labels} pathname="/en" withTestIds />);
-    const links = screen.getAllByRole('link');
-    expect(links.map((link) => link.textContent)).toEqual(['Music', 'Talents', 'Lives', 'Tags']);
-  });
-
-  it('marks nothing active on the home hub — no nav link points at it', () => {
-    render(<NavLinks lang="en" labels={labels} pathname="/en" withTestIds />);
-    for (const id of ['talents', 'music', 'tags']) {
-      expect(screen.getByTestId(`nav-${id}`)).not.toHaveAttribute('aria-current');
-    }
-  });
-
-  it('marks Tags active on its own section', () => {
-    render(<NavLinks lang="en" labels={labels} pathname="/en/tags" withTestIds />);
-    expect(screen.getByTestId('nav-tags')).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByTestId('nav-talents')).not.toHaveAttribute('aria-current');
-  });
-
-  it('keeps Talents active across its presentations — ?view= is not a section', () => {
-    render(<NavLinks lang="en" labels={labels} pathname="/en/talents" withTestIds />);
-    expect(screen.getByTestId('nav-talents')).toHaveAttribute('aria-current', 'page');
-  });
-
-  it('marks Talents active on the directory and on a talent detail path', () => {
-    const { unmount } = render(
-      <NavLinks lang="en" labels={labels} pathname="/en/talents" withTestIds />,
-    );
-    expect(screen.getByTestId('nav-talents')).toHaveAttribute('aria-current', 'page');
-    unmount();
-
-    render(<NavLinks lang="en" labels={labels} pathname="/en/talents/fubuki" withTestIds />);
-    expect(screen.getByTestId('nav-talents')).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByTestId('nav-tags')).not.toHaveAttribute('aria-current');
-  });
-
-  it('marks Music active on any nested music path (catalog, song hubs, …)', () => {
-    render(
-      <NavLinks
-        lang="en"
-        labels={labels}
-        pathname="/en/music/songs/%E3%83%95%E3%82%A9%E3%83%8B%E3%82%A4"
-        withTestIds
-      />,
-    );
-    expect(screen.getByTestId('nav-music')).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByTestId('nav-tags')).not.toHaveAttribute('aria-current');
-  });
-
-  it('marks Music active on the catalog itself, including with a query-driven path', () => {
-    render(<NavLinks lang="ja" labels={labels} pathname="/ja/music" withTestIds />);
-    expect(screen.getByTestId('nav-music')).toHaveAttribute('aria-current', 'page');
-  });
-
-  it('marks Tags active on the tag overview and on a single tag', () => {
-    const { unmount } = render(
-      <NavLinks lang="en" labels={labels} pathname="/en/tags" withTestIds />,
-    );
-    expect(screen.getByTestId('nav-tags')).toHaveAttribute('aria-current', 'page');
-    unmount();
-
-    render(<NavLinks lang="en" labels={labels} pathname="/en/tags/minecraft" withTestIds />);
-    expect(screen.getByTestId('nav-tags')).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByTestId('nav-music')).not.toHaveAttribute('aria-current');
-  });
-
-  it('renders only the requested links, keeping their order', () => {
-    render(<NavLinks lang="en" labels={labels} pathname="/en" only={['talents', 'music']} />);
-    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual([
-      'Music',
-      'Talents',
+  it('has Music, Talents and Lives, in that order; Tags is in the menu (#636)', () => {
+    at('/en');
+    expect(
+      screen.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')]),
+    ).toEqual([
+      ['Music', '/en/music'],
+      ['Talents', '/en/talents'],
+      ['Lives', '/en/lives'],
     ]);
   });
 
-  it('builds locale-prefixed hrefs', () => {
-    render(<NavLinks lang="ja" labels={labels} pathname="/ja" withTestIds />);
-    expect(screen.getByTestId('nav-talents')).toHaveAttribute('href', '/ja/talents');
-    expect(screen.getByTestId('nav-tags')).toHaveAttribute('href', '/ja/tags');
-    expect(screen.getByTestId('nav-music')).toHaveAttribute('href', '/ja/music');
+  it('shows English on the Japanese site too, and reads out both words (#650)', () => {
+    const japanese = { talents: 'タレント', music: '歌', lives: 'ライブ' };
+    render(<NavLinks lang="ja" labels={japanese} pathname="/ja" />);
+    for (const [english, word] of [
+      ['Music', '歌'],
+      ['Talents', 'タレント'],
+      ['Lives', 'ライブ'],
+    ]) {
+      expect(screen.getByRole('link', { name: `${english} ${word}` })).toBeInTheDocument();
+      expect(screen.getByText(english)).toHaveAttribute('lang', 'en');
+      expect(screen.getByText(word)).toHaveClass('sr-only');
+    }
   });
 
-  it('omits test ids unless withTestIds is set, keeping ids unique across instances', () => {
-    render(<NavLinks lang="en" labels={labels} pathname="/en" />);
-    expect(screen.queryByTestId('nav-orbit')).toBeNull();
-    expect(screen.getByRole('link', { name: 'Music' })).toHaveAttribute('href', '/en/music');
+  it.each([
+    ['/en', []],
+    ['/en/tags', []],
+    ['/en/music', ['Music']],
+    ['/en/music/songs/%E3%83%95%E3%82%A9%E3%83%8B%E3%82%A4', ['Music']],
+    ['/en/talents', ['Talents']],
+    ['/en/talents/fubuki', ['Talents']],
+    ['/en/lives/8th-fes', ['Lives']],
+  ])('at %s, marks %j', (pathname, marked) => {
+    at(pathname);
+    expect(current()).toEqual(marked);
   });
 });

@@ -9,6 +9,7 @@
  *   2. The description doesn't name them, or only in a list of links which the host
  *      repeats in other videos. Its heading must say so, or it must have the shape in
  *      `matesList`. No other line hints at a collab or names another talent.
+ *      Nor does a video of their own at the same time: see `_phantom-mate-overlap`.
  *   3. Gemini leaves them out twice, reading the description. `_repair-phantom-mates-run`
  *      asks it, and only about people who passed 1 and 2.
  *
@@ -26,6 +27,7 @@ import {
   type HeadingDoubt,
   headingDoubt,
   introducesPeople,
+  introducingWord,
   isAfterGraduation,
   isBareName,
   isOwnHandle,
@@ -67,6 +69,8 @@ export interface SavedStream {
   kind: Credits['kind'];
   /** ISO-8601. */
   startedAt: string;
+  /** 0 or missing when it isn't known. Only used to find overlapping videos. */
+  durationMin?: number | null;
   participantIds: string[];
 }
 
@@ -89,6 +93,18 @@ export const REASONS = {
   'title-names-them': { outcome: 'kept', text: '題名に名前がある' },
   'title-names-other': { outcome: 'kept', text: '題名にほかのタレントの名前がある' },
   'title-collab-word': { outcome: 'kept', text: '題名に、グループやコラボを表す言葉がある' },
+  'overlap-names-host': {
+    outcome: 'kept',
+    text: '同じころの本人の動画に、この配信者の名前がある',
+  },
+  'overlap-same-event': {
+    outcome: 'kept',
+    text: '同じころの本人の動画が、同じ企画だと分かる',
+  },
+  'overlap-unclear': {
+    outcome: 'unclear',
+    text: '同じころの本人かほかの同期の動画から見て、同じ企画に出たかもしれない',
+  },
   'description-names-them': {
     outcome: 'kept',
     text: '説明文の、くり返しの定型文ではない所に名前がある',
@@ -108,6 +124,10 @@ export const REASONS = {
   'youtube-failed': { outcome: 'unclear', text: 'YouTube から動画の情報を取れなかった' },
   'other-channel': { outcome: 'unclear', text: '投稿したチャンネルが、登録された配信者と違う' },
   'not-finished': { outcome: 'unclear', text: '動画の長さが分からない' },
+  'times-differ': {
+    outcome: 'unclear',
+    text: '保存した開始時刻か長さが、YouTube の今の値と違う（どちらかにない、も含む）',
+  },
   'too-few-to-compare': {
     outcome: 'unclear',
     text: '名前が説明文にあるが、比べられる動画が少なく、定型文か分からない',
@@ -145,7 +165,10 @@ export interface Decision {
   hostId: string;
   talentId: string;
   reason: Reason;
-  /** Numbers only, such as how many videos repeat the block. Never a description. */
+  /**
+   * How many videos repeat the block, or which video of their own was at the same time, with
+   * its title. Never a description.
+   */
   note: string;
   /** A finer cause to count by: one of `LIST_DOUBTS`, or a name or word from our own lists. */
   detail?: string;
@@ -292,7 +315,7 @@ export interface ComparedVideo {
   startedAt: string;
 }
 
-const DAY_MS = 86_400_000;
+export const DAY_MS = 86_400_000;
 
 /** Whether these are enough of the compared videos, over enough days. */
 function isRepeated(found: readonly ComparedVideo[], compared: number): boolean {
@@ -321,20 +344,16 @@ function runsIn(a: readonly string[], b: readonly string[]): Array<Run | null> {
   });
 }
 
-/**
- * Why the description keeps this person, or `null` for no reason.
- *
- * A line is boilerplate when it is in a run of lines that enough of the host's other
- * videos have exactly the same. All other lines are searched for names and for words
- * for a group or a collab. A name in boilerplate needs more: see `listAround`.
- */
-export function descriptionSign(
-  video: ComparedVideo,
-  mate: RosterTalent,
-  hostId: string,
-  roster: readonly RosterTalent[],
-  others: readonly ComparedVideo[],
-): DescriptionSign {
+interface Compared {
+  raw: string[];
+  /** How many videos it was compared with. */
+  compared: number;
+  /** How many of them have the lines from `start` to `end` in one run, if enough do. */
+  repeats: (at: number, start?: number, end?: number) => number;
+}
+
+/** Which lines of a description the same channel repeats in its other videos. */
+function compareLines(video: ComparedVideo, others: readonly ComparedVideo[]): Compared {
   const time = Date.parse(video.startedAt);
   const { raw, key } = linesOf(video.description);
   const near = others
@@ -346,7 +365,6 @@ export function descriptionSign(
     )
     .slice(0, COMPARE_WITH)
     .map((other) => ({ video: other, runs: runsIn(key, linesOf(other.description).key) }));
-  /** How many of them have the lines from `start` to `end` in one run, if enough do. */
   const repeats = (at: number, start = at, end = at): number => {
     const same = near.filter(({ runs }) => {
       const run = runs[at];
@@ -364,13 +382,49 @@ export function descriptionSign(
       ? same.length
       : 0;
   };
+  return { raw, compared: near.length, repeats };
+}
 
+/**
+ * Where a description names someone: `no`, only in lines the channel repeats, in a line of
+ * this video, or `unknown` when there is too little to compare with.
+ */
+export function namedWhere(
+  video: ComparedVideo,
+  who: NamedTalent,
+  others: readonly ComparedVideo[],
+): 'no' | 'repeated' | 'this-video' | 'unknown' {
+  if (!mentions(video.description, who)) return 'no';
+  const { raw, compared, repeats } = compareLines(video, others);
+  if (compared < MIN_REPEATS) return 'unknown';
+  const named = raw.flatMap((line, i) => (mentions(line, who) ? [i] : []));
+  // The name can be over two lines, and then no line has it.
+  if (named.length === 0) return 'unknown';
+  return named.every((i) => repeats(i) > 0) ? 'repeated' : 'this-video';
+}
+
+/**
+ * Why the description keeps this person, or `null` for no reason.
+ *
+ * A line is boilerplate when it is in a run of lines that enough of the host's other
+ * videos have exactly the same. All other lines are searched for names and for words that
+ * introduce people or mean a group or a collab. A name in boilerplate needs more: see
+ * `listAround`.
+ */
+export function descriptionSign(
+  video: ComparedVideo,
+  mate: RosterTalent,
+  hostId: string,
+  roster: readonly RosterTalent[],
+  others: readonly ComparedVideo[],
+): DescriptionSign {
+  const { raw, compared: count, repeats } = compareLines(video, others);
   const named = raw.flatMap((line, i) => (mentions(line, mate) ? [i] : []));
-  const compared = `比べた動画 ${near.length}本`;
+  const compared = `比べた動画 ${count}本`;
   const because = (reason: Reason): DescriptionSign => ({ reason, note: compared });
 
   // Without a comparison every line looks new, so say that first.
-  if (named.length > 0 && near.length < MIN_REPEATS) return because('too-few-to-compare');
+  if (named.length > 0 && count < MIN_REPEATS) return because('too-few-to-compare');
 
   for (const [i, line] of raw.entries()) {
     if (named.includes(i)) continue;
@@ -379,24 +433,25 @@ export function descriptionSign(
       if (saysParticipation(line)) return because('block-is-guest-list');
       continue;
     }
-    const word = descriptionCollabWord(line);
+    // Wherever it is: "Starring:" can be far above the list, or below it.
+    const word = descriptionCollabWord(line) ?? introducingWord(line);
     if (word !== null) return { ...because('description-collab-word'), detail: word };
     if (otherNameIn(line, mate, hostId, roster) !== null) return because('description-names-other');
   }
   if (named.length === 0) return { reason: null, note: '説明文に名前がない' };
   if (named.some((i) => repeats(i) === 0)) return because('description-names-them');
 
-  let fewest = near.length;
+  let fewest = count;
   for (const at of named) {
     const list = listAround(raw, at, mate, hostId, roster, (i) => repeats(i) > 0);
     if ('reason' in list) return { ...because(list.reason), detail: list.detail };
-    const count = repeats(at, list.start, list.end);
-    if (count === 0) return because('block-heading-changes');
-    fewest = Math.min(fewest, count);
+    const same = repeats(at, list.start, list.end);
+    if (same === 0) return because('block-heading-changes');
+    fewest = Math.min(fewest, same);
   }
   return {
     reason: null,
-    note: `名前は定型文のリンクの一覧の中だけ（ほかの動画 ${near.length}本のうち ${fewest}本に同じ文）`,
+    note: `名前は定型文のリンクの一覧の中だけ（ほかの動画 ${count}本のうち ${fewest}本に同じ文）`,
   };
 }
 
@@ -864,6 +919,8 @@ export interface MateRecord {
   transaction: string | null;
   /** Which file this run applied or reverted, or the owner's list that a plan is from. */
   source: string | null;
+  /** Which talent and days a preview was about: see `windowLabel`. Older files lack it. */
+  window?: string;
   repairs: MateRepair[];
   decisions: Decision[];
 }
@@ -874,7 +931,7 @@ export const TOOL = 'repair-phantom-mates';
  * Raise this whenever the rules change. A plan made with other rules can't be applied: it
  * could remove someone whom the rules keep now. Files without it are from the first rules.
  */
-export const RULES_VERSION = 5;
+export const RULES_VERSION = 7;
 
 /** A short fingerprint. Files and output get shared, so they never have the text itself. */
 export const fingerprint = (text: string): string =>
@@ -937,12 +994,19 @@ function followsDecisions({ decisions, repairs }: MateRecord): boolean {
   );
 }
 
+/** Whether the plan is from `--preview-list`. A plan never mixes both kinds. */
+export const isFromList = ({ decisions }: Pick<MateRecord, 'decisions'>): boolean =>
+  decisions.some(({ reason }) => reason === 'on-owner-list');
+
 /** The owner's list only speaks for one person, after her last day. An edited plan too. */
 const isListReasonAllowed = ({ reason, talentId, hostId, startedAt }: Decision): boolean =>
   reason !== 'on-owner-list' || (talentId !== hostId && isAfterGraduation(talentId, startedAt));
 
-/** Read a file of this tool. Refuses another kind of run, another database and a partial one. */
-export function parseMateRecord(text: string, mode: RunMode, target: string): MateRecord {
+/**
+ * Read a file of this tool. Refuses another kind of run, another database and a partial one.
+ * `target` is only `null` where no database is used.
+ */
+export function parseMateRecord(text: string, mode: RunMode, target: string | null): MateRecord {
   let record: MateRecord | null = null;
   try {
     record = JSON.parse(text) as MateRecord | null;
@@ -962,7 +1026,8 @@ export function parseMateRecord(text: string, mode: RunMode, target: string): Ma
   if (mode === 'preview' && record.rules !== RULES_VERSION) {
     throw new Error('This plan was made with other rules. Do another preview.');
   }
-  if (record.target !== target) throw new Error('This file is for another database.');
+  if (target !== null && record.target !== target)
+    throw new Error('This file is for another database.');
   const ids = record.repairs.map((repair) => repair?.streamId);
   if (!record.repairs.every(isRemoval) || new Set(ids).size !== ids.length) {
     throw new Error('This file has a change that is not a plain removal. Was it edited?');
@@ -1026,9 +1091,9 @@ export function pickExamples(decisions: readonly Decision[], limit = EXAMPLES): 
   return picked;
 }
 
-const DAY_IN_JAPAN = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' });
+export const DAY_IN_JAPAN = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' });
 
-const labelOf = (id: string, roster: readonly RosterTalent[]): string => {
+export const labelOf = (id: string, roster: readonly RosterTalent[]): string => {
   const talent = roster.find((person) => person.id === id);
   return `${talent?.nameJp ?? talent?.name ?? id}（${id}）`;
 };
@@ -1102,7 +1167,8 @@ export function ownerList(
     ]),
     '',
     `■ 外す人（動画 ${repairs.length}本、${removals.length}件）`,
-    `どれも: ${REASONS[removals[0]?.reason ?? 'removed'].text}`,
+    // With nobody to remove, a reason would say something that never happened.
+    removals.length > 0 ? `どれも: ${REASONS[removals[0].reason].text}` : 'なし',
     '',
     ...repairs.flatMap((r, i) => removal(r, i + 1)),
     ...(rest ?? [

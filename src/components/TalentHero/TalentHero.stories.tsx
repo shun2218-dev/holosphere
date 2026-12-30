@@ -7,6 +7,7 @@ import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { ENDED_ACTIVITIES } from '@/data/ended-activities';
 import { TALENTS } from '@/data/hololive';
+import { groupsOf } from '@/data/talent-groups';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { buildTalentSummary, type TalentSummaryInput } from '@/domain/summary/talent-summary';
 import type { TalentDirection } from '@/domain/talent/direction';
@@ -37,12 +38,15 @@ const introOf = (
 ) => {
   const talent = TALENTS.find((entry) => entry.id === id);
   if (!talent) throw new Error(`No talent ${id}`);
-  const { branch, unit } = affiliationParts(talent.generation, lang);
+  const { branch } = affiliationParts(talent.generation, lang);
   return buildTalentSummary(
     {
       name: lang === 'ja' ? (talent.nameJp ?? talent.name) : talent.name,
       branch: { label: `hololive ${branch}`, href: `/${lang}/branches/${branch.toLowerCase()}` },
-      unit: { label: unit, href: `/${lang}/talents?group=${talent.generation}` },
+      units: groupsOf(talent).map((group) => ({
+        label: affiliationParts(group, lang).unit,
+        href: `/${lang}/talents?group=${group}`,
+      })),
       debut: new Intl.DateTimeFormat(lang, {
         year: 'numeric',
         month: 'long',
@@ -387,7 +391,7 @@ export const NewTalentSingingInKaraoke: Story = {
       partner: { name: '百灯キョーコ', sessions: 7 },
     }),
     penlight: null,
-    celebration: '次のお祝い　誕生日、4月16日（あと133日）',
+    celebration: '次の記念日　誕生日、4月16日（あと133日）',
     songs: { label: '歌枠を見る（2本）', href: '#songs' },
     channel: {
       label: 'YouTubeチャンネル',
@@ -484,6 +488,43 @@ export const LongGenerationInEnglish: Story = {
   },
 };
 
+/** In two groups (#654): both are named, each a link to its own list. */
+export const TwoGroups: Story = {
+  args: { name: '白上フブキ', intro: introOf('ja', 'fubuki') },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('talent-intro')).toHaveTextContent(
+      '白上フブキは、hololive JP の1期生、ゲーマーズのタレントで、2018年6月1日にデビューしました。',
+    );
+    const links = canvas.getAllByTestId('talent-unit-link');
+    await expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/ja/talents?group=gen1',
+      '/ja/talents?group=gamers',
+    ]);
+    const hero = canvas.getByTestId('talent-hero');
+    await expect(hero.scrollWidth).toBeLessThanOrEqual(hero.clientWidth);
+  },
+};
+
+export const TwoGroupsOnAPhone: Story = {
+  ...TwoGroups,
+  globals: { viewport: { value: 'mobile1' } },
+};
+
+export const TwoGroupsInEnglishOnAPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  args: {
+    name: 'Shirakami Fubuki',
+    intro: introOf('en', 'fubuki'),
+    back: { label: 'Back to talents', href: '/en/talents', navLabel: 'Breadcrumb' },
+  },
+  play: async ({ canvasElement }) => {
+    const hero = within(canvasElement).getByTestId('talent-hero');
+    await expect(hero).toHaveTextContent('hololive JP’s Gen 1 and Gamers');
+    await expect(hero.scrollWidth).toBeLessThanOrEqual(hero.clientWidth);
+  },
+};
+
 /**
  * The long English case (HU-talent boards): an EN talent, the branch and unit as
  * links, two kinds and her partner. The branch is said once, inside "hololive EN".
@@ -556,14 +597,14 @@ const CHANNEL = {
  */
 export const WithCelebrationAndChannel: Story = {
   args: {
-    celebration: '次のお祝い　誕生日、3月5日（あと92日）',
+    celebration: '次の記念日　誕生日、3月5日（あと92日）',
     channel: CHANNEL,
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const line = canvas.getByTestId('talent-celebration');
     // The ideographic space is kept, so the label stands apart as in the design.
-    await expect(line.textContent).toBe('次のお祝い　誕生日、3月5日（あと92日）');
+    await expect(line.textContent).toBe('次の記念日　誕生日、3月5日（あと92日）');
     await expect(canvas.getByTestId('talent-penlight').nextElementSibling).toBe(line);
     const channel = canvas.getByTestId('talent-channel-link');
     await expect(channel).toHaveAttribute('target', '_blank');
@@ -581,7 +622,7 @@ export const WithCelebrationAndChannel: Story = {
 /** Their birthday is today. */
 export const BirthdayToday: Story = {
   args: {
-    celebration: '次のお祝い　誕生日とデビュー9周年、3月22日（今日）',
+    celebration: '次の記念日　誕生日とデビュー9周年、3月22日（今日）',
     channel: CHANNEL,
   },
 };
@@ -593,7 +634,7 @@ export const BirthdayToday: Story = {
 export const NumbersOnAPhone: Story = {
   globals: { viewport: { value: 'mobile2' } },
   args: {
-    celebration: '次のお祝い　誕生日、3月5日（あと92日）',
+    celebration: '次の記念日　誕生日、3月5日（あと92日）',
     channel: CHANNEL,
     stats: (
       <TalentStatRow
@@ -640,7 +681,7 @@ export const NewTalentWithPortrait: Story = {
     name: '宙科そぴあ',
     intro: introOf('ja', 'sorashina-sopia'),
     penlight: null,
-    celebration: '次のお祝い　誕生日、6月13日（あと192日）',
+    celebration: '次の記念日　誕生日、6月13日（あと192日）',
     songs: null,
     channel: { ...CHANNEL, label: 'YouTubeチャンネルを開く' },
     art: [],
@@ -852,7 +893,7 @@ export const SharedChannel: Story = {
     }),
     introNote: introNoteOf('ja', 'fuwawa-abyssgard'),
     penlight: '公式ペンライト：ライトブルー（hololive\u00a07th\u00a0fes.）',
-    celebration: '次のお祝い　デビュー4周年、7月31日（あと240日）',
+    celebration: '次の記念日　デビュー4周年、7月31日（あと240日）',
     channel: CHANNEL,
     stats: sharedStats('ja'),
   },

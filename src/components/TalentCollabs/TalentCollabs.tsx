@@ -1,6 +1,6 @@
 import Link from 'next/link';
-
 import { TalentAvatar, type TalentAvatarProps } from '@/components/TalentAvatar/TalentAvatar';
+import { AffiliationText } from '@/components/ui/AffiliationText';
 import { Icon } from '@/components/ui/Icon';
 import { talentNameColor } from '@/domain/talent/talent-theme';
 import { talentPairPath } from '@/domain/talent/talent-url';
@@ -112,7 +112,13 @@ export function TalentCollabs({
                 {collab.name}
               </span>
               <span className="block text-[13px] text-muted tabular-nums">
-                {[collab.generation, countOf(collab)].filter(Boolean).join(labels.separator)}
+                {collab.generation ? (
+                  <>
+                    <AffiliationText label={collab.generation} />
+                    {labels.separator}
+                  </>
+                ) : null}
+                {countOf(collab)}
               </span>
               <span className="mt-0.5 block text-[13px] underline decoration-white/60 underline-offset-4 group-hover:text-accent">
                 {labels.pairLink}
@@ -139,7 +145,9 @@ export function TalentCollabs({
                   {collab.name}
                 </span>
                 {collab.generation ? (
-                  <span className="text-muted text-xs">{collab.generation}</span>
+                  <span className="text-muted text-xs">
+                    <AffiliationText label={collab.generation} />
+                  </span>
                 ) : null}
               </span>
               <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm tabular-nums">

@@ -4,6 +4,7 @@ import { CollabEgo, type CollabEgoProps } from '@/components/CollabEgo/CollabEgo
 import { CollabEntry, type CollabSuggestedPerson } from '@/components/CollabEntry/CollabEntry';
 import { CollabPicker, type PickerTalent } from '@/components/CollabPicker/CollabPicker';
 import { CollabShare } from '@/components/CollabShare/CollabShare';
+import { LIST_SEARCH } from '@/components/ui/list-page';
 import { ROSTER_ORDER } from '@/data/roster-order';
 import { isSharedChannelOwner } from '@/data/shared-channel';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
@@ -19,7 +20,7 @@ import type { CollabEgoData } from '@/domain/collab/collab-snapshot';
 import { buildEgoMap, EGO_PARTNER_LIMIT, parseEgoTalent } from '@/domain/collab/ego-map';
 import { groupTalentsByBranch } from '@/domain/talent/talent-directory';
 import { GENERATION_BRANCH, type Talent } from '@/domain/types';
-import { affiliationLabel } from '@/i18n/affiliation-label';
+import { talentAffiliationLabel } from '@/i18n/affiliation-label';
 import type { Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { joinSentences } from '@/i18n/sentences';
@@ -54,6 +55,8 @@ export interface CollabViewProps {
  * most around them. With nobody chosen, the same map with an empty middle, people who
  * did many collabs in the last 30 days round it in roster order, and the picker beside it (#491,
  * design B-1). Then how often the branches meet, and the share of collabs each year.
+ *
+ * The page has the title and the view switch above it (#641).
  *
  * Lived at `/orbit` until the OOUI restructure; `/orbit` now 308s to
  * `/talents?view=collab` (`docs/OOUI_MODEL.md` §3.1).
@@ -140,9 +143,8 @@ export async function CollabView({
     : null;
 
   return (
-    <div className="mx-auto w-full max-w-[1280px] px-5 pt-4 pb-12 md:px-10 md:pt-7 md:pb-24">
+    <div className={LIST_SEARCH}>
       <GradientBackdrop />
-      <h1 className="sr-only">{t.heading}</h1>
 
       {selected && ego ? (
         <>
@@ -242,7 +244,7 @@ function egoProps(
       name: talent.name,
       color: talent.color,
       picture: PICTURES.get(talent.id),
-      affiliation: affiliationLabel(talent.generation, locale),
+      affiliation: talentAffiliationLabel(talent, locale),
       guestAppearances: profile.guestAppearanceCount,
       hostedStreams: profile.hostedStreamCount,
     },

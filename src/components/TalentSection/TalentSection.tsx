@@ -1,12 +1,8 @@
 import { TalentCard, type TalentCardProps } from '@/components/TalentCard/TalentCard';
-import { cn } from '@/utils/cn';
+import { LIST_WALL } from '@/components/ui/list-page';
 
-/** For everything on `/talents` except the pictures, which reach the edges. */
-export const TALENT_GUTTER = 'px-5 md:px-10';
-
-/** Three, four, then six in a row. */
-export const TALENT_GRID =
-  'grid grid-cols-3 gap-x-0.5 gap-y-[18px] sm:grid-cols-4 sm:gap-x-1 sm:gap-y-8 lg:grid-cols-6';
+/** Three, four, then six in a row. From `md` as wide as the search field (#641). */
+export const TALENT_GRID = `grid grid-cols-3 gap-x-0.5 gap-y-[18px] sm:grid-cols-4 sm:gap-x-1 sm:gap-y-8 lg:grid-cols-6 ${LIST_WALL}`;
 
 export interface TalentSectionProps {
   /** The heading's ID, unique on the page. */
@@ -30,10 +26,7 @@ export function TalentSection({ id, heading, count, cards }: TalentSectionProps)
     <section aria-labelledby={id}>
       <h2
         id={id}
-        className={cn(
-          TALENT_GUTTER,
-          'pb-3 font-light text-[28px] leading-[1.3] tracking-[-0.03em] md:pb-4 md:text-4xl',
-        )}
+        className="pb-3 font-light text-[28px] leading-[1.3] tracking-[-0.03em] md:pb-4 md:text-4xl"
       >
         {heading}{' '}
         <span className="ml-1 font-normal text-[15px] text-muted tracking-normal">{count}</span>

@@ -74,7 +74,7 @@ test.describe('Talents directory', () => {
     await servePictures(page, ALL_OK);
     await page.goto('/en/talents');
 
-    await expect(page.getByRole('heading', { name: 'Talents', level: 1 })).toBeAttached();
+    await expect(page.getByRole('heading', { name: 'Talents', level: 1 })).toBeVisible();
     await expect(page.getByTestId('talent-search-form')).toBeVisible();
     await expect(page.getByTestId('talent-branch-all')).toHaveAttribute('aria-current', 'true');
     await expect(page.getByTestId('talent-directory-note')).toBeVisible();
@@ -842,4 +842,20 @@ test.describe('Talents directory focus in forced colours', () => {
       expect(outline[0]).not.toBe(border[0]);
     });
   }
+});
+
+test('Fubuki is in the lists of both groups, and once in the whole list (#654)', async ({
+  page,
+}) => {
+  for (const group of ['gen1', 'gamers']) {
+    await page.goto(`/ja/talents?group=${group}`);
+    const card = page.getByTestId('talent-group-members').getByTestId('talent-card-fubuki');
+    await expect(card).toHaveCount(1);
+    await expect(card).toContainText('JP 1期生・ゲーマーズ');
+  }
+  await page.goto('/ja/talents');
+  await expect(page.getByTestId('talent-card-fubuki')).toHaveCount(1);
+
+  await page.goto('/ja/talents/fubuki');
+  await expect(page.getByTestId('talent-unit-link')).toHaveText(['1期生', 'ゲーマーズ']);
 });

@@ -297,12 +297,12 @@ test.describe('Talent Detail — the frame (#385)', () => {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place);
   });
 
-  /** Leaves the talent page by the nav. Next keeps three pages, so it then drops that one. */
+  /** Leaves the talent page by the nav, or the footer for Tags (#636). Next keeps three pages, so it then drops that one. */
   const visitOthers = async (page: Page) => {
     const others = ['music', 'lives', 'tags'];
     for (const path of others) {
       await page
-        .locator(`header a[href="/en/${path}"]:visible`)
+        .locator(`:is(header, footer) a[href="/en/${path}"]:visible`)
         .first()
         .evaluate((link: HTMLElement) => link.click());
       await expect(page).toHaveURL(new RegExp(`/en/${path}$`));
@@ -440,7 +440,7 @@ test.describe('Talent Detail — the frame (#385)', () => {
     await expect(page.getByRole('heading', { name: '動画はまだ集計していません' })).toBeVisible();
     await expect(page.getByTestId('talent-toc')).toHaveCount(0);
     await expect(page.getByTestId('talent-summary')).toHaveCount(0);
-    await expect(page.getByTestId('talent-celebration')).toContainText('次のお祝い');
+    await expect(page.getByTestId('talent-celebration')).toContainText('次の記念日');
     // The others in her unit.
     await expect(page.getByTestId('talent-mate-suzuna-tsuzuri')).toBeVisible();
     await expect(page.getByTestId('talent-mate-hyakuto-kyoko')).toHaveCount(0);

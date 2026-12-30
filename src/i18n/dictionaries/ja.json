@@ -1,21 +1,22 @@
 {
   "meta": {
-    "rootTitle": "HoloSphere — ホロライブの楽曲とデータの非公式ファンサイト",
+    "rootTitle": "HoloSphere — ホロライブの歌とデータの非公式ファンサイト",
     "rootDescription": "ホロライブの歌ってみた・オリジナル曲を、曲名やタレント名から探せる非公式ファンサイト。いま再生数が伸びている曲や、タレントごとの配信とコラボのデータも見られます。",
     "siteDisclaimer": "HoloSphere はファンが作った非公式サイトです。カバー株式会社・ホロライブプロダクションとは関係ありません。数字は YouTube の公開データを毎日集計したものです。",
     "orbitTitle": "コラボ",
-    "orbitDescription": "ホロライブのタレントが、誰とよく一緒に配信しているか。タレント1人を真ん中にした図と、支部を越えたコラボ、年ごとのコラボの割合。",
+    "orbitDescription": "ホロライブのタレントが、誰とよく一緒に配信しているか。タレント1人を真ん中にした図と、ブランチを越えたコラボ、年ごとのコラボの割合。",
     "analyticsTitle": "アクティビティ",
-    "analyticsDescription": "ホロライブ全体でいま何が起きているか：今週のお祝い、伸びている動画、もうすぐ大台、全体の再生の増え方、配信の時間帯。",
+    "analyticsDescription": "ホロライブ全体でいま何が起きているか：誕生日・記念日、伸びている動画、もうすぐ大台、全体の再生の増え方、配信の時間帯。",
     "talentDescription": "{name}（{affiliation}）の歌とオリジナル曲、最近の再生数の伸び、盛り上がった動画、よく配信するゲームとトピック、よく一緒に配信する相手。",
-    "musicTitle": "楽曲",
-    "musicDescription": "ホロライブの楽曲カタログ。歌ってみたとオリジナル曲を、曲名やタレント名から探せます。",
+    "musicTitle": "歌",
+    "musicPageTitle": "ホロライブの歌",
+    "musicDescription": "ホロライブの歌のカタログ。歌ってみたとオリジナル曲を、曲名やタレント名から探せます。",
     "songHubDescription": "「{name}」の{videos}と、参加した{talents}。投稿された順に見られます。",
-    "talentMusicTitle": "{name} — 楽曲",
+    "talentMusicTitle": "{name} — 歌",
     "talentMusicDescription": "{name}の{counts}。歌のあゆみと、歌・踊ってみた・Shorts・歌枠に分けたすべての動画の一覧。",
     "talentMusicCountsBoth": "{covers}と{originals}",
-    "talentMusicDescriptionNone": "{name}の楽曲のページ。歌ってみたとオリジナル曲は、まだありません。",
-    "talentMusicDescriptionOthers": "{name}の楽曲のページ。歌ってみたとオリジナル曲はまだありませんが、Shorts・歌枠・踊ってみたの{others}があります。",
+    "talentMusicDescriptionNone": "{name}の歌のページ。歌ってみたとオリジナル曲は、まだありません。",
+    "talentMusicDescriptionOthers": "{name}の歌のページ。歌ってみたとオリジナル曲はまだありませんが、Shorts・歌枠・踊ってみたの{others}があります。",
     "talentMusicOthersOne": "動画1本",
     "talentMusicOthersOther": "動画{count}本",
     "talentMusicCoversOne": "歌ってみた1本",
@@ -23,24 +24,29 @@
     "talentMusicOriginalsOne": "オリジナル曲1本",
     "talentMusicOriginalsOther": "オリジナル曲{count}本",
     "talentsTitle": "タレント",
-    "talentsDescription": "ホロライブの全タレントの一覧。名前で検索したり、支部で絞り込んだりして、それぞれの配信のデータや楽曲のページへ移れます。",
+    "talentsDescription": "ホロライブの全タレントの一覧。名前で検索したり、ブランチで絞り込んだりして、それぞれの配信のデータや歌のページへ移れます。",
     "talentPairTitle": "{first}と{second}",
     "talentPairDescription": "{first}と{second}の2人が出た企画の一覧。新しい順に、どちらの配信かで絞り込めます。",
     "tagDescription": "ホロライブで「{tag}」タグが付いた配信と、その配信をしたタレント。"
   },
   "nav": {
     "home": "HoloSphere ホーム",
-    "music": "楽曲",
-    "language": "言語",
+    "music": "歌",
     "menu": "メニュー",
     "main": "メインメニュー",
     "breadcrumb": "パンくずリスト",
     "talents": "タレント",
     "lives": "ライブ",
-    "tags": "タグ"
+    "tags": "タグ",
+    "songs": "曲の一覧",
+    "activity": "アクティビティ",
+    "collab": "コラボ",
+    "calendar": "カレンダー",
+    "branches": "ブランチ",
+    "closeMenu": "メニューを閉じる"
   },
   "home": {
-    "heading": "HoloSphere で楽曲を探す",
+    "heading": "HoloSphere で歌を探す",
     "groupsAria": "種類から探す",
     "cover": "歌ってみた {count}",
     "original": "オリジナル曲 {count}",
@@ -67,14 +73,13 @@
     "tags": "タグから探す"
   },
   "collabView": {
-    "heading": "コラボ",
     "intro": "タレントを1人選ぶと、よく一緒に配信するタレントが周りに並びます。",
     "picker": {
       "searchLabel": "タレントを検索",
       "searchPlaceholder": "タレント名",
       "searchSubmit": "検索",
       "clearText": "入力を消す",
-      "branchGroup": "支部",
+      "branchGroup": "ブランチ",
       "allBranches": "すべて",
       "withCount": "{label} {count}",
       "listAria": "タレントを選ぶ",
@@ -127,7 +132,7 @@
     "countNote": "回数は企画の数です。同じ企画をそれぞれのチャンネルで配信したときは1回と数え、Shorts は数えていません。",
     "importedVideos": "動画は{date}まで取り込み済み。",
     "crossBranch": {
-      "heading": "支部を越えたコラボ",
+      "heading": "ブランチを越えたコラボ",
       "headline": "{first}と{second}が一緒に出た企画は{count}回。",
       "headlineOne": "{first}と{second}が一緒に出た企画は{count}回。",
       "rest": "{first}と{second}は{count}回",
@@ -136,9 +141,9 @@
       "yearsAria": "期間を選ぶ",
       "allTime": "全期間",
       "year": "{year}年",
-      "caption": "支部の組み合わせごとの、一緒に出た企画の回数（{period}）",
-      "corner": "支部",
-      "note": "同じ支部の中のコラボは薄い字で表示しています。数字は企画の回数です。同じ企画をそれぞれのチャンネルで配信したときは1回と数え、Shorts は数えていません。",
+      "caption": "ブランチの組み合わせごとの、一緒に出た企画の回数（{period}）",
+      "corner": "ブランチ",
+      "note": "同じブランチの中のコラボは薄い字で表示しています。数字は企画の回数です。同じ企画をそれぞれのチャンネルで配信したときは1回と数え、Shorts は数えていません。",
       "computedAt": "{date}に集計。",
       "empty": "まだ数えられるコラボがありません。",
       "waiting": "数え方を変えたため、数え直しています。次の集計後に表示されます。"
@@ -155,18 +160,26 @@
     }
   },
   "music": {
-    "title": "楽曲",
+    "title": "歌",
+    "countOne": "1本",
+    "countOther": "{count}本",
+    "order": "新しい順",
+    "views": {
+      "aria": "歌の表示を選ぶ",
+      "videos": "動画",
+      "songs": "曲の一覧"
+    },
     "search": {
-      "label": "楽曲を検索",
+      "label": "歌を検索",
       "placeholder": "曲名・タレント名",
       "submit": "検索",
       "clearText": "入力を消す"
     },
     "facets": {
-      "filtersAria": "楽曲の絞り込み",
+      "filtersAria": "歌の絞り込み",
       "typeGroup": "種類",
       "modeGroup": "ソロ・コラボ",
-      "branchGroup": "支部",
+      "branchGroup": "ブランチ",
       "extrasGroup": "最初は表示していない動画",
       "typeCover": "歌ってみた",
       "typeOriginal": "オリジナル曲",
@@ -209,19 +222,19 @@
       "status": "{page}/{total}ページ"
     },
     "footer": {
-      "dataAsOf": "楽曲の再生数は{date}に更新。",
+      "dataAsOf": "歌の再生数は{date}に更新。",
       "caveat": "「この曲の動画を見る」は、曲名のタグが付いた動画（カタログの約98%）を曲ごとにまとめたリンクです。タグのない動画もカタログには表示されますが、このリンクは付きません。"
     },
     "songHub": {
-      "backToMusic": "楽曲に戻る",
+      "backToMusic": "歌に戻る",
       "videoCountOne": "動画1本",
       "videoCountOther": "動画{count}本",
       "talentCountOne": "1人のタレント",
       "talentCountOther": "{count}人のタレント",
       "crossBranch": {
-        "heading": "支部ごとに見る",
+        "heading": "ブランチごとに見る",
         "sub": "動画を投稿したタレントを、最初に投稿した順に並べています。",
-        "listAria": "支部ごとの投稿者",
+        "listAria": "ブランチごとの投稿者",
         "versions": "{count}本"
       },
       "footer": {
@@ -417,7 +430,7 @@
       "channelShort": "YouTube",
       "newTab": "（新しいタブで開きます）",
       "celebration": {
-        "line": "次のお祝い　{what}、{date}（{when}）",
+        "line": "次の記念日　{what}、{date}（{when}）",
         "local": "その日はあなたの時間で{date} {time}に始まります（{city}）。",
         "birthday": "誕生日",
         "anniversary": "デビュー{n}周年",
@@ -525,8 +538,8 @@
     "songsNote": "Shorts、歌枠、歌のない踊ってみたは除き、ほかのチャンネルで参加した歌も含みます。「この7日」は、7日前の最後の記録から今までに増えた数です（その記録がない曲は「—」）。線は、ひとつ前の大台から次の大台までの、どこまで進んだかを表しています。大台は、10万・50万・100万回、その先は1,000万回まで100万回ごと、1億回まで1,000万回ごと、1億回からは5,000万回ごとです。日数は、いまの伸び方から計算した目安です。",
     "lives": {
       "heading": "ライブ",
-      "upcoming": "これから",
-      "past": "これまで",
+      "upcoming": "開催予定",
+      "past": "開催済み",
       "guest": "ゲスト",
       "all": "{name}のライブをすべて見る",
       "join": "、"
@@ -640,14 +653,14 @@
     "endedHeading": "卒業・活動終了",
     "countOne": "1人",
     "countOther": "{count}人",
-    "note": "支部ごとに、期とデビューの順で並べています。卒業・活動終了の欄も同じ順で、順位ではありません。タブの人数は活動中のタレントだけです。アバターには、本人のチャンネルの動画の画像を使っています。ReGLOSS と FLOW GLOW は JP に含めています。",
+    "note": "ブランチごとに、期とデビューの順で並べています。卒業・活動終了の欄も同じ順で、順位ではありません。タブの人数は活動中のタレントだけです。アバターには、本人のチャンネルの動画の画像を使っています。ReGLOSS と FLOW GLOW は JP に含めています。",
     "empty": "この条件に合うタレントはいません。別の名前で検索するか、絞り込みを外してください。",
     "filters": {
       "searchLabel": "タレントを検索",
       "searchPlaceholder": "タレント名",
       "searchSubmit": "検索",
       "clearText": "入力を消す",
-      "branchGroup": "支部",
+      "branchGroup": "ブランチ",
       "allBranches": "すべて",
       "withCount": "{label} {count}",
       "selectedHint": "選択中。もう一度選ぶと外れます",
@@ -743,18 +756,18 @@
     }
   },
   "branch": {
-    "intro": "{branch} に所属するタレントと、支部全体の配信量。",
+    "intro": "{branch} に所属するタレントと、ブランチ全体の配信量。",
     "membersHeading": "活動中のタレント",
     "membersSub": "期とデビューの順に並べています。順位ではありません。",
     "membersAria": "{branch} 所属のタレント",
     "endedSub": "卒業した人と、配信活動を終えた人。人数には含めていません。",
     "endedAria": "{branch} を卒業した人と、配信活動を終えた人",
-    "activityHeading": "支部の活動",
+    "activityHeading": "ブランチの活動",
     "statStreams": "配信・動画の数",
     "statAirtime": "配信時間の合計",
     "airtimeNote": "歌ってみたや MV、Shorts も含みます。",
     "statMembers": "活動中の人数",
-    "empty": "この支部に登録されているタレントはまだいません。",
+    "empty": "このブランチに登録されているタレントはまだいません。",
     "backToTalents": "タレント一覧に戻る"
   },
   "songs": {
@@ -767,12 +780,11 @@
     "reachJoin": "、",
     "countLine": "{count}曲",
     "countLineOne": "1曲",
-    "empty": "曲はまだ集計されていません。次の集計後にここに表示されます。",
-    "backToMusic": "楽曲に戻る"
+    "order": "動画が多い順",
+    "empty": "曲はまだ集計されていません。次の集計後にここに表示されます。"
   },
   "lives": {
     "title": "ライブ",
-    "intro": "ソロライブ、fes.、グループの公演。これからの予定と過去の記録。",
     "metaDescription": "ホロライブのソロライブ、fes.、グループの公演、ツアーの予定と記録。日付、会場、出演者をまとめ、出演者名で探せます。",
     "filter": {
       "label": "出演者名で絞り込む",
@@ -806,7 +818,7 @@
       "nonePlanned": "予定なし",
       "none": "公演なし"
     },
-    "upcoming": "これから",
+    "upcoming": "開催予定",
     "yearCountOne": "1件",
     "yearCountOther": "{count}件",
     "performersOne": "1人が出演",
@@ -956,11 +968,10 @@
     }
   },
   "activity": {
-    "title": "アクティビティ",
     "intro": "ホロライブ全体で、いま何が起きているか。再生数は1日2回更新。",
     "introAsOf": "ホロライブ全体で、いま何が起きているか。再生数は1日2回更新（{date}のデータ）。",
     "celebrations": {
-      "heading": "今週のお祝い",
+      "heading": "誕生日・記念日",
       "today": "今日・{date}",
       "next": "次は{date}・{when}",
       "tomorrow": "明日",
@@ -970,7 +981,7 @@
       "birthday": "誕生日",
       "anniversary": "デビュー{n}周年",
       "join": "・",
-      "listAria": "30日先までのお祝い",
+      "listAria": "30日先までの誕生日・記念日",
       "showMore": "30日先まで見る（あと{count}件）",
       "empty": "30日先まで、誕生日もデビュー記念日もありません。",
       "zoneNote": "",
@@ -1067,7 +1078,7 @@
     },
     "airtime": {
       "summary": "全員の配信時間を見る",
-      "note": "開くと、支部ごとに、全員の配信時間の合計を名前順で表示します。歌ってみたや MV、Shorts も含みます。",
+      "note": "開くと、ブランチごとに、全員の配信時間の合計を名前順で表示します。歌ってみたや MV、Shorts も含みます。",
       "streamsOne": "1本",
       "streamsOther": "{count}本",
       "separator": "・",
@@ -1081,6 +1092,7 @@
   "summary": {
     "talent": {
       "intro": "{name}は、{branch} の{before}{unit}{after}のタレントで、[{date}]にデビューしました。",
+      "unitJoin": "、",
       "year": "[{year}年]の動画は",
       "sinceDebut": "デビューしてからの動画は",
       "twoWithPartner": "{period}[{a}（{aShare}）]と[{b}（{bShare}）]が多く、よく一緒に配信してきたのは[{partner}（{count}）]です。",

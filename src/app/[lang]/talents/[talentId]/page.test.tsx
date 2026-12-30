@@ -215,8 +215,8 @@ it('says 「デビューしてからの」 for someone who debuted in the chart�
 });
 
 it.each([
-  ['ja', 'hoshimachi-suisei', '>次のお祝い　誕生日とデビュー9周年、3月22日（あと109日）<'],
-  ['ja', 'achichi-mela', '>次のお祝い　誕生日、4月16日（あと134日）<'],
+  ['ja', 'hoshimachi-suisei', '>次の記念日　誕生日とデビュー9周年、3月22日（あと109日）<'],
+  ['ja', 'achichi-mela', '>次の記念日　誕生日、4月16日（あと134日）<'],
   ['en', 'hyakuto-kyoko', '>Next celebration: birthday, May 8 in Japan (in 156 days)<'],
 ])('/%s/talents/%s counts the days to the next celebration from today in Japan', async (lang, id, line) => {
   expect(await htmlOf(lang, id)).toContain(line);
@@ -703,6 +703,19 @@ it('links the generation, but lists nobody, for someone who debuted years ago (#
   const html = await htmlOf('ja', 'hoshimachi-suisei');
   expect(html).toMatch(/data-testid="talent-unit-link"[^>]*href="\/ja\/talents\?group=gen0"/);
   expect(html).not.toContain('data-testid="talent-unit-mates-');
+});
+
+it('names and links both groups of someone in two (#654)', async () => {
+  data.streams = [{ ...suiseiStream, id: 'f', hostId: 'fubuki', participantIds: ['fubuki'] }];
+  const html = await htmlOf('ja', 'fubuki');
+  expect(
+    [...html.matchAll(/data-testid="talent-unit-link"[^>]*href="([^"]+)">([^<]+)</g)].map(
+      ([, href, label]) => [href, label],
+    ),
+  ).toEqual([
+    ['/ja/talents?group=gen1', '1期生'],
+    ['/ja/talents?group=gamers', 'ゲーマーズ'],
+  ]);
 });
 
 /** The shared channel (#532): one video of both, and one of Fuwawa's alone. */

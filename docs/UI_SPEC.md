@@ -84,6 +84,42 @@ analytics specs. They are not negotiable; a component that violates one is wrong
 - The address gets the hash, and the keyboard goes on from the section, with no ring
   around it.
 
+### 1.0.1 The top of a list page (#641)
+
+Every list page starts the same way: a row with the title, then the search, the filters and
+the list. All are as wide as the page (40px from the window's edges at 1280px, 20px on a
+phone), and at the same heights on every page.
+
+- **`PageHeader`** is the row: the page's only `<h1>` (56px on 68, 34 on 46 on a phone) and the
+  view switch at the right end. The switch goes to a second row when it doesn't fit. A page that
+  is inside a list has its `Breadcrumb` in the space above the title, so the title doesn't
+  move. A line of introduction can go under the row.
+- **`SectionTitle`** is the title of the four main sections (#650): Music, Talents, Lives and Tags,
+  in Archivo at its widest (`wdth` 125, weight 600, 54px, 33 on a phone). The Japanese site has its
+  own word small beside it, 「Music 歌」, in the same `<h1>`, with `lang="en"` on the English
+  one. Archivo is only for these four. Tags' and branches' names stay in the site's font. The font
+  is loaded in `SectionTitle.tsx`, so only these pages preload it: don't import that file in a
+  component that other pages use. `WIDTHS` there is each word's width, so nothing beside it moves when
+  the font comes; measure again if a word or the font changes. The font is a 4 KB file in the
+  repository (`src/components/ui/fonts/`) with only the letters A–Z and a–z.
+- **`ListCount`** says how many things a list has and their order, right above the list:
+  「2,380本　新しい順」. It follows the filters and isn't there for an empty list.
+- **`ViewSwitch`** is the only view switch: a 46px square frame with the chosen view filled in
+  the accent. Each view is a link with its own address, as a word or as an icon with a name.
+  The views of an object share its title: the switch says which one is shown.
+- The spaces and widths are in `list-page.ts`. Don't set them on a page.
+- **`/music`** has the count of videos below the filters. After a search it is in the heading of
+  the results instead, because the song that was found comes first. `/music/songs` counts songs.
+- **`/talents`** has 一覧, アクティビティ and コラボ, in that order. A unit (`?group=`) has its name as
+  the heading below. Activity's text stays 1080px wide, and the entrance to the collabs keeps
+  its two columns, both below the row.
+- **`/lives`** has icons. Its filters fit one row at 390px (15px text, 16px apart).
+- **`/tags`, `/tags/{tag}` and `/branches/{branch}`** have the row without a switch.
+- `e2e/list-pages.spec.ts` checks the heights, the widths, the one `<h1>` and that no heading
+  level is skipped, that nothing in the row moves while the page streams in or the font loads, that
+  the title and its switch fit one row at 320px in both languages (but `/talents`), and that no
+  other page preloads Archivo.
+
 ### 1.1 A talent's colours
 
 The talent page, its music view and the page of a solo live (`/lives/[slug]`, #504)
@@ -124,7 +160,9 @@ change, never the type, layout or logo.
 ### 1.2 The talent list and its pictures
 
 `/talents` shows one picture per talent: six in a row from 1024px (3:4), four from
-640px (3:4) and three below that (square). The page is at most 1280px wide, because
+640px (3:4) and three below that (square). From 768px they are as wide as the search
+field, and a name starts where its アバター does; on a phone they reach the screen's edges
+(#641). The page is at most 1280px wide, because
 wider pictures would look blurry. Names are in the talents' own colours, made
 lighter until they have at least 4.5:1 on the lightest the `Backdrop` can be
 (`talentNameColor`). The rest of the page keeps the site's colours.
@@ -149,6 +187,19 @@ it is never said twice: the talent hero shows the branch as a link and then the
 unit (`affiliationParts`), so it reads "EN Justice", not "EN, EN Justice". On a
 card, the label can break after 「★」. In a branch's list, it goes on its own line if
 it doesn't fit.
+
+**Someone in two groups (#654).** Shirakami Fubuki is in the 1st generation and in
+Gamers, and is the only one with two (owner, 2026-12-30). For a person, use
+`talentAffiliationLabel`; `affiliationLabel` is for a group's own name. It says both
+groups everywhere, however narrow the place: 「JP 1期生・ゲーマーズ」, `JP Gen 1 & Gamers`.
+It is never shortened or made smaller. If it doesn't fit, it breaks between the two groups
+(`AffiliationText`). The talent hero says 「hololive JP の1期生、ゲーマーズのタレント」 ("hololive
+JP’s Gen 1 and Gamers"), and each name links to its own list. Fubuki is in both groups'
+lists (`/talents?group=`), each in the order debut, then roster file, and is counted in
+both. In the whole list, in a branch's list and in every other count, Fubuki is there once, at
+the place of `Talent.generation` (Gamers). The second group is in
+`src/data/talent-groups.ts`, not in the database: ask `groupsOf` or `isInGroup` who is in
+a group, and never compare `generation`.
 
 **Sentences side by side.** When two dictionary strings make one paragraph, join
 them with `joinSentences` (or put `sentenceGap` between text and a link): a space in
@@ -301,14 +352,16 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
   ✓**, on every page, so it doesn't depend on colour. One exception, decided by the owner
   on 2026-12-27: the unit filter on `/talents?group=` has the accent and an ×, and no ✓.
   The × already marks it as chosen, and it isn't one choice among several.
-- Text that only narrows a list or switches a view can stay plain text with an
-  underline, the chosen one in the accent (`/lives`, the branches).
+- Text that only narrows a list can stay plain text with an underline, the chosen one in the
+  accent (`/lives`, the branches). Views are switched with `ViewSwitch` (§1.0.1).
 - Every icon the site draws is in `Icon` and in the UI/Icon story, never an `<svg>` or a
-  text symbol inside a component (#526). A link's words end with → (`arrow-right`), and a
+  text symbol inside a component (#526). One exception: the menu button's three lines
+  (`MenuLines`), which move one by one. A link's words end with → (`arrow-right`), and a
   count that is a link has › on its right (`caret-right`).
 - The pager (`MusicPagination`) also uses ‹ and › (`caret-left`, `caret-right`), alone, for
   the previous and the next page (#630). Each is 44px square with no background, and named
-  for screen readers. At the first and the last page the icon stays, dim, and isn't a link.
+  for screen readers. The first page has no ‹ and the last page no ›, with no gap left. Both ends have
+  three numbers (1 2 3 … 100, 1 … 98 99 100) (#639).
   The numbers are 44px high, and close together on phones so that they stay on one row. The
   line below says only the page (「5/100ページ」): the count is above the list.
 - While the next page loads, the アバター someone pressed gets a dark veil (`#0b1226`, 65%)
@@ -328,6 +381,43 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
 - A plain text link that can be narrower than 44px uses `focus-box` (#521), not
   `min-w-11`: the link stays as wide as its text, so a row still starts at the page's left
   edge, and the box to tap and the focus ring are centred on the text.
+
+### 1.4.0 The header and its menu (#636)
+
+- **The bar** is 76px high at every width and scrolls away with the page. On a PC: the logo,
+  Music, Talents, Lives, the other language, the menu's button. On a phone: the logo, Music, Talents,
+  the button (`NavLinks`). Narrower than 360px the logo is its mark only. The links are in English
+  on the Japanese site too, with `lang="en"`, and the Japanese word is read out after each (#650).
+- **The menu** (`SiteMenu`) is the whole site, in a drawer from the right: 360px wide from `md`,
+  else 312px or 80% of the window, as high as the window. Its links are in `site-menu.ts`: a new
+  page or view people should find goes there. In order: 歌 (曲の一覧), タレント (アクティビティ,
+  コラボ), ライブ (カレンダー), タグ, the branches, and the other language at the bottom. The sections
+  are 22px, what is under them 16px (#643). On the Japanese site a section has its English name
+  first and its own word small beside it, 「Music 歌」 (#650), in the site's font. What is under
+  them is in Japanese. The footer's four links are like the header's: English, with the Japanese
+  word read out.
+- It is opaque (`--hs-menu`, `#0b2263`) with the site's own colours, also over a talent's page.
+  The rest of the window is darkened (`rgb(4 8 24 / 0.6)`).
+- The drawer has a logo of its own at its top left, in one row with the ×. The header's logo stays
+  where it is, dimmed like the page. The header's links and button are hidden while it is open.
+- The section you are in has the accent. A line is under exactly the page shown, `?view=`
+  included. A filter (`?q=`, `?branch=`) doesn't change which page it is.
+- It is a modal `<dialog>`: the browser keeps the page behind it inert and closes it on Escape.
+  The ×, the page behind and every link in it close it too, a link to the page shown included.
+  So does a new page or view that comes while it is open.
+  Focus starts on the × and goes back to the button. The page behind doesn't scroll, and nothing
+  moves when its scrollbar goes (`useHeaderMenu`).
+- Its buttons also have `commandfor`, so the browser opens and closes it by itself before the scripts
+  run (Chrome 135, Firefox 144, Safari 26.2). An older browser waits for the scripts.
+- Every link has at least 44px each way to press, by an invisible area where the word is smaller.
+- It opens in 320ms and closes in 220ms, its words one group after another. Only `transform` and
+  `opacity` move, and nothing does with `prefers-reduced-motion: reduce`.
+- **The language switch** (`LocaleSwitch`) is the same in the header, the menu and the footer: only
+  the other language, by its own name, with the `globe`. It is muted and never underlined, so it
+  isn't taken for the page shown. It keeps the page's query. The query is only known once the
+  scripts run, so that prerendered pages stay prerendered: until then the link has the path alone.
+- Without scripts the menu's button isn't shown. The footer has every section and the other
+  language, so it is the way around then.
 
 ### 1.4.1 Something failed (#528)
 
@@ -427,11 +517,14 @@ one of the forms it can find; the rest, and text outside the dictionary, need a 
 | 歌枠 | 歌枠ライブ | 「ライブ」 is another page |
 | 高評価 | いいね | YouTube's own word |
 | 大台 | マイルストーン | One word |
-| 支部 | ブランチ | The word fans use |
+| ブランチ (JP, EN and ID) | 支部, グループ (fine for generations and units: 「3グループ」) | The owner's choice (#642). 「GROUP」 is a kind of live |
 | 本 for videos and streams, 回 for collabs, 回 or 回再生 for views | 5配信, 53 バージョン, 回視聴 | §3.8 |
 | 配信・動画の数, 配信・動画53本, 自分の配信・動画 (the name of a count) | 配信数, 53本の配信, 動画数 | The count has uploads in it too (#555) |
 | 絞り込む, 絞り込みを外す | 絞る, 絞り込みを解除, フィルタ | One word for one action |
-| 検索 (a search field and its button) | 探す | 「楽曲を探す」 as an invitation is fine |
+| 検索 (a search field and its button) | 探す | 「歌を探す」 as an invitation is fine |
+| 歌 (the section, its page and its search) | 楽曲 | The owner's choice (#655). 「オリジナル楽曲」 is only a tag in the data |
+| 開催予定, 開催済み (headings over lives) | これから, これまで | A heading is a short name (#655). A live under way is still in 開催予定 |
+| 誕生日・記念日, 次の記念日 (which can be a birthday) | お祝い | The owner's choice (#655) |
 | 閉じる | たたむ, 少なくする | One word for one action |
 | {count}人をすべて見る | すべてを出す, {count}人すべて | One word for one action |
 | タレント, タレント一覧 | ロスター | That is our word, not a visitor's |
@@ -443,8 +536,8 @@ one of the forms it can find; the rest, and text outside the dictionary, need a 
 | hololive JP; ホロライブ alone | ホロライブ JP | English with a branch's name |
 | ファンが作った非公式サイト | ファンが作る非公式のサイト | The approved sentence (#445) |
 
-- 楽曲 is the page and its search, 曲 is one song when counting, and 歌 is a video of a
-  talent singing (not 踊ってみた, Shorts or 歌枠).
+- 歌 is the section, its page and its search, and also a video of a talent singing (not 踊ってみた,
+  Shorts or 歌枠). 曲 is one song when counting.
 - **配信 is the main word (#555):** the talents mostly livestream, and 「動画」 alone reads as
   uploads only. So it stays in 配信時間の合計, 配信の傾向, 配信の時間帯, 最近の配信, 配信したタレント,
   配信者 and 「配信の{percent}%がコラボ」. Only the name of a **count** says 「配信・動画」: we don't
@@ -742,8 +835,8 @@ nothing to show for the chosen numbers.
 The talent page uses the same chart with all ten categories, their own colours and no
 outline (their contrast is #306). The buttons, layout, slider and translations are shared.
 
-**A tag's page** (`/tags/{tag}`) links back to `/tags`. `#tag` is large, and the newest
-video's picture is the backdrop, as on `/music`.
+**A tag's page** (`/tags/{tag}`) links back to `/tags`. `#tag` is the title, as on
+every list page (§1.0.1), and the newest video's picture is the backdrop, as on `/music`.
 
 - **Videos:** the newest 27. The first three are large (or a 2×2 for four videos, two
   columns for two, and the text beside the picture from `sm` for one). The rest are rows
@@ -752,7 +845,8 @@ video's picture is the backdrop, as on `/music`.
   end of the last row are fine. With 27 videos, 24 follow the large ones, which fills
   both three and four columns. The first two pictures load early and the rest are
   lazy. Below `sm`, the large ones start with `sddefault` and the small ones with
-  `mqdefault`. An unknown length shows as "—". The large pictures reach the edges, so
+  `mqdefault`. An unknown length shows as "—". The large pictures are as wide as the
+  page's other parts from `md`, and reach the screen's edges on a phone. They touch, so
   the focus ring goes over them, with a dark line inside it for light pictures.
 - **Heading:** the number of streams with the tag, and of everyone who hosted one
   ("hosts", 「配信者」), in the roster or not. Both count every stream, not only the 27.

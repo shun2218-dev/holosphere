@@ -7,16 +7,11 @@ import { PageSuspense } from '@/components/PageLoading/PageSuspense';
 import { TalentCard, type TalentCardProps } from '@/components/TalentCard/TalentCard';
 import { TalentDirectoryFilters } from '@/components/TalentDirectoryFilters/TalentDirectoryFilters';
 import { TalentGroupHeader } from '@/components/TalentGroupHeader/TalentGroupHeader';
-import {
-  TALENT_GRID,
-  TALENT_GUTTER,
-  TalentSection,
-} from '@/components/TalentSection/TalentSection';
-import {
-  TalentViewSwitch,
-  TalentViewSwitchFallback,
-} from '@/components/TalentViewSwitch/TalentViewSwitch';
-import { PageContainer } from '@/components/ui/PageContainer';
+import { TALENT_GRID, TalentSection } from '@/components/TalentSection/TalentSection';
+import { LIST_PAGE, LIST_SEARCH } from '@/components/ui/list-page';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { SectionTitle } from '@/components/ui/SectionTitle';
+import { ViewSwitch, ViewSwitchFallback } from '@/components/ui/ViewSwitch';
 import { ENDED_IDS } from '@/data/ended-activities';
 import { ROSTER_ORDER } from '@/data/roster-order';
 import { TALENT_PICTURES, TALENTS_BACKDROP } from '@/data/talent-pictures';
@@ -28,9 +23,14 @@ import {
   groupTalentsIntoSections,
 } from '@/domain/talent/talent-directory';
 import { parseTalentSearchParams, talentPath, talentsHref } from '@/domain/talent/talent-url';
-import { parseTalentView, type TalentView } from '@/domain/talent/talent-view';
+import {
+  parseTalentView,
+  TALENT_VIEWS,
+  type TalentView,
+  talentViewHref,
+} from '@/domain/talent/talent-view';
 import { BRANCH_LABELS, GENERATION_BRANCH, type Talent } from '@/domain/types';
-import { affiliationLabel } from '@/i18n/affiliation-label';
+import { affiliationLabel, talentAffiliationLabel } from '@/i18n/affiliation-label';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';
@@ -95,8 +95,8 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
  * query, no request-path fetching.
  *
  * Rendering: everything that reads the search params is under `<Suspense>`, so the
- * rest is prerendered. That includes the names of the views, but not their links.
- * The heading and the backdrop depend on the view, so they stream with the content.
+ * rest is prerendered: the title, which is the same for every view, and the names of the
+ * views, but not their links. The backdrop depends on the view, so it streams with the content.
  *
  * **No-shaming:** the default presentation groups talents by branch and orders
  * them by generation, debut date and the roster file. People who graduated or ended their activities
@@ -107,8 +107,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
  *
  * The pictures come from the reviewed list in `src/data/talent-pictures.ts`
  * (`docs/UI_SPEC.md` §1.2). The page is at most 1280px wide, because wider pictures
- * would look blurry. They reach its edges, so the roster doesn't use
- * `PageContainer`, which has padding.
+ * would look blurry. They are as wide as the search field, and on a phone as the screen.
  *
  * `?view=` selects the presentation: the directory (default), the collaboration
  * map (was `/orbit`), or the activity dashboard (was `/analytics`). Both old
@@ -120,20 +119,22 @@ export default async function TalentsDirectoryPage({ params, searchParams }: Pag
   const dict = await getDictionary(locale);
 
   return (
-    <main className="flex w-full flex-1 flex-col text-ink">
-      {/* Stays bright while the view under it loads (#490). */}
-      <div className="mx-auto w-full max-w-[1280px] px-5 pt-1.5 md:px-10 md:pt-7" data-nav-keep="">
-        <Suspense
-          // Not `PageSuspense`: a first visit shows the views' names at once (§1.2).
-          fallback={
-            <OnlyInServerHtml>
-              <TalentViewSwitchFallback labels={{ views: dict.talents.views }} />
-            </OnlyInServerHtml>
-          }
-        >
-          <SelectedViewSwitch locale={locale} dict={dict} searchParams={searchParams} />
-        </Suspense>
-      </div>
+    <main className={LIST_PAGE}>
+      <PageHeader
+        title={<SectionTitle section="talents" locale={locale} label={dict.talents.heading} />}
+        views={
+          <Suspense
+            // Not `PageSuspense`: a first visit shows the views' names at once (§1.2).
+            fallback={
+              <OnlyInServerHtml>
+                <ViewSwitchFallback views={viewItems(dict)} wide />
+              </OnlyInServerHtml>
+            }
+          >
+            <SelectedViewSwitch locale={locale} dict={dict} searchParams={searchParams} />
+          </Suspense>
+        }
+      />
       <PageSuspense>
         <SelectedView locale={locale} dict={dict} searchParams={searchParams} />
       </PageSuspense>
@@ -147,13 +148,18 @@ interface ViewProps {
   searchParams: SearchParams;
 }
 
+const viewItems = (dict: Dictionary) =>
+  TALENT_VIEWS.map((id) => ({ id, label: dict.talents.views[id] }));
+
 async function SelectedViewSwitch({ locale, dict, searchParams }: ViewProps) {
   const { view } = await searchParams;
   return (
-    <TalentViewSwitch
-      locale={locale}
-      labels={{ views: dict.talents.views, aria: dict.talents.viewSwitchAria }}
+    <ViewSwitch
+      views={viewItems(dict).map((item) => ({ ...item, href: talentViewHref(locale, item.id) }))}
       active={parseTalentView(view)}
+      label={dict.talents.viewSwitchAria}
+      testId="talent-view"
+      wide
     />
   );
 }
@@ -162,20 +168,12 @@ async function SelectedView({ locale, dict, searchParams }: ViewProps) {
   const sp = await searchParams;
   const view = parseTalentView(sp.view);
 
-  // Full width, like the roster: it places its own glow, which must not be inside a
-  // positioned box.
   if (view === 'collab') {
     return (
       <CollabView locale={locale} talent={sp.talent} query={sp.q} all={sp.all} from={sp.from} />
     );
   }
-  if (view !== 'roster') {
-    return (
-      <PageContainer as="div" gap="md">
-        <ActivityView locale={locale} />
-      </PageContainer>
-    );
-  }
+  if (view === 'activity') return <ActivityView locale={locale} />;
   return (
     <>
       <JsonLd
@@ -185,7 +183,6 @@ async function SelectedView({ locale, dict, searchParams }: ViewProps) {
         ])}
       />
       <Backdrop art={[TALENTS_BACKDROP]} />
-      <h1 className="sr-only">{dict.talents.heading}</h1>
       <TalentDirectory locale={locale} dict={dict} filter={parseTalentSearchParams(sp)} />
     </>
   );
@@ -206,7 +203,7 @@ async function TalentDirectory({
   // search must match the Japanese name in either locale — see `matchesTalentQuery`.
   const roster = await getTalents();
   const matches = filterTalents(roster, filter);
-  const sections = groupTalentsIntoSections(matches, ENDED_IDS, ROSTER_ORDER);
+  const sections = groupTalentsIntoSections(matches, ENDED_IDS, ROSTER_ORDER, filter.group);
   // Active people only, so each tab says the same number as its heading (#429).
   const counts = branchCounts(roster, ENDED_IDS, filter);
 
@@ -223,7 +220,7 @@ async function TalentDirectory({
     talent: {
       id: talent.id,
       name: localizedTalentName(talent, locale),
-      generation: affiliationLabel(talent.generation, locale),
+      generation: talentAffiliationLabel(talent, locale),
       color: talent.color,
     },
     href: talentPath(locale, talent.id),
@@ -268,12 +265,12 @@ async function TalentDirectory({
         }),
         href: talentsHref(locale, { branch: GENERATION_BRANCH[group] }),
       }}
-      className={cn(TALENT_GUTTER, 'pt-2.5 pb-6 md:pt-3 md:pb-11')}
+      className={cn(LIST_SEARCH, 'pb-6 md:pb-11')}
     />
   ) : null;
 
   return (
-    <div className="mx-auto w-full max-w-[1280px]">
+    <>
       {groupHeader ?? (
         <TalentDirectoryFilters
           lang={locale}
@@ -284,12 +281,12 @@ async function TalentDirectory({
           result={matches.length === 0 ? t.empty : countLabel(matches.length)}
           labels={t.filters}
           locale={locale}
-          className={cn(TALENT_GUTTER, 'pt-2.5 pb-6 md:pt-3 md:pb-11')}
+          className={cn(LIST_SEARCH, 'pb-6 md:pb-11')}
         />
       )}
 
       {matches.length === 0 ? (
-        <p className={cn(TALENT_GUTTER, 'pb-16 text-muted')} data-testid="talent-directory-empty">
+        <p className="text-muted" data-testid="talent-directory-empty">
           {t.empty}
         </p>
       ) : (
@@ -323,17 +320,14 @@ async function TalentDirectory({
             />
           </div>
           <p
-            className={cn(
-              TALENT_GUTTER,
-              'pt-9 pb-10 text-[13px] text-muted leading-[1.7] md:pt-12 md:pb-14',
-            )}
+            className="pt-9 text-[13px] text-muted leading-[1.7] md:pt-12"
             data-testid="talent-directory-note"
           >
             {t.note}
           </p>
         </>
       )}
-    </div>
+    </>
   );
 }
 

@@ -17,7 +17,7 @@ const entries = (value: unknown, key = ''): [string, string][] =>
  * style in `docs/UI_SPEC.md` §1.5 (#531). `except` lists the keys that may have them.
  */
 const NOT_OUR_WORDS: { find: RegExp; say: string; except?: readonly string[] }[] = [
-  { find: /ブランチ/, say: '支部' },
+  { find: /支部/, say: 'ブランチ' },
   { find: /ショート/, say: 'Shorts' },
   { find: /フィルタ/, say: '絞り込み' },
   { find: /絞り込みを?解除/, say: '絞り込みを外す' },
@@ -31,7 +31,13 @@ const NOT_OUR_WORDS: { find: RegExp; say: string; except?: readonly string[] }[]
   },
   { find: /グルーピング/, say: 'まとめる' },
   { find: /ジョブ/, say: '集計' },
-  // A dash is for page titles: 「{name} — 楽曲」.
+  // The section's name (#655). 「オリジナル楽曲」 is a tag in the data, not our text.
+  { find: /楽曲/, say: '歌' },
+  { find: /お祝い/, say: '誕生日・記念日, 次の記念日' },
+  // As a whole heading only: both are fine in a sentence.
+  { find: /^これから$/, say: '開催予定' },
+  { find: /^これまで$/, say: '開催済み' },
+  // A dash is for page titles: 「{name} — 歌」.
   { find: / — /, say: '。', except: ['meta.rootTitle', 'meta.talentMusicTitle'] },
   { find: /マイルストーン/, say: '大台' },
   { find: /わか[るらりっ]/, say: '分かる, 分からない' },

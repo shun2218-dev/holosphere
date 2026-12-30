@@ -2,6 +2,10 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
 import { NavBrand } from '@/components/SiteNav/NavBrand';
+import { LIST_PAGE } from '@/components/ui/list-page';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { SectionTitle } from '@/components/ui/SectionTitle';
+import { ViewSwitchFallback } from '@/components/ui/ViewSwitch';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import { PageLoading } from './PageLoading';
@@ -56,14 +60,21 @@ export const WholePagePhone: Story = {
   globals: { viewport: { value: 'mobile1' } },
 };
 
-/** Under what a page has before its data, such as its title (`/lives`). */
+/** Under what a page has before its data, its title and its views (`/lives`). */
 export const UnderATitle: Story = {
   render: (args) => (
-    <main className="mx-auto w-full max-w-[1280px] px-5 pt-5 md:px-10 md:pt-9">
-      <h1 className="font-light text-[34px] leading-[1.2] tracking-[-0.03em] md:text-[56px]">
-        {ja.lives.title}
-      </h1>
-      <p className="mt-2.5 text-muted">{ja.lives.intro}</p>
+    <main className={LIST_PAGE}>
+      <PageHeader
+        title={<SectionTitle section="lives" locale="ja" label={ja.lives.title} />}
+        views={
+          <ViewSwitchFallback
+            views={[
+              { id: 'list', label: ja.lives.views.list, icon: 'list' },
+              { id: 'calendar', label: ja.lives.views.calendar, icon: 'calendar' },
+            ]}
+          />
+        }
+      />
       <PageLoading {...args} />
     </main>
   ),
