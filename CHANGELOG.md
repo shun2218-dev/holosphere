@@ -32,7 +32,8 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 ### Fixed
 
 - **`repair-phantom-mates.ts`** keeps everyone when a line of only that video, such as "Starring:",
-  introduces people above a repeated list of links. Plans made before this can't be applied (#336).
+  introduces people just above a repeated list of links (with at most three repeated lines between
+  them). Plans made before this can't be applied (#336).
 
 ## [1.36.0] - 2026-12-30
 
