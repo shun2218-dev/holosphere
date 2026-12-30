@@ -83,15 +83,19 @@ npx tsx src/scripts/repair-shared-channel.ts --revert <apply file>
 
 説明文に並ぶ同期の SNS リンクのせいで、出ていない同期が参加者として登録された動画があります。`repair-phantom-mates.ts` は、その人を**外すだけ**で、だれも足しません。最初の対象は、2022年8月1日（日本時間）以降に、佐命が参加者として登録された、ほかの人の動画です。日付は動画を選ぶために使います。人を外す判断に使うのは、下の「佐命だけの規則」だけです。その動画にいる、配信者のほかの同期も、1人ずつ別に調べます。フワワとモココの共有チャンネルの動画は対象外です。
 
-外すのは、次の3つがそろった人だけです。
+次の対象は、佐命が活動していた2021年8月22日から2022年7月31日まで（日本時間）の、同じような動画です。本当のコラボもある時期なので、書き込む前に、下の「見本で測る」で、本当のコラボを消さないかを確かめます。
+
+外すのは、次の3つがそろった人だけです。どれかがはっきりしないときは残します。
 
 1. 題名に名前（愛称も）がなく、グループやコラボを表す言葉も、ほかのタレントの名前（どの期でも、愛称も）もない。
    - いっしょに遊ぶことの多いゲーム（Minecraft、HoloCure、Rust、Overwatch など）、サーバー、open VC、holoEN や EN、歌やカバー、お披露目なども、コラボを表す言葉として数える。迷う言葉は、人を残すために足す。
    - **佐命だけの規則:** 佐命は2022年7月31日に卒業した。8月1日（日本時間）からの動画では、題名の「with」、誕生日、ゲームやサーバーの言葉だけは、佐命を残す理由にしない。期やユニット、歌やカバー、周年、デビュー、コラボ、ゲスト、佐命の名前は、今までどおり残す（前に録った声が、あとから出ることがあるため）。説明文と Gemini の条件も変わらない。日付と理由は `_phantom-mate-names.ts` の `AFTER_GRADUATION` にあり、ほかの人には使わない。この規則で外れる人には、一覧に、数えなかった言葉を出す。
+   - **本人の動画:** 同じころに本人のチャンネルにあった動画も、データベースだけで調べる（見るのは `streams` の題名、説明文、開始時刻、長さ）。その題名か、説明文の定型文ではない所に配信者の名前があるとき、どちらかの説明文にもう一方へのリンクがあるとき、時間が重なる動画の題名で、かっこの中（ゲーム名など）が同じときは残す。「collab」などの言葉しかないとき、定型文か分からないときも、判断できないので変えない。1人でも本人の動画から出演したと分かれば、その動画のほかの同期も変えない（題名にほかの人の名前があるときと同じ）。「同じころ」は前後1時間までで、長さが分からない動画は12時間、時刻がちょうど0時（日本時間か UTC）の動画は前後1日まで広く見る。
+   - 本人の動画がないことや、別の内容だったことは、**外す理由にはしない**。別の内容の動画は、一覧の根拠に出すだけにする。本人の動画に登録された参加者は、同じまちがいがあるので使わない。
 2. 説明文に名前がないか、同じ配信者のほかの動画でもくり返される、**リンクの一覧の中にだけ**ある。
    - くり返しと見なすのは、日付の近い対象動画（最大20本）のうち5本以上、かつ半分以上に、14日以上にわたって、続いた3行以上がまったく同じ形であるときだけです。
    - 名前の上に「Support …」「リンク」など、リンクの一覧だとはっきり分かる見出しがあり、名前のすぐ下にその人のページへのリンクがあり、見出しの1行上からそこまでが、くり返されている必要があります。見出しが分からない、動画ごとに違う、「メンバー」や「今日の」などが入っている、のどれかなら外しません。
-   - 見出しがなくても、**同期のリンクの一覧の形**なら認めます。名前だけの行と、リンクだけの行（その人の Twitter/X を含む）の組が、配信者のちがう同期4人以上について、間にほかの文を入れずに続く形です。一覧の上は、「Twitter」のように**サイト名やリンクの言葉だけの見出し**、配信者自身の Twitter/X へのリンク、配信者のハンドルだけの行（なくてもよい）の順でなければなりません。見出しの1行上から一覧の最後までが、くり返されている必要もあります。見出しの上の、くり返される4行目まで（リンクと絵文字だけの行は数えない）に、参加、グループ、「Starring」「今日の」などの言葉や、ほかの人の名前があれば外しません。その間にある、その動画だけの行も同じように見ます。この確認は、「Support …」などの見出しがある一覧でも同じです。一覧にいない同期がいてもかまいません。
+   - 見出しがなくても、**同期のリンクの一覧の形**なら認めます。名前だけの行と、リンクだけの行（その人の Twitter/X を含む）の組が、配信者のちがう同期4人以上について、間にほかの文を入れずに続く形です。一覧の上は、「Twitter」のように**サイト名やリンクの言葉だけの見出し**、配信者自身の Twitter/X へのリンク、配信者のハンドルだけの行（なくてもよい）の順でなければなりません。見出しの1行上から一覧の最後までが、くり返されている必要もあります。見出しの上の、くり返される4行目まで（リンクと絵文字だけの行は数えない）に、参加、グループ、「Starring」「今日の」などの言葉や、ほかの人の名前があれば外しません。その間にある、その動画だけの行も同じように見ます。もっと上や、一覧より下にあっても、**その動画だけの行**に「Starring」「Voices」「Talents:」「Performers:」「Lineup」など、人を紹介する言葉があれば外しません（「今日の」などの言葉は、見出しの近くでだけ数えます）。この確認は、「Support …」などの見出しがある一覧でも同じです。一覧にいない同期がいてもかまいません。
    - 「その人のページ」は、チャンネル ID が同じか、アカウント名が**ローマ字の氏名そのもの**か、そのあとに所属（`en`、`id`、`jp`）だけが付いたものです。`kaela_fans` や `kaelakovalskia_clips` は認めません。`irys` のように1語の名前は、所属も必要です。確かめたアカウントの一覧はないので、形のちがう本物のアカウントも認めず、その人を残します。
    - 比べるのは、その配信者のチャンネルが投稿した動画だけです。
    - そのほかの行に、グループやコラボを表す言葉か、ほかのタレントの名前があれば外しません。ゲストなどを表す言葉は、くり返される行にあっても外しません。ただし、権利の断り書きの決まった形（「This game is being streamed … after confirming with …」「confirmed with ©」「with permission」「in accordance with」など）の「with」だけは、会社や権利を表す言葉が同じ行にあるときに限り、数えません。同じ行のほかの言葉は数えます。通話を表す言葉（VC、voice chat、in the call など）は、説明文でも、佐命も含めて残す理由になります。
@@ -104,6 +108,7 @@ npx tsx src/scripts/repair-shared-channel.ts --revert <apply file>
 ```bash
 # 1. Approval: read production. Counts only; asks neither YouTube nor Gemini, writes nothing.
 #    Note the number of Gemini requests it shows: step 2 needs it.
+#    Other days: add --from <date> --to <date> here and in step 2 (both days included).
 npx tsx src/scripts/repair-phantom-mates.ts --env .env.production
 
 # 2. Approval: read production, and use YouTube and Gemini. Writes only local files.
@@ -114,16 +119,42 @@ npx tsx src/scripts/repair-phantom-mates.ts --env .env.production --preview --ma
 #    phantom-mates-veto.txt, one a line: "<video id>" or "<video id> <talent id>".
 
 # 4. Approval: write to production. Exactly the reviewed plan, minus the veto list.
-#    The plan number it shows must be the one at the top of the list from step 3:
+#    <plan number>: from the top of the list you read in step 3. Step 2 also ends with
+#    this whole command, without --veto.
 npx tsx src/scripts/repair-phantom-mates.ts --env .env.production \
-  --apply phantom-mates-plan.<…>.json --veto phantom-mates-veto.txt
+  --apply phantom-mates-plan.<…>.json --number <plan number> --veto phantom-mates-veto.txt
 
 # Only if it must be undone. The first shows it; the second needs approval to write:
 npx tsx src/scripts/repair-phantom-mates.ts --env .env.production --revert phantom-mates-apply.<…>.json
 npx tsx src/scripts/repair-phantom-mates.ts --env .env.production --revert phantom-mates-apply.<…>.json --write
 ```
 
+`--apply` には、読んだ一覧のいちばん上にある「計画の番号」を `--number` で渡します。番号がないとき、計画のファイルと違うときは、データベースにつなぐ前に止まります。別の計画をまちがって書き込まないためです。
+
 残したい人がいなければ、`--veto` を付けずに実行します。一覧に、計画にない動画や人が書かれていると、書きまちがいと見て止まります。だれも書かれていない一覧や、空の `--veto` でも止まります。
+
+#### 見本で測る
+
+書き込む前に、人が確かめた見本と計画を比べます。`--measure` はデータベースを読むだけで、YouTube と Gemini には聞きません。
+
+```bash
+# 1. Approval: read production. Writes only local files.
+npx tsx src/scripts/repair-phantom-mates.ts --env .env.production \
+  --from 2021-08-22 --to 2022-07-31 --measure
+
+# 2. No command: open the two .tsv files, watch the videos, and fill in the "label" column:
+#    real (took part), wrong (didn't), unclear (can't tell). Empty means not looked at yet.
+
+# 3. No approval needed: after a --preview of the same days. Reads only these two files.
+npx tsx src/scripts/repair-phantom-mates.ts \
+  --score phantom-mates-plan.<…>.json --labels phantom-mates-measure-random.<…>.tsv
+```
+
+- **`phantom-mates-measure-overlap.….tsv`:** 本人の動画から、本当のコラボらしいと分かったものすべて。根拠と、題名に本人の名前があるか（`title_names_mate`）も出します。
+- **`phantom-mates-measure-random.….tsv`:** 全体から無作為に選んだ100件（`--sample`）。1件は、1本の動画の1人です。どの件も同じ確率で選び、配信者と月にはそれぞれの割合で散らばります。同じ `--seed`（ふつうは `336`）とデータなら、いつも同じ見本になります。先入観を持たないように、道具の判断は書きません。
+- **`phantom-mates-measure.….txt`:** 配信者ごと、同期ごとの件数と、プレビューで使う Gemini の回数の上限。画面にも出ます。
+- **`--score`:** 本当のコラボを消す件数、誤りを消す件数と残す件数、直す前と後の誤りの割合を出します。割合は無作為の見本でだけ計算します。題名に名前があるコラボと、本人の動画から残したコラボは、必ず残るので別に数えます。説明文の規則と Gemini の証拠になるのは「それ以外」の件数だけです。
+- 表計算ソフトで開いたら、タブ区切り（TSV）のまま保存します。列の名前は変えません。
 
 #### オーナーの一覧から佐命だけを外す
 
@@ -138,7 +169,8 @@ npx tsx src/scripts/repair-phantom-mates.ts --env .env.production --preview-list
 # 2. No command: read phantom-mates-plan.….txt, also its last two parts (see below).
 
 # 3. Approval: write to production. --veto works as above, and so does --revert.
-npx tsx src/scripts/repair-phantom-mates.ts --env .env.production --apply phantom-mates-plan.<…>.json
+npx tsx src/scripts/repair-phantom-mates.ts --env .env.production \
+  --apply phantom-mates-plan.<…>.json --number <plan number>
 ```
 
 - **外せるのは佐命だけ:** 2022年8月1日（日本時間）からの、ほかの人の動画に限ります。配信者はどの期の人でもかまいません。根拠は佐命の卒業（`AFTER_GRADUATION`）だけなので、ほかの人には使えません。計画を手で書きかえても断ります。ほかの参加者は残ります。
@@ -170,7 +202,7 @@ npx tsx src/scripts/repair-phantom-mates.ts --env .env.production --apply phanto
   | `ENOTFOUND`、`ECONNREFUSED`、`ETIMEDOUT` | つながらない | ネットワークと接続先を確かめる |
 
 - **理由の内訳:** 「リンクの一覧だとはっきり分からない」は、見出しと本人へのリンクのどちらが足りないかも数えます。「題名にほかのタレントの名前がある」は、当たった名前ごとに数えます。題名と説明文の「グループやコラボを表す言葉」も、当たった言葉ごとに数えます。出すのは一覧にある言葉だけで、説明文の行は出しません。名前は名簿から部分ごとに取るので、ふつうの言葉にも当たります（`Towa` と toward、`Shion` と fashion、`Luna` と lunar、`Rose`、`Marine`、「まつり」など）。当たっても人を残すだけです。条件をゆるめるかは、この内訳を見てから決めます。
-- ほかの期に使うときは `--talent` と `--from` で選びます。愛称の一覧（`_phantom-mate-names.ts`）にない人は、外しません。
+- ほかの期に使うときは `--talent`、`--from`、`--to` で選びます。愛称の一覧（`_phantom-mate-names.ts`）にない人は、外しません。
 
 ### ほかのチャンネルが投稿した動画
 
