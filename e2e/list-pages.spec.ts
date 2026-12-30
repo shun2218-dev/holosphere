@@ -179,7 +179,7 @@ test('the main sections have an English title with the Japanese word, in Archivo
     await open(page, `/ja${path}`);
     await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
     await expect(title(page), path).toHaveText(name);
-    await expect(page.getByTestId('section-title')).toHaveCSS('font-family', /Archivo/);
+    await expect(page.getByTestId('section-title')).toHaveCSS('font-family', /^archivo,/);
     await open(page, `/en${path}`);
     await expect(title(page), path).toHaveText(name.split(' ')[0]);
   }
@@ -192,7 +192,7 @@ test('only the pages with such a title load its font', async ({ page }) => {
   const fontOf = async (path: string) => {
     await open(page, path);
     return page.evaluate(() =>
-      [...document.fonts].some((it) => /^"?Archivo"?$/.test(it.family) && it.status === 'loaded'),
+      [...document.fonts].some((it) => /^"?archivo"?$/.test(it.family) && it.status === 'loaded'),
     );
   };
   expect(await fontOf('/ja/music')).toBe(true);
@@ -210,7 +210,7 @@ test('only the pages with such a title load its font', async ({ page }) => {
 });
 
 /**
- * Until Archivo arrives the title is in a narrower font. The room held for it
+ * Until Archivo arrives the title is in another font. The width set for it
  * (`SectionTitle`) keeps the Japanese word and the switch where they will be.
  */
 for (const lang of ['ja', 'en']) {
@@ -256,11 +256,11 @@ for (const lang of ['ja', 'en']) {
           const [, ...rest] = getComputedStyle(element).fontFamily.split(', ');
           element.style.fontFamily = rest.join(', ');
         });
-        await expect(word).toHaveCSS('font-family', '"Archivo Fallback", sans-serif');
+        await expect(word).toHaveCSS('font-family', '"archivo Fallback", sans-serif');
         const before = await places();
-        // The word itself changes, but nothing beside it moves more than that.
+        // The word itself changes, but nothing beside it moves.
         for (const [index, value] of after.entries()) {
-          expect(Math.abs(before[index] - value), `${path}, ${index}`).toBeLessThan(rounding);
+          expect(Math.abs(before[index] - value), `${path}, ${index}`).toBeLessThan(1);
         }
       }
     });

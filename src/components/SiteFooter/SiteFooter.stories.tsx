@@ -49,6 +49,17 @@ export const Populated: Story = {
       'HoloSphere はファンが作った非公式サイトです。カバー株式会社・ホロライブプロダクションとは関係ありません。数字は YouTube の公開データを毎日集計したものです。',
     );
     await expect(canvas.getByTestId('footer-music')).toHaveAttribute('href', '/ja/music');
+    // English, with the Japanese word only read out, like the header's (#650).
+    for (const [english, word] of [
+      ['Music', '楽曲'],
+      ['Talents', 'タレント'],
+      ['Lives', 'ライブ'],
+      ['Tags', 'タグ'],
+    ]) {
+      await expect(canvas.getByRole('link', { name: `${english} ${word}` })).toBeVisible();
+      await expect(canvas.getByText(english)).toHaveAttribute('lang', 'en');
+      await expect(canvas.getByText(word).getBoundingClientRect().width).toBe(1);
+    }
     // The same page in the other language.
     await expect(canvas.getByRole('link', { name: 'English' })).toHaveAttribute(
       'href',
@@ -95,18 +106,17 @@ export const OnAPhone: Story = {
 };
 
 /**
- * The narrowest phone, in English (the longer labels): the other language moves to
- * its own line rather than overlap the links, and nothing runs off the screen.
+ * The narrowest phone: the other language moves to its own line rather than overlap the
+ * links, and nothing runs off the screen.
  */
 export const NarrowPhone: Story = {
-  args: English.args,
   globals: { viewport: { value: 'mobile1' } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const footer = canvas.getByTestId('site-footer');
     await expect(footer.scrollWidth).toBeLessThanOrEqual(footer.clientWidth);
     const tags = canvas.getByTestId('footer-tags').getBoundingClientRect();
-    const other = canvas.getByRole('link', { name: '日本語' }).getBoundingClientRect();
+    const other = canvas.getByRole('link', { name: /^(English|日本語)$/ }).getBoundingClientRect();
     const overlaps =
       other.left < tags.right &&
       other.right > tags.left &&
@@ -114,6 +124,12 @@ export const NarrowPhone: Story = {
       other.bottom > tags.top;
     await expect(overlaps).toBe(false);
   },
+};
+
+/** The same on the English site. */
+export const NarrowPhoneEnglish: Story = {
+  ...NarrowPhone,
+  args: English.args,
 };
 
 /** The shell before the page's path is known: the switch goes to the other language's home. */

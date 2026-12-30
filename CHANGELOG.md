@@ -26,7 +26,7 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 - **The titles of the main sections** are English on the Japanese site too, in a new wide typeface with
   the Japanese word small beside them: 「Music 楽曲」, 「Talents タレント」, 「Lives ライブ」 and
-  「Tags タグ」. The menu's four main links say the same, and the header's links are English. The count
+  「Tags タグ」. The menu's four main links say the same, and the links in the header and the footer are English. The count
   of videos moved from the title to right above the list, with the order (「2,380本　新しい順」), and
   the song list has it too, instead of its introduction (#650).
 - **The list pages start the same way** (#641): the title and the view switch, then

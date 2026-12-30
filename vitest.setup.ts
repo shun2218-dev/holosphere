@@ -34,4 +34,4 @@ if (typeof HTMLDialogElement !== 'undefined' && !HTMLDialogElement.prototype.sho
 
 // Next's compiler replaces `next/font` calls, and there is no compiler here. A test of the
 // layout has a mock of its own for the site's font.
-vi.mock('next/font/google', () => ({ Archivo: () => ({ className: 'archivo' }) }));
+vi.mock('next/font/local', () => ({ default: () => ({ className: 'archivo' }) }));

@@ -26,6 +26,10 @@ describe('SectionTitle', () => {
     expect(screen.getByText('Lives')).not.toHaveAttribute('lang');
   });
 
+  it('has only letters that are in the font', () => {
+    for (const word of Object.values(SECTION_NAMES)) expect(word).toMatch(/^[A-Za-z]+$/);
+  });
+
   it('uses the English site’s own words', () => {
     expect(SECTION_NAMES).toEqual({
       music: en.music.title,

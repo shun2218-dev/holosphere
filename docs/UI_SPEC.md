@@ -99,8 +99,9 @@ phone), and at the same heights on every page.
   own word small beside it, 「Music 楽曲」, in the same `<h1>`, with `lang="en"` on the English
   one. Archivo is only for these four. Tags' and branches' names stay in the site's font. The font
   is loaded in `SectionTitle.tsx`, so only these pages preload it: don't import that file in a
-  component that other pages use. `WIDTHS` there holds the room for each word until the font
-  comes; measure again if a word, its size or its weight changes.
+  component that other pages use. `WIDTHS` there is each word's width, so nothing beside it moves when
+  the font comes; measure again if a word or the font changes. The font is a 4 KB file in the
+  repository (`src/components/ui/fonts/`) with only the letters A–Z and a–z.
 - **`ListCount`** says how many things a list has and their order, right above the list:
   「2,380本　新しい順」. It follows the filters and isn't there for an empty list.
 - **`ViewSwitch`** is the only view switch: a 46px square frame with the chosen view filled in
@@ -380,7 +381,8 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
   コラボ), ライブ (カレンダー), タグ, the branches, and the other language at the bottom. The sections
   are 22px, what is under them 16px (#643). On the Japanese site a section has its English name
   first and its own word small beside it, 「Music 楽曲」 (#650), in the site's font. What is under
-  them and the footer's links are in Japanese.
+  them is in Japanese. The footer's four links are like the header's: English, with the Japanese
+  word read out.
 - It is opaque (`--hs-menu`, `#0b2263`) with the site's own colours, also over a talent's page.
   The rest of the window is darkened (`rgb(4 8 24 / 0.6)`).
 - The drawer has a logo of its own at its top left, in one row with the ×. The header's logo stays

@@ -1,9 +1,9 @@
 import Link from 'next/link';
 
 import type { Locale } from '@/i18n/config';
-import { SECTION_NAMES } from '@/i18n/section-names';
 import { cn } from '@/utils/cn';
 
+import { SectionName } from './SectionName';
 import { isInSection } from './site-menu';
 
 export interface NavLinksLabels {
@@ -50,14 +50,7 @@ export function NavLinks({ lang, labels, pathname }: NavLinksProps) {
                 active ? 'text-accent underline decoration-1 underline-offset-8' : 'text-ink',
               )}
             >
-              {lang === 'ja' ? (
-                <>
-                  <span lang="en">{SECTION_NAMES[link.id]}</span>{' '}
-                  <span className="sr-only">{link.label}</span>
-                </>
-              ) : (
-                link.label
-              )}
+              <SectionName lang={lang} section={link.id} label={link.label} />
             </Link>
           </li>
         );

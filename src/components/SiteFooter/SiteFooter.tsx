@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
 
+import { SectionName } from '@/components/SiteNav/SectionName';
 import { Logo } from '@/components/ui/Logo';
 import { DEFAULT_LOCALE, type Locale } from '@/i18n/config';
 import { cn } from '@/utils/cn';
@@ -43,12 +44,12 @@ export interface SiteFooterProps {
 }
 
 const LINK =
-  'flex min-h-11 items-center rounded-label transition-colors hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none';
+  'relative flex min-h-11 items-center rounded-label transition-colors hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none';
 
 /**
  * The site's footer (#445, HU-footer boards), after every page's `<main>`: the logo,
- * the line that says the site is unofficial, the four sections and the other
- * language. It is how anyone without JavaScript reaches every section (#636). No box and no background of its own, so a talent's page keeps its colour
+ * the line that says the site is unofficial, the four sections (in English on both
+ * sites, #650) and the other language. It is how anyone without JavaScript reaches every section (#636). No box and no background of its own, so a talent's page keeps its colour
  * to the bottom; one rule above it. On a phone it is one column, and at 320px the
  * language switch moves to its own line rather than overlap the links.
  *
@@ -68,7 +69,7 @@ export function SiteFooter({
     { id: 'talents', href: `/${lang}/talents`, label: labels.talents },
     { id: 'lives', href: `/${lang}/lives`, label: labels.lives },
     { id: 'tags', href: `/${lang}/tags`, label: labels.tags },
-  ];
+  ] as const;
   return (
     <footer data-testid="site-footer" className="mt-10 border-line border-t md:mt-12">
       <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-4 px-5 pt-7 pb-10 md:flex-row md:items-start md:justify-between md:gap-10 md:px-10 md:pt-8 md:pb-12">
@@ -99,7 +100,7 @@ export function SiteFooter({
                     data-testid={`footer-${link.id}`}
                     className={cn(LINK, 'text-sm text-ink')}
                   >
-                    {link.label}
+                    <SectionName lang={lang} section={link.id} label={link.label} />
                   </Link>
                 </li>
               ))}

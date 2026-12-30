@@ -1,4 +1,4 @@
-import { Archivo } from 'next/font/google';
+import localFont from 'next/font/local';
 
 import type { Locale } from '@/i18n/config';
 import { SECTION_NAMES, type Section } from '@/i18n/section-names';
@@ -9,17 +9,24 @@ import { cn } from '@/utils/cn';
  * font on the pages that import it. So `PageHeader`, which other pages use too, must not
  * import this file.
  */
-const archivo = Archivo({ subsets: ['latin'], axes: ['wdth'], fallback: ['sans-serif'] });
+const archivo = localFont({
+  // Only the letters A–Z and a–z (`fonts/README.md`).
+  src: './fonts/archivo-wide-letters.woff2',
+  weight: '600',
+  // The file is already this wide: without this the browser may take it for a normal one.
+  declarations: [{ prop: 'font-stretch', value: '125%' }],
+  fallback: ['sans-serif'],
+});
 
 /**
- * How wide each word is in Archivo, held while the font loads. Without it the Japanese word
- * would move when the font arrives. `e2e/list-pages.spec.ts` compares them with the font.
+ * How wide each word is in Archivo. It is set, so that the Japanese word doesn't move when the
+ * font arrives, whether the fallback is wider or narrower. `e2e/list-pages.spec.ts` compares them with the font.
  */
 const WIDTHS: Record<Section, string> = {
-  music: 'min-w-[3.4em]',
-  talents: 'min-w-[4.17em]',
-  lives: 'min-w-[2.96em]',
-  tags: 'min-w-[2.77em]',
+  music: 'w-[3.4em]',
+  talents: 'w-[4.17em]',
+  lives: 'w-[2.96em]',
+  tags: 'w-[2.77em]',
 };
 
 export interface SectionTitleProps {
