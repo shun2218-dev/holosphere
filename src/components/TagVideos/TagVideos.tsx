@@ -1,5 +1,5 @@
 import Link from 'next/link';
-
+import { LIST_WALL } from '@/components/ui/list-page';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
 import { formatMusicDate } from '@/components/VideoCard/VideoCard';
 import type { TalentRef, VideoRef } from '@/domain/view/refs';
@@ -45,8 +45,8 @@ const ART_FOCUS =
   'group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-focus';
 
 /**
- * A tag's newest videos: three large ones that reach the page's edges, then rows on
- * phones, three columns from `md` and four from `lg`. Every card in the rows and
+ * A tag's newest videos: three large ones that reach the page's edges (on phones, the
+ * screen's), then rows on phones, three columns from `md` and four from `lg`. Every card in the rows and
  * columns is the same, and the last row may have empty cells. The order is only by date.
  * Picking a video opens it on YouTube (`docs/OOUI_MODEL.md` §3.3). With no videos, the
  * page says so itself and leaves this out, so the text never shows twice.
@@ -59,7 +59,7 @@ export function TagVideos({ videos, locale, labels, empty }: TagVideosProps) {
   const title = (
     <h2
       id="tag-videos"
-      className="px-5 pb-3 font-light text-2xl leading-normal tracking-[-0.02em] md:px-10 md:pb-4"
+      className="pb-3 font-light text-2xl leading-normal tracking-[-0.02em] md:pb-4"
     >
       {labels.heading}
     </h2>
@@ -68,7 +68,7 @@ export function TagVideos({ videos, locale, labels, empty }: TagVideosProps) {
     return (
       <section aria-labelledby="tag-videos" data-testid="tag-recent">
         {title}
-        <p className="px-5 text-muted text-sm md:px-10" data-testid="tag-videos-empty">
+        <p className="text-muted text-sm" data-testid="tag-videos-empty">
           {empty}
         </p>
       </section>
@@ -79,7 +79,7 @@ export function TagVideos({ videos, locale, labels, empty }: TagVideosProps) {
     <section aria-labelledby="tag-videos" data-testid="tag-recent">
       {title}
       <ul
-        className={cn('grid gap-x-1 gap-y-6', LARGE_COLUMNS[large.length])}
+        className={cn('grid gap-x-1 gap-y-6', LIST_WALL, LARGE_COLUMNS[large.length])}
         data-testid="tag-videos-large"
       >
         {large.map((video, index) => (
@@ -87,7 +87,7 @@ export function TagVideos({ videos, locale, labels, empty }: TagVideosProps) {
             <article
               className={cn(
                 single &&
-                  'sm:relative sm:flex sm:min-h-[min(33.75vw,432px)] sm:flex-col sm:justify-center sm:pl-[60%]',
+                  'sm:relative sm:flex sm:min-h-[min(33.75vw,432px)] sm:flex-col sm:justify-center sm:pl-[60%] md:min-h-[min(33.75vw-27px,405px)]',
               )}
             >
               <VideoLink
@@ -111,7 +111,7 @@ export function TagVideos({ videos, locale, labels, empty }: TagVideosProps) {
                 <h3
                   className={cn(
                     'mx-5 mt-2.5 line-clamp-3 font-medium text-[17px] leading-normal transition-colors [overflow-wrap:anywhere] group-hover:text-accent motion-reduce:transition-none md:mt-3.5',
-                    !single && 'sm:mx-3.5',
+                    !single && 'sm:mx-3.5 md:mx-0',
                   )}
                 >
                   {video.title}
@@ -122,7 +122,7 @@ export function TagVideos({ videos, locale, labels, empty }: TagVideosProps) {
                 video={video}
                 locale={locale}
                 labels={labels}
-                className={cn('-mt-1 mx-5', !single && 'sm:mx-3.5')}
+                className={cn('-mt-1 mx-5', !single && 'sm:mx-3.5 md:mx-0')}
               />
             </article>
           </li>
@@ -131,7 +131,7 @@ export function TagVideos({ videos, locale, labels, empty }: TagVideosProps) {
 
       {rest.length > 0 ? (
         <ul
-          className="grid gap-x-5 gap-y-[18px] px-5 pt-8 md:grid-cols-3 md:gap-y-8 md:px-10 md:pt-12 lg:grid-cols-4"
+          className="grid gap-x-5 gap-y-[18px] pt-8 md:grid-cols-3 md:gap-y-8 md:pt-12 lg:grid-cols-4"
           data-testid="tag-videos-rest"
         >
           {rest.map((video) => (

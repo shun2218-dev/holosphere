@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
-import { TALENT_GUTTER } from '@/components/TalentSection/TalentSection';
+import { LIST_PAGE } from '@/components/ui/list-page';
 
 import { TalentGroupHeader } from './TalentGroupHeader';
 
@@ -14,11 +14,11 @@ const meta = {
     summary: 'hololive JP・2026年9月デビューの4人',
     clear: { label: 'JP アソビ★まわり隊！ 4人', hint: '絞り込みを外す', href: '/ja/talents' },
     branch: { label: 'JPの49人をすべて見る', href: '/ja/talents?branch=jp' },
-    className: `${TALENT_GUTTER} pt-2.5 pb-6 md:pt-3 md:pb-11`,
+    className: 'pt-2.5 pb-6 md:pt-3 md:pb-11',
   },
   decorators: [
     (Story) => (
-      <div className="mx-auto w-full max-w-[1280px]">
+      <div className={LIST_PAGE}>
         <Story />
       </div>
     ),

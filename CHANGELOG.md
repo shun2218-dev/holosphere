@@ -24,6 +24,11 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ### Changed
 
+- **The list pages start the same way** (#641): the title with a small count and the view switch, then
+  the search, the filters and the list, at the same heights and widths on `/music`, `/talents` and
+  `/lives`. The song list, the activity, the collabs, the calendar, the tags and the branches follow.
+  There is one view switch, a square frame, and 楽曲 has it too (動画, 曲の一覧). The talents'
+  アバター are as wide as the search field from 768px. The introduction on `/lives` is gone.
 - **The language switch** shows only the other language, with a globe, and no longer looks like the page
   you are on. It keeps the view and the filters. タグ moved from the header into the menu (#636).
 - **The Japanese site** says 「ブランチ」 again instead of 「支部」 for JP, EN and ID (#642).

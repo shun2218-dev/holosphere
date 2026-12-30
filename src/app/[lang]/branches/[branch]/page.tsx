@@ -9,7 +9,7 @@ import { type BranchStat, BranchStats } from '@/components/BranchStats/BranchSta
 import { PageSuspense } from '@/components/PageLoading/PageSuspense';
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { Card } from '@/components/ui/Card';
-import { PageContainer } from '@/components/ui/PageContainer';
+import { LIST_PAGE } from '@/components/ui/list-page';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SummaryText } from '@/components/ui/SummaryText';
 import { ENDED_IDS } from '@/data/ended-activities';
@@ -159,7 +159,7 @@ async function BranchContent({ params }: PageProps) {
   const branchPath = `/${locale}/branches/${BRANCH_PARAM[branch]}`;
 
   return (
-    <PageContainer gap="md">
+    <main className={LIST_PAGE}>
       <JsonLd
         data={buildBreadcrumbJsonLd(siteUrl, [
           { name: SITE_NAME, path: `/${locale}` },
@@ -178,15 +178,16 @@ async function BranchContent({ params }: PageProps) {
           })}
         />
       ) : null}
-      <Breadcrumb
-        href={talentsHref(locale)}
-        label={t.backToTalents}
-        navLabel={dict.nav.breadcrumb}
-        testId="back-to-talents"
-      />
-
       <PageHeader
         title={`hololive ${label}`}
+        back={
+          <Breadcrumb
+            href={talentsHref(locale)}
+            label={t.backToTalents}
+            navLabel={dict.nav.breadcrumb}
+            testId="back-to-talents"
+          />
+        }
         intro={
           summary.length > 0 ? (
             <span data-testid="branch-summary">
@@ -199,11 +200,11 @@ async function BranchContent({ params }: PageProps) {
       />
 
       {view.members.length + view.ended.length === 0 ? (
-        <Card as="p" className="text-sm text-muted" data-testid="branch-empty">
+        <Card as="p" className="mt-8 text-sm text-muted" data-testid="branch-empty">
           {t.empty}
         </Card>
       ) : (
-        <>
+        <div className="mt-8 flex flex-col gap-8">
           <BranchStats stats={stats} ariaLabel={t.activityHeading} />
 
           <BranchMembers
@@ -221,8 +222,8 @@ async function BranchContent({ params }: PageProps) {
             members={toItems(view.ended)}
             data-testid="branch-ended"
           />
-        </>
+        </div>
       )}
-    </PageContainer>
+    </main>
   );
 }

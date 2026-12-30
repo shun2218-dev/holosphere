@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
+
 import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { LiveCalendar } from '@/components/LiveCalendar/LiveCalendar';
 import { LiveKindTabs } from '@/components/LiveKindTabs/LiveKindTabs';
@@ -7,8 +9,11 @@ import {
   LivePerformerFilter,
 } from '@/components/LivePerformerFilter/LivePerformerFilter';
 import { type LiveRowItem, LiveTimeline } from '@/components/LiveTimeline/LiveTimeline';
-import { LiveViewSwitch } from '@/components/LiveViewSwitch/LiveViewSwitch';
+import { OnlyInServerHtml } from '@/components/PageLoading/OnlyInServerHtml';
 import { PageSuspense } from '@/components/PageLoading/PageSuspense';
+import { LIST_FILTERS, LIST_PAGE } from '@/components/ui/list-page';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { ViewSwitch, ViewSwitchFallback } from '@/components/ui/ViewSwitch';
 import { LIVES } from '@/data/lives';
 import { ROSTER_ORDER } from '@/data/roster-order';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
@@ -22,7 +27,13 @@ import {
 } from '@/domain/live/live';
 import { calendarMonths, chooseYear, onTheirDays } from '@/domain/live/live-calendar';
 import { shortLiveDates } from '@/domain/live/live-date';
-import { livePath, livesPath, parseLiveChoice } from '@/domain/live/live-url';
+import {
+  LIVE_VIEWS,
+  type LiveListChoice,
+  livePath,
+  livesPath,
+  parseLiveChoice,
+} from '@/domain/live/live-url';
 import { type ListedLive, listLives, wholeLive } from '@/domain/live/talent-lives';
 import { first, type RawSearchParams } from '@/domain/search-params';
 import { japanToday } from '@/domain/talent/next-celebration';
@@ -78,17 +89,27 @@ export default async function LivesPage({ params, searchParams }: PageProps) {
   const siteUrl = getSiteUrl();
 
   return (
-    <main className="mx-auto w-full max-w-[1280px] flex-1 px-5 pt-5 pb-12 text-ink md:px-10 md:pt-9 md:pb-[72px]">
+    <main className={LIST_PAGE}>
       <JsonLd
         data={buildBreadcrumbJsonLd(siteUrl, [
           { name: SITE_NAME, path: `/${locale}` },
           { name: t.title, path: livesPath(locale) },
         ])}
       />
-      <h1 className="font-light text-[34px] leading-[1.2] tracking-[-0.03em] md:text-[56px]">
-        {t.title}
-      </h1>
-      <p className="mt-2.5 text-muted">{t.intro}</p>
+      <PageHeader
+        title={t.title}
+        views={
+          <Suspense
+            fallback={
+              <OnlyInServerHtml>
+                <ViewSwitchFallback views={viewItems(t)} />
+              </OnlyInServerHtml>
+            }
+          >
+            <LiveViews locale={locale} dict={dict} searchParams={searchParams} />
+          </Suspense>
+        }
+      />
       <PageSuspense>
         <FilteredLives locale={locale} dict={dict} searchParams={searchParams} />
       </PageSuspense>
@@ -96,16 +117,47 @@ export default async function LivesPage({ params, searchParams }: PageProps) {
   );
 }
 
-interface FilteredLivesProps {
+interface LivesViewProps {
   locale: Locale;
   dict: Dictionary;
   searchParams: Promise<RawSearchParams>;
 }
 
-async function FilteredLives({ locale, dict, searchParams }: FilteredLivesProps) {
+const viewItems = (t: Dictionary['lives']) =>
+  LIVE_VIEWS.map((id) => ({ id, label: t.views[id], icon: id }));
+
+/**
+ * What the address asks for. Someone the database doesn't have can't be shown as chosen, so
+ * they don't filter.
+ */
+async function liveChoice(searchParams: Promise<RawSearchParams>): Promise<LiveListChoice> {
+  const [sp, talents] = await Promise.all([searchParams, getTalents()]);
+  const asked = parseLiveChoice(sp, LIVES);
+  const isKnown = talents.some(({ id }) => id === asked.talentId);
+  return { ...asked, talentId: isKnown ? asked.talentId : null };
+}
+
+/** The list or the calendar (#512). The other one keeps the filters. */
+async function LiveViews({ locale, dict, searchParams }: LivesViewProps) {
+  const choice = await liveChoice(searchParams);
+  return (
+    <ViewSwitch
+      views={viewItems(dict.lives).map((item) => ({
+        ...item,
+        href: livesPath(locale, { ...choice, view: item.id }),
+      }))}
+      active={choice.view}
+      label={dict.lives.views.aria}
+      testId="live-view"
+    />
+  );
+}
+
+async function FilteredLives({ locale, dict, searchParams }: LivesViewProps) {
   const t = dict.lives;
-  const [sp, talents, personOf] = await Promise.all([
+  const [sp, choice, talents, personOf] = await Promise.all([
     searchParams,
+    liveChoice(searchParams),
     getTalents(),
     livePeople(locale),
   ]);
@@ -122,10 +174,7 @@ async function FilteredLives({ locale, dict, searchParams }: FilteredLivesProps)
       picture: PICTURES.get(talent.id),
     }));
 
-  const asked = parseLiveChoice(sp, LIVES);
-  const selected = performers.find(({ id }) => id === asked.talentId) ?? null;
-  // Someone the database doesn't have can't be shown as chosen, so they don't filter.
-  const choice = { ...asked, talentId: selected?.id ?? null };
+  const selected = performers.find(({ id }) => id === choice.talentId) ?? null;
   const withPerformer = filterLives(LIVES, { ...choice, kind: null });
   // `searchParams` was read above, so this runs for each request, not at build time.
   const today = japanToday(new Date());
@@ -183,14 +232,13 @@ async function FilteredLives({ locale, dict, searchParams }: FilteredLivesProps)
         labels={t.filter}
         locale={locale}
       />
-      <div className="mt-2 flex items-end justify-between gap-2 md:mt-[18px] md:items-center md:gap-7">
+      <div className={LIST_FILTERS}>
         <LiveKindTabs
           locale={locale}
           choice={choice}
           counts={countByKind(withPerformer)}
           labels={t.kinds}
         />
-        <LiveViewSwitch locale={locale} choice={choice} labels={t.views} />
       </div>
       {year !== null && months ? (
         <LiveCalendar

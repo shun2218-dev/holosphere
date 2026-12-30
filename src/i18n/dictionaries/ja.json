@@ -72,7 +72,6 @@
     "tags": "タグから探す"
   },
   "collabView": {
-    "heading": "コラボ",
     "intro": "タレントを1人選ぶと、よく一緒に配信するタレントが周りに並びます。",
     "picker": {
       "searchLabel": "タレントを検索",
@@ -161,6 +160,13 @@
   },
   "music": {
     "title": "楽曲",
+    "countOne": "1本",
+    "countOther": "{count}本",
+    "views": {
+      "aria": "楽曲の表示を選ぶ",
+      "videos": "動画",
+      "songs": "曲の一覧"
+    },
     "search": {
       "label": "楽曲を検索",
       "placeholder": "曲名・タレント名",
@@ -772,12 +778,10 @@
     "reachJoin": "、",
     "countLine": "{count}曲",
     "countLineOne": "1曲",
-    "empty": "曲はまだ集計されていません。次の集計後にここに表示されます。",
-    "backToMusic": "楽曲に戻る"
+    "empty": "曲はまだ集計されていません。次の集計後にここに表示されます。"
   },
   "lives": {
     "title": "ライブ",
-    "intro": "ソロライブ、fes.、グループの公演。これからの予定と過去の記録。",
     "metaDescription": "ホロライブのソロライブ、fes.、グループの公演、ツアーの予定と記録。日付、会場、出演者をまとめ、出演者名で探せます。",
     "filter": {
       "label": "出演者名で絞り込む",
@@ -961,7 +965,6 @@
     }
   },
   "activity": {
-    "title": "アクティビティ",
     "intro": "ホロライブ全体で、いま何が起きているか。再生数は1日2回更新。",
     "introAsOf": "ホロライブ全体で、いま何が起きているか。再生数は1日2回更新（{date}のデータ）。",
     "celebrations": {

@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, within } from 'storybook/test';
-
 import { boxesAreRoomy, boxOf } from '@/components/ui/focus-box-checks';
+import { LIST_PAGE } from '@/components/ui/list-page';
 import { talentRef, videoRef } from '@/domain/view/refs';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
+import { cn } from '@/utils/cn';
 
 import { type TagVideoItem, TagVideos } from './TagVideos';
 
@@ -29,7 +30,7 @@ const meta = {
   parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
   decorators: [
     (Story) => (
-      <div className="mx-auto max-w-[1280px] py-8">
+      <div className={cn(LIST_PAGE, 'pt-8')}>
         <Story />
       </div>
     ),
@@ -46,8 +47,14 @@ type Story = StoryObj<typeof meta>;
  */
 const checkCards = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement);
-  const section = canvas.getByTestId('tag-recent');
-  await expect(section.scrollWidth).toBeLessThanOrEqual(section.clientWidth);
+  const root = document.documentElement;
+  await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+  // On a phone the large pictures reach the edges of the screen, from 768px the page's (#641).
+  const page = canvas.getByTestId('tag-recent').getBoundingClientRect();
+  const wall = canvas.getByTestId('tag-videos-large').getBoundingClientRect();
+  await expect([wall.left, wall.right]).toEqual(
+    window.innerWidth < 768 ? [0, root.clientWidth] : [page.left, page.right],
+  );
   for (const link of canvas.queryAllByRole('link', { name: talent.name })) {
     const { height } = link.getBoundingClientRect();
     await expect(Math.min(boxOf(link).width, height)).toBeGreaterThanOrEqual(44);

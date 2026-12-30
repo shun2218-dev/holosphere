@@ -7,7 +7,8 @@
  * `/analytics`) are `?view=` values here, and both old paths 308 to them.
  */
 
-export const TALENT_VIEWS = ['roster', 'collab', 'activity'] as const;
+/** In the switch's order (#641). */
+export const TALENT_VIEWS = ['roster', 'activity', 'collab'] as const;
 
 export type TalentView = (typeof TALENT_VIEWS)[number];
 

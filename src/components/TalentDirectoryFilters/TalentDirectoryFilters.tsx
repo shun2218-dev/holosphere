@@ -2,6 +2,7 @@ import Form from 'next/form';
 import Link from 'next/link';
 
 import { LinkPendingRing } from '@/components/LinkPendingRing/LinkPendingRing';
+import { LIST_FILTERS } from '@/components/ui/list-page';
 import { SearchButton } from '@/components/ui/SearchButton';
 import { SearchField } from '@/components/ui/SearchField';
 import { SEARCH_LINE } from '@/components/ui/search-line';
@@ -112,7 +113,10 @@ export function TalentDirectoryFilters({
 
       <nav
         aria-label={labels.branchGroup}
-        className="mt-3 flex flex-wrap gap-x-4 text-[15px] tabular-nums md:gap-x-7 md:text-base"
+        className={cn(
+          LIST_FILTERS,
+          'flex flex-wrap gap-x-4 text-[15px] tabular-nums md:gap-x-7 md:text-base',
+        )}
       >
         <Link
           href={talentsHref(lang, { ...filter, branch: undefined })}

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
+import { LIST_PAGE } from '@/components/ui/list-page';
 import { ENDED_ACTIVITIES } from '@/data/ended-activities';
 import { TALENTS } from '@/data/hololive';
 import { ROSTER_ORDER } from '@/data/roster-order';
@@ -40,10 +41,10 @@ const newest = branches[0].talents.filter(({ generation }) =>
 const meta = {
   title: 'Talents/TalentSection',
   component: TalentSection,
-  parameters: { nextjs: { appDirectory: true } },
+  parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
   decorators: [
     (Story) => (
-      <div className="py-8">
+      <div className={LIST_PAGE}>
         <Story />
       </div>
     ),
@@ -68,7 +69,25 @@ export const Populated: Story = {
       (id) => `/ja/talents/${id}`,
     );
     await expect(hrefs.filter((href) => href && sameDay.includes(href))).toEqual(sameDay);
+
+    // From 768px the pictures and the names start at the heading's edge. On a phone the
+    // pictures reach the edges of the screen (#641).
+    const edge = section.getBoundingClientRect();
+    const wall = within(section).getByRole('list').getBoundingClientRect();
+    const isPhone = window.innerWidth < 768;
+    await expect([wall.left, wall.right]).toEqual(
+      isPhone ? [0, document.documentElement.clientWidth] : [edge.left, edge.right],
+    );
+    const name = links[0].querySelector('span[style*="color"]') as HTMLElement;
+    await expect(name.getBoundingClientRect().left).toBe(
+      isPhone ? (window.innerWidth < 640 ? 8 : 14) : edge.left,
+    );
   },
+};
+
+export const PopulatedPhone: Story = {
+  ...Populated,
+  globals: { viewport: { value: 'mobile2' } },
 };
 
 /** Empty: no heading either. */

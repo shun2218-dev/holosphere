@@ -72,7 +72,6 @@
     "tags": "Browse tags"
   },
   "collabView": {
-    "heading": "Collabs",
     "intro": "Choose someone to put them in the middle, with the people they stream with most close by.",
     "picker": {
       "searchLabel": "Search talents",
@@ -161,6 +160,13 @@
   },
   "music": {
     "title": "Music",
+    "countOne": "1 video",
+    "countOther": "{count} videos",
+    "views": {
+      "aria": "Choose how to view the music",
+      "videos": "Videos",
+      "songs": "All songs"
+    },
     "search": {
       "label": "Search music",
       "placeholder": "Song or talent",
@@ -772,12 +778,10 @@
     "reachJoin": " · ",
     "countLine": "{count} songs",
     "countLineOne": "1 song",
-    "empty": "No songs derived yet — they appear here after the nightly job runs.",
-    "backToMusic": "Back to Music"
+    "empty": "No songs derived yet — they appear here after the nightly job runs."
   },
   "lives": {
     "title": "Lives",
-    "intro": "Solo lives, fes. and group lives: what’s coming and what’s past.",
     "metaDescription": "hololive solo lives, fes., group lives and tours, past and upcoming: dates, venues and performers, searchable by performer.",
     "filter": {
       "label": "Filter by performer",
@@ -961,7 +965,6 @@
     }
   },
   "activity": {
-    "title": "Activity",
     "intro": "What's happening across hololive right now. View counts are updated twice a day.",
     "introAsOf": "What's happening across hololive right now. View counts are updated twice a day (data from {date}).",
     "celebrations": {

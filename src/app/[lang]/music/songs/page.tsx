@@ -2,22 +2,22 @@ import type { Metadata } from 'next';
 import { MusicPagination } from '@/components/MusicPagination/MusicPagination';
 import { PageSuspense } from '@/components/PageLoading/PageSuspense';
 import { SongCard } from '@/components/SongCard/SongCard';
-import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { Card } from '@/components/ui/Card';
-import { PageContainer } from '@/components/ui/PageContainer';
-import { PageHeader } from '@/components/ui/PageHeader';
+import { LIST_PAGE } from '@/components/ui/list-page';
 import { listSongs } from '@/db/song-list';
 import { songHubHref } from '@/domain/song/song-url';
 import { paginate } from '@/domain/video/music';
 import { parseMusicSearchParams } from '@/domain/video/video-url';
 import { songRef } from '@/domain/view/refs';
-import { DEFAULT_LOCALE, isLocale } from '@/i18n/config';
+import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
+import type { Dictionary } from '@/i18n/types';
 import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd, buildItemListJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
-import { fillTemplate } from '@/utils/template';
+
+import { MusicCount, MusicHeader } from '../music-header';
 
 interface PageProps {
   params: Promise<{ lang: string }>;
@@ -44,6 +44,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  * collection — it lists uploads, with durations and view counts — and the two
  * were conflated down to the component name (`docs/OOUI_MODEL.md` §3.2).
  *
+ * The two share one title and are its two views (#641), each at its own address. The switch
+ * leads back to the videos, so there is no breadcrumb.
+ *
  * Ordering is **most widely covered first**, which ranks a *work* and not a
  * person — the distinction the no-shaming rule turns on (§6.1). No singer is
  * named or ordered here; that is the hub's job, in first-sung order.
@@ -59,7 +62,7 @@ export default async function SongsPage({ params, searchParams }: PageProps) {
   const t = dict.songs;
 
   return (
-    <PageContainer gap="md">
+    <main className={LIST_PAGE}>
       <JsonLd
         data={buildBreadcrumbJsonLd(getSiteUrl(), [
           { name: SITE_NAME, path: `/${locale}` },
@@ -67,18 +70,25 @@ export default async function SongsPage({ params, searchParams }: PageProps) {
           { name: t.title, path: `/${locale}/music/songs` },
         ])}
       />
-      <Breadcrumb
-        href={`/${locale}/music`}
-        label={t.backToMusic}
-        navLabel={dict.nav.breadcrumb}
-        testId="back-to-music"
+      <MusicHeader
+        locale={locale}
+        dict={dict}
+        view="songs"
+        intro={t.intro}
+        count={<SongCount locale={locale} dict={dict} />}
       />
-      <PageHeader title={t.title} intro={t.intro} />
       <PageSuspense>
         <SongCollection lang={locale} searchParams={searchParams} />
       </PageSuspense>
-    </PageContainer>
+    </main>
   );
+}
+
+async function SongCount({ locale, dict }: { locale: Locale; dict: Dictionary }) {
+  const { length } = await listSongs();
+  if (length === 0) return null;
+  const { countLine, countLineOne } = dict.songs;
+  return <MusicCount count={length} one={countLineOne} other={countLine} locale={locale} />;
 }
 
 async function SongCollection({
@@ -99,18 +109,18 @@ async function SongCollection({
   // Paged in memory over one cached read, exactly like the video catalog: a
   // server-side LIMIT/OFFSET would mint a cache entry per page for a slice
   // small enough to hold whole.
-  const { items, page, totalPages, totalCount } = paginate(songs, requestedPage);
+  const { items, page, totalPages } = paginate(songs, requestedPage);
 
   if (songs.length === 0) {
     return (
-      <Card as="p" className="text-sm text-muted" data-testid="songs-empty">
+      <Card as="p" className="mt-6 text-sm text-muted" data-testid="songs-empty">
         {t.empty}
       </Card>
     );
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="mt-6 flex flex-col gap-4 md:mt-8">
       {/* The first page's songs, in its order, so positions 1… are the list's own
         (#440, #441). The canonical URL is that page; later pages aren't described. */}
       {page === 1 && items.length > 0 ? (
@@ -124,11 +134,6 @@ async function SongCollection({
           })}
         />
       ) : null}
-      <p className="text-sm text-muted" data-testid="songs-count">
-        {totalCount === 1
-          ? t.countLineOne
-          : fillTemplate(t.countLine, { count: new Intl.NumberFormat(locale).format(totalCount) })}
-      </p>
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((song) => (
           <li key={song.songKey}>
