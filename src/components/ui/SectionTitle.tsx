@@ -9,7 +9,7 @@ import { cn } from '@/utils/cn';
  * font on the pages that import it. So `PageHeader`, which other pages use too, must not
  * import this file.
  */
-const archivo = Archivo({ subsets: ['latin'], axes: ['wdth'] });
+const archivo = Archivo({ subsets: ['latin'], axes: ['wdth'], fallback: ['sans-serif'] });
 
 /**
  * How wide each word is in Archivo, held while the font loads. Without it the Japanese word

@@ -395,7 +395,7 @@ async function MusicCatalog({ locale, dict, searchParams }: CatalogProps) {
         <h2
           id="music-videos"
           className={filter.q ? 'font-light text-2xl tabular-nums tracking-[-0.02em]' : 'sr-only'}
-          data-testid="music-video-count"
+          data-testid="music-videos-heading"
         >
           {filter.q ? videosHeading : dict.music.views.videos}
         </h2>

@@ -252,9 +252,11 @@ for (const lang of ['ja', 'en']) {
 
         const after = await places();
         await word.evaluate((element) => {
-          // What Next shows until then.
-          element.style.fontFamily = '"Archivo Fallback", sans-serif';
+          // What the page shows until then: its own list of fonts without the first.
+          const [, ...rest] = getComputedStyle(element).fontFamily.split(', ');
+          element.style.fontFamily = rest.join(', ');
         });
+        await expect(word).toHaveCSS('font-family', '"Archivo Fallback", sans-serif');
         const before = await places();
         // The word itself changes, but nothing beside it moves more than that.
         for (const [index, value] of after.entries()) {

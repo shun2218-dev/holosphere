@@ -105,7 +105,7 @@ const LINKS: { name: string; from: string; link: string; shows: string }[] = [
     name: 'the music page',
     from: '/ja/lives',
     link: 'a[href="/ja/music"]',
-    shows: testId('music-video-count'),
+    shows: testId('music-videos-heading'),
   },
   {
     name: 'a filter on the music page',
