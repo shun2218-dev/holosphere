@@ -62,8 +62,8 @@ export function BranchPeople({ people, wide = false, labelledBy }: BranchPeopleP
 
 /**
  * A name for a narrow column. It breaks at a space or after 「・」 first. When one piece is
- * wider than the column it breaks inside, but its last two letters stay together, so no line
- * is ever a single letter.
+ * wider than the column it breaks inside, but its first two letters stay together, and
+ * so do its last two, so no line is a single letter.
  */
 function NamePieces({ name }: { name: string }) {
   return name.split(' ').map((word, wordIndex) => (
@@ -73,15 +73,19 @@ function NamePieces({ name }: { name: string }) {
       {word.split(/(?<=・)/).map((piece, index) => {
         const letters = [...piece];
         // The 「・」 isn't a letter, and stays with the two before it.
-        const end = piece.endsWith('・') ? -3 : -2;
+        const end = Math.max(0, letters.length - (piece.endsWith('・') ? 3 : 2));
+        // One letter before the last two would be alone: then nothing breaks.
+        const start = end > 1 ? 2 : 0;
+        const last = end > 1 ? end : 0;
         return (
           <span
             // biome-ignore lint/suspicious/noArrayIndexKey: a name's pieces never move.
             key={index}
             className="inline-block max-w-full decoration-1 underline-offset-4 group-hover:underline"
           >
-            {letters.slice(0, end).join('')}
-            <span className="whitespace-nowrap">{letters.slice(end).join('')}</span>
+            <span className="whitespace-nowrap">{letters.slice(0, start).join('')}</span>
+            {letters.slice(start, last).join('')}
+            <span className="whitespace-nowrap">{letters.slice(last).join('')}</span>
           </span>
         );
       })}
