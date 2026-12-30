@@ -11,6 +11,11 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Changed
+
+- **The pager** no longer shows a dim icon where there is no page to go to: the first page has no "<"
+  and the last page has no ">". Both ends now have three numbers, such as "1 … 98 99 100" (#639).
+
 ## [1.37.0] - 2026-12-30
 
 ### Added
