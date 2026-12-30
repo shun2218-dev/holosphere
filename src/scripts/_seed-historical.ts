@@ -74,7 +74,7 @@ export interface Counts {
   invalid: number;
   /** Streams or failure markers that couldn't be saved. */
   dbFailed: number;
-  /** Gemini 429s with no `retryAfterMs` — i.e. a hard cap (daily quota/billing). */
+  /** Hard caps from Gemini (daily quota/billing), as in `isHardCap`. */
   quotaExhausted: number;
   /** Which of the two that hard cap was, as far as the response body said (#276). */
   hardCapReason: HardCapReason | null;
@@ -136,7 +136,7 @@ function abort(ctx: BackfillContext, reason: string): void {
   );
 }
 
-/** Count a hard-cap Gemini 429, and stop the sweep once there are too many. */
+/** Count a hard-cap Gemini error (402, or 429), and stop the sweep once there are too many. */
 function noteQuota(error: unknown, ctx: BackfillContext): void {
   if (!isQuotaExhausted(error)) return;
   const { counts } = ctx;
@@ -146,7 +146,7 @@ function noteQuota(error: unknown, ctx: BackfillContext): void {
   if (counts.quotaExhausted >= QUOTA_ABORT_THRESHOLD) {
     abort(
       ctx,
-      `${counts.quotaExhausted} hard-cap Gemini 429s — ${describeHardCap(counts.hardCapReason ?? 'unknown')}`,
+      `${counts.quotaExhausted} hard-cap Gemini errors — ${describeHardCap(counts.hardCapReason ?? 'unknown')}`,
     );
   }
 }
@@ -411,7 +411,7 @@ export async function processChannel(
       meta = await extractStreamMetadata(video, videoHostId, roster, geminiOptions);
     } catch (error) {
       counts.geminiFailed += 1;
-      // A 429 with no server-advised delay is a hard cap (daily quota / billing).
+      // A 402, or a 429 with no server-advised delay, is a hard cap (daily quota / billing).
       // Once enough pile up, stop the whole sweep instead of burning the rest.
       noteQuota(error, ctx);
       console.warn(`  ! skip ${video.id}: Gemini extraction failed — ${message(error)}`);
@@ -525,7 +525,7 @@ export interface Limits {
   youtubeFailed: number;
   /** `MAX_GEMINI_FAILED`: videos whose extraction failed. */
   geminiFailed: number;
-  /** `MAX_QUOTA_EXHAUSTED`: hard-cap Gemini 429s, answer checks included. */
+  /** `MAX_QUOTA_EXHAUSTED`: hard-cap Gemini errors, answer checks included. */
   quotaExhausted: number;
   /** `MAX_DB_FAILED`: streams or failure markers that couldn't be saved. */
   dbFailed: number;

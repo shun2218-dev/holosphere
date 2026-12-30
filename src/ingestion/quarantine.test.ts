@@ -49,6 +49,7 @@ describe('isExtractionContentFailure', () => {
   });
 
   it('does not count transport or quota errors — they are environmental', () => {
+    expect(isExtractionContentFailure(new HttpError(402, 'credits gone'))).toBe(false);
     expect(isExtractionContentFailure(new HttpError(429, 'hard cap'))).toBe(false);
     expect(isExtractionContentFailure(new HttpError(429, 'throttle', 30_000))).toBe(false);
     expect(isExtractionContentFailure(new HttpError(500, 'server fault'))).toBe(false);
@@ -59,6 +60,10 @@ describe('isExtractionContentFailure', () => {
 describe('isQuotaExhausted', () => {
   it('flags a 429 with no server-advised delay (daily quota / billing)', () => {
     expect(isQuotaExhausted(new HttpError(429, 'hard cap'))).toBe(true);
+  });
+
+  it('flags a 402: the prepaid credits are gone (#645)', () => {
+    expect(isQuotaExhausted(new HttpError(402, 'payment required'))).toBe(true);
   });
 
   it('does not flag a transient per-minute throttle or other errors', () => {
