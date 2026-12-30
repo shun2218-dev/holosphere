@@ -4,6 +4,8 @@ import { PageSuspense } from '@/components/PageLoading/PageSuspense';
 import { TagTalents } from '@/components/TagTalents/TagTalents';
 import { TagVideos } from '@/components/TagVideos/TagVideos';
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
+import { LIST_PAGE } from '@/components/ui/list-page';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { getStreams, getTalents } from '@/db/queries';
 import { tagFromParam, tagSegment } from '@/domain/tag/tag-url';
 import { buildTagView } from '@/domain/tag/tag-view';
@@ -17,8 +19,6 @@ import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
-import { cn } from '@/utils/cn';
-import { displayTitleClass } from '@/utils/display-title';
 import { fillTemplate } from '@/utils/template';
 
 interface PageProps {
@@ -45,9 +45,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 // Deliberately NO `generateStaticParams`: tags are free vocabulary, so the set
 // is unbounded and changes with every ingest. Rendered on demand; the `use
 // cache` reads below make that cheap.
-
-const MAIN = 'mx-auto w-full max-w-[1280px] flex-1 text-ink';
-const HEAD = 'px-5 pt-5 md:px-10 md:pt-8';
 
 /**
  * `/tags/[tag]` — one tag's view: the streams carrying it and the talents who
@@ -110,7 +107,7 @@ async function TagContent({ params }: PageProps) {
   const [newest] = view.recent;
 
   return (
-    <main className={MAIN}>
+    <main className={LIST_PAGE}>
       <JsonLd
         data={buildBreadcrumbJsonLd(getSiteUrl(), [
           { name: SITE_NAME, path: `/${locale}` },
@@ -119,34 +116,25 @@ async function TagContent({ params }: PageProps) {
         ])}
       />
       {newest ? <Backdrop art={[{ videoId: newest.id, vertical: newest.vertical }]} /> : null}
-      <div className={HEAD}>
-        <Breadcrumb
-          href={`/${locale}/tags`}
-          label={t.backToTags}
-          navLabel={dict.nav.breadcrumb}
-          testId="back-to-tags"
-        />
-        <h1
-          className={cn(
-            'mt-5 font-light text-accent [overflow-wrap:anywhere]',
-            displayTitleClass(tag || dict.tags.title, 'tag'),
-          )}
-        >
-          {tag ? fillTemplate(t.heading, { tag }) : dict.tags.title}
-        </h1>
-        {newest ? (
-          <p className="mt-3 text-[17px] tabular-nums" data-testid="tag-summary">
-            {summary}
-          </p>
-        ) : (
-          <p className="mt-6 pb-16 text-[17px]" data-testid="tag-empty">
-            {t.empty}
-          </p>
-        )}
-      </div>
+      <PageHeader
+        title={tag ? fillTemplate(t.heading, { tag }) : dict.tags.title}
+        back={
+          <Breadcrumb
+            href={`/${locale}/tags`}
+            label={t.backToTags}
+            navLabel={dict.nav.breadcrumb}
+            testId="back-to-tags"
+          />
+        }
+        intro={
+          <span className="tabular-nums" data-testid={newest ? 'tag-summary' : 'tag-empty'}>
+            {newest ? summary : t.empty}
+          </span>
+        }
+      />
 
       {newest ? (
-        <div className="pt-9 pb-12 md:pt-12 md:pb-16">
+        <div className="mt-9 md:mt-12">
           <TagVideos
             videos={view.recent.map((stream) => {
               const [talent, coOwner] = stream.ownerIds.map(refFor);
@@ -162,7 +150,7 @@ async function TagContent({ params }: PageProps) {
             labels={t.videos}
             empty={t.empty}
           />
-          <div className="mx-5 mt-10 border-line border-t pt-8 md:mx-10 md:mt-16 md:pt-12">
+          <div className="mt-10 border-line border-t pt-8 md:mt-16 md:pt-12">
             <TagTalents
               talents={view.talents.map(({ talentId, streamCount }) => ({
                 ...refFor(talentId),

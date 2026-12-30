@@ -3,14 +3,17 @@ import { useEffect } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
 
 import { showLinkPending } from '@/components/LinkPendingRing/show-pending';
-import { TalentViewSwitch } from '@/components/TalentViewSwitch/TalentViewSwitch';
+import { LIST_PAGE } from '@/components/ui/list-page';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { ViewSwitch } from '@/components/ui/ViewSwitch';
+import { TALENT_VIEWS, talentViewHref } from '@/domain/talent/talent-view';
 import ja from '@/i18n/dictionaries/ja.json';
 import { NavProgressBar } from './NavProgress';
 import type { NavPhase } from './nav-progress';
 
 /**
  * The bar is fixed to the top of the window, so each story is a page under it: the
- * view tabs, which stay bright, and the content, which dims while the bar shows
+ * title and the view switch, which stay bright, and the content, which dims while the bar shows
  * (`html[data-nav-pending]`, as `NavProgress` sets it). It stays there, dimmed, until the
  * next page is ready to take its place (#618).
  */
@@ -24,16 +27,25 @@ function PageUnderBar({ phase }: { phase: NavPhase }) {
   return (
     <>
       <NavProgressBar phase={phase} />
-      <main className="mx-auto w-full max-w-[1280px] px-5 pt-6 md:px-10">
-        <div data-nav-keep="">
-          <TalentViewSwitch
-            locale="ja"
-            labels={{ views: ja.talents.views, aria: ja.talents.viewSwitchAria }}
-            active="roster"
-          />
-        </div>
+      <main className={LIST_PAGE}>
+        <PageHeader
+          title={ja.talents.heading}
+          views={
+            <ViewSwitch
+              views={TALENT_VIEWS.map((id) => ({
+                id,
+                label: ja.talents.views[id],
+                href: talentViewHref('ja', id),
+              }))}
+              active="roster"
+              label={ja.talents.viewSwitchAria}
+              testId="talent-view"
+              wide
+            />
+          }
+        />
         <div className="mt-6 grid gap-4" data-testid="page-content">
-          <h1 className="font-light text-[40px] leading-[1.2] tracking-[-0.02em]">星街すいせい</h1>
+          <h2 className="font-light text-[40px] leading-[1.2] tracking-[-0.02em]">星街すいせい</h2>
           <p className="max-w-[60ch] text-muted">
             一緒に出た企画が多いタレントほど、近くに並びます。選ぶと、よく一緒に配信するタレントが周りに並びます。
           </p>
@@ -60,7 +72,7 @@ type Story = StoryObj<typeof meta>;
 
 /**
  * Running (「コラボ」を押した直後): a navigation has taken more than 0.1s. The bar runs
- * along the top, the pressed tab spins, and the page under the tabs dims.
+ * along the top, the pressed link spins, and the page under the title dims.
  */
 export const Running: Story = {
   play: async ({ canvasElement }) => {
@@ -68,12 +80,11 @@ export const Running: Story = {
     showLinkPending(canvas.getByTestId('talent-view-collab'));
     await expect(canvas.getByTestId('nav-progress')).toHaveAttribute('data-state', 'shown');
     await expect(canvas.getByTestId('nav-progress')).toHaveAttribute('aria-hidden', 'true');
-    // The content dims; the tabs don't.
+    // The content dims; the title and the switch don't.
     await waitFor(() =>
       expect(getComputedStyle(canvas.getByTestId('page-content')).opacity).toBe('0.55'),
     );
-    const tabs = canvas.getByTestId('talent-view-switch').parentElement as HTMLElement;
-    await expect(getComputedStyle(tabs).opacity).toBe('1');
+    await expect(getComputedStyle(canvas.getByTestId('page-header')).opacity).toBe('1');
   },
 };
 

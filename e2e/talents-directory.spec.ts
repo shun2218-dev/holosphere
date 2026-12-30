@@ -74,7 +74,7 @@ test.describe('Talents directory', () => {
     await servePictures(page, ALL_OK);
     await page.goto('/en/talents');
 
-    await expect(page.getByRole('heading', { name: 'Talents', level: 1 })).toBeAttached();
+    await expect(page.getByRole('heading', { name: 'Talents', level: 1 })).toBeVisible();
     await expect(page.getByTestId('talent-search-form')).toBeVisible();
     await expect(page.getByTestId('talent-branch-all')).toHaveAttribute('aria-current', 'true');
     await expect(page.getByTestId('talent-directory-note')).toBeVisible();

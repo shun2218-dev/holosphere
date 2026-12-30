@@ -55,6 +55,8 @@ const SECTION = 'mt-[72px] md:mt-[120px]';
  * the nightly job writes (#190). Client components receive only these small, bounded
  * lists, never raw stream rows. The cross-branch matrix moved to the collab view.
  *
+ * The page has the title and the view switch above it (#641). It is 1080px wide, to read.
+ *
  * Lived at `/analytics` until the OOUI restructure; `/analytics` now 308s to
  * `/talents?view=activity` (`docs/OOUI_MODEL.md` §3.1).
  */
@@ -155,10 +157,7 @@ export async function ActivityView({ locale }: { locale: Locale }) {
   return (
     <div className="w-full max-w-[1080px] text-ink" data-testid="activity-view">
       <GradientBackdrop />
-      <h1 className="font-light text-[44px] leading-[1.1] tracking-[-0.04em] md:text-[72px]">
-        {t.title}
-      </h1>
-      <p className="mt-3 text-muted md:mt-4">{intro}</p>
+      <p className="mt-3.5 text-muted md:mt-3">{intro}</p>
 
       <CelebrationCalendar
         className="mt-14 md:mt-20"

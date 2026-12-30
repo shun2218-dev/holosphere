@@ -12,7 +12,7 @@ test.describe('Talents — activity view', () => {
   });
 
   test('renders the activity sections, one column, in order', async ({ page }) => {
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Activity');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Talents');
     for (const id of [
       'celebration-calendar',
       'rising-videos',
@@ -82,7 +82,7 @@ test.describe('Talents — activity view in Japanese (#419)', () => {
     test(`fits the screen at ${width}px, with no English left`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       await page.goto('/ja/talents?view=activity');
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('アクティビティ');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('タレント');
       await expect(page.getByTestId('celebration-calendar')).toBeVisible();
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

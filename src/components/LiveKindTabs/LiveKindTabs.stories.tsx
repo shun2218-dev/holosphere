@@ -66,3 +66,23 @@ export const Empty: Story = {
     await expect(canvas.getByTestId('live-kind-tour')).toHaveTextContent('TOUR 0');
   },
 };
+
+/** Every kind on one row, as wide as a 390px phone's page (#641). */
+export const OneRowOnAPhone: Story = {
+  args: { counts: { solo: 44, group: 23, fes: 8, tour: 4 } },
+  decorators: [
+    (Story) => (
+      <div style={{ width: 350 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  globals: { viewport: { value: 'mobile2' } },
+  play: async ({ canvasElement }) => {
+    const tops = within(canvasElement)
+      .getAllByRole('link')
+      .map((link) => link.getBoundingClientRect().top);
+    await expect(tops).toHaveLength(5);
+    await expect(new Set(tops).size).toBe(1);
+  },
+};

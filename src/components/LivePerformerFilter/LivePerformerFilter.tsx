@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { ClearChoiceLink } from '@/components/ClearChoiceLink/ClearChoiceLink';
 import { LinkPendingRing } from '@/components/LinkPendingRing/LinkPendingRing';
 import { TalentAvatar, type TalentAvatarProps } from '@/components/TalentAvatar/TalentAvatar';
+import { LIST_SEARCH } from '@/components/ui/list-page';
 import { SearchButton } from '@/components/ui/SearchButton';
 import { SearchField } from '@/components/ui/SearchField';
 import { SEARCH_LINE, SEARCH_LINE_HEIGHT } from '@/components/ui/search-line';
@@ -80,7 +81,8 @@ export function LivePerformerFilter({
     return (
       <div
         className={cn(
-          'mt-5 flex items-center gap-3.5 border-accent border-b-2 md:mt-[30px]',
+          'flex items-center gap-3.5 border-accent border-b-2',
+          LIST_SEARCH,
           SEARCH_LINE_HEIGHT,
         )}
         data-testid="live-performer-selected"
@@ -107,7 +109,7 @@ export function LivePerformerFilter({
   const searching = query.trim() !== '';
   const matches = searching ? performers.filter((one) => matchesTalentQuery(one, query)) : [];
   return (
-    <div className="mt-5 md:mt-[30px]">
+    <div className={LIST_SEARCH}>
       <form
         method="GET"
         action={livesPath(locale)}

@@ -22,7 +22,8 @@ const CHIP =
  * The top of `/talents?group=…` (#427): where the unit name on a talent's page
  * leads. The unit's name, how many there are, a way to remove the filter and a way
  * to their whole branch. Replaces the search and the branch tabs while it is on;
- * the cards below are the directory's own.
+ * the cards below are the directory's own. As big as a branch's heading: the page's title
+ * is above it (#641).
  */
 export function TalentGroupHeader({
   heading,
@@ -34,7 +35,7 @@ export function TalentGroupHeader({
   return (
     <div className={className} data-testid="talent-group-header">
       <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
-        <h2 className="break-keep font-light text-[40px] leading-[1.2] tracking-[-0.04em] [overflow-wrap:anywhere] md:text-[56px]">
+        <h2 className="break-keep font-light text-[28px] leading-[1.3] tracking-[-0.03em] [overflow-wrap:anywhere] md:text-4xl">
           {heading}
         </h2>
         {summary ? <p className="text-muted text-sm md:text-[15px]">{summary}</p> : null}

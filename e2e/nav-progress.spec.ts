@@ -150,7 +150,7 @@ test.describe('Feedback while a page loads', () => {
     );
     expect(elapsed).toBeLessThan(200);
 
-    // The tabs stay bright while the page under them dims.
+    // The title and the switch stay bright while the page under them dims.
     await expect(page.locator('main > [data-nav-keep]')).toHaveCSS('opacity', '1');
     await expect(page.locator('main > :not([data-nav-keep])').first()).toHaveCSS('opacity', '0.55');
 
