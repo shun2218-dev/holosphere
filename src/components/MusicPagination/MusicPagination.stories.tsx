@@ -107,6 +107,8 @@ export const LastPage: Story = {
     await expect(canvas.queryByRole('link', { name: 'Next page' })).not.toBeInTheDocument();
     await expect(canvas.queryByText('Next page')).not.toBeInTheDocument();
     await expectOneCaret(canvasElement, 'last');
+    // Three numbers at the end, not two.
+    await expect(canvas.getByTestId('pagination-page-98')).toBeInTheDocument();
     await expect(canvas.getByRole('link', { name: 'Previous page' })).toHaveAttribute(
       'href',
       '/en/music?page=99',
@@ -159,4 +161,12 @@ export const Phone: Story = {
 export const PhoneNarrow: Story = {
   ...Phone,
   globals: { viewport: { value: 'phone320' } },
+};
+
+/** The last page at 320px: three wide numbers and one row. */
+export const PhoneNarrowLast: Story = {
+  args: { ...japanese, page: 100, totalPages: 100 },
+  parameters: { viewport: { options: viewports } },
+  globals: { viewport: { value: 'phone320' } },
+  play: async ({ canvasElement }) => expectOneRow(canvasElement),
 };

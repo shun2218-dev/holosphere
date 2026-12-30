@@ -14,7 +14,7 @@ import { fillTemplate } from '@/utils/template';
  * - Hrefs carry the *current filter* plus the explicit target page (page 1
  *   serializes bare — `musicCatalogHref` owns that rule).
  * - The number window comes from the pure `paginationItems` helper (unit
- *   tested): first/last/±1 around the current page with ellipsis gaps.
+ *   tested): first, last and three around the current page, with ellipsis gaps.
  * - The current page is a non-link with `aria-current="page"`. The first page has
  *   no previous link and the last page no next one, and no gap is left (#639).
  * - The status line says only "Page 2 of 14". The result count is already above
