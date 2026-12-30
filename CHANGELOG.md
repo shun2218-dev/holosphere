@@ -30,7 +30,7 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 ### Fixed
 
 - **When the Gemini prepaid credits run out**, the ingest, the backfill and the repair scripts say so
-  again and stop early. Google now answers with HTTP 402 instead of 429, which they didn't know (#645).
+  again, and all but the ingest stop early. Google now answers with HTTP 402 instead of 429, which they didn't know (#645).
 - **`repair-phantom-mates.ts`** also keeps everyone when a line of only that video, such as "Starring:",
   "Talents:", "Performers:" or "Line up", is anywhere in the description, and keeps someone whose own
   video from the same time names the host or shows the same event. It leaves alone a video whose saved

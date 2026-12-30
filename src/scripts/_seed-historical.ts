@@ -100,12 +100,12 @@ export function newCounts(): Counts {
 }
 
 /**
- * After this many hard-cap Gemini 429s we conclude the run cannot continue (the
+ * After this many hard-cap Gemini errors we conclude the run cannot continue (the
  * per-day quota is gone, or the credits are — see `describeHardCap`) and abort
  * the whole sweep rather than churning every remaining video through it.
- * Set high enough to ride out a transient burst of hard-cap 429s (which can show
+ * Set high enough to ride out a transient burst of hard caps (which can show
  * up under load even with quota left) and only stop on genuine exhaustion — each
- * hard-cap 429 fails fast (non-retryable), so a higher bar costs little.
+ * one fails fast (non-retryable), so a higher bar costs little.
  */
 export const QUOTA_ABORT_THRESHOLD = 30;
 
