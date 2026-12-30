@@ -67,7 +67,7 @@ describe('<BranchMatrix />', () => {
   it('is a table of numbers with the branches on both sides', () => {
     render(<BranchMatrix matrixByYear={matrixOf(STREAMS)} labels={labels} locale="ja" />);
     const [head, ...rows] = screen.getAllByRole('row');
-    expect(cellsOf(head)).toEqual(['支部', 'JP', 'EN', 'ID']);
+    expect(cellsOf(head)).toEqual(['ブランチ', 'JP', 'EN', 'ID']);
     expect(rows.map(cellsOf)).toEqual([
       ['JP', '1', '2', '0'],
       ['EN', '2', '0', '1'],
@@ -186,7 +186,7 @@ describe('<BranchMatrix />', () => {
   it('still shows a matrix that was stored while DEV_IS was a branch', () => {
     render(<BranchMatrix matrixByYear={STORED_BEFORE_MERGE} labels={labels} locale="ja" />);
     const [head, ...rows] = screen.getAllByRole('row');
-    expect(cellsOf(head)).toEqual(['支部', ...OLD_BRANCHES]);
+    expect(cellsOf(head)).toEqual(['ブランチ', ...OLD_BRANCHES]);
     expect(rows.map(cellsOf)).toEqual(
       OLD_BRANCHES.map((branch, row) => [branch, ...OLD_COUNTS[row].map(String)]),
     );
