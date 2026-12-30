@@ -30,7 +30,8 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   headings on `/talents` lead here. It no longer reads every stream.
 - **Japanese words** (#655): 「楽曲」 is now 「歌」, in the titles, the menu and the page descriptions. Four
   headings are shorter: 「開催予定」 and 「開催済み」 over lives, 「誕生日・記念日」 on the activity
-  page, and 「次の記念日」 on a talent's page.
+  page, and 「次の記念日」 on a talent's page. In search results, the page of songs is
+  「ホロライブの歌」 (#658).
 - **The titles of the main sections** are English on the Japanese site too, in a new wide typeface with
   the Japanese word small beside them: 「Music 歌」, 「Talents タレント」, 「Lives ライブ」 and
   「Tags タグ」. The menu's four main links say the same, and the links in the header and the footer are English. The count
