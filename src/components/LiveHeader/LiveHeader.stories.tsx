@@ -112,13 +112,6 @@ export const TodayOnAPhone: Story = {
   },
   globals: { viewport: { value: 'mobile1' } },
   play: async ({ canvasElement }) => {
-    // On a line of its own, it starts where the date does.
-    const mark = within(canvasElement).getByText('Today');
-    const fact = mark.parentElement as HTMLElement;
-    await expect(mark.getBoundingClientRect().left).toBeCloseTo(
-      fact.getBoundingClientRect().left,
-      0,
-    );
     const root = canvasElement.ownerDocument.documentElement;
     await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
   },

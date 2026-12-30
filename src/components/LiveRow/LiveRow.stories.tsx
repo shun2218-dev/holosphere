@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
-import { LiveRow } from './LiveRow';
+import { LiveRow, TodayMark } from './LiveRow';
 
 const live = {
   slug: '6th-fes',
@@ -72,6 +72,24 @@ export const TodayOnAPhone: Story = {
   play: async ({ canvasElement }) => {
     const row = within(canvasElement).getByRole('article');
     await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+  },
+};
+
+/** No room for the mark after the date: on its own line, it starts where the date does. */
+export const MarkOnItsOwnLine: Story = {
+  render: () => (
+    <li className="w-20">
+      {/* As wide in any font. */}
+      <span className="inline-block w-[70px]">03.08</span>
+      <TodayMark>本日開催</TodayMark>
+    </li>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const date = canvas.getByText('03.08').getBoundingClientRect();
+    const mark = canvas.getByText('本日開催').getBoundingClientRect();
+    await expect(mark.top).toBeGreaterThanOrEqual(date.bottom - 1);
+    await expect(mark.left).toBeCloseTo(date.left, 0);
   },
 };
 
