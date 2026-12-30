@@ -11,6 +11,13 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Changed
+
+- **A branch's page** is new (#651): its groups with the year each one started and its active members,
+  the next three lives, the newest songs, the birthdays and anniversaries of the next 30 days, who
+  graduated, and the branch's totals. JP, EN and ID are linked from the title's row, and the branch
+  headings on `/talents` lead here. It no longer reads every stream.
+
 ### Fixed
 
 - **`repair-phantom-mates.ts --apply`** also refuses a plan when a video's length changed since the

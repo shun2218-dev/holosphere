@@ -757,18 +757,45 @@
   },
   "branch": {
     "intro": "Everyone in {branch}, in roster order, and how much the branch has streamed.",
-    "membersHeading": "Active talents",
-    "membersSub": "In roster order — this is not a ranking.",
     "membersAria": "Talents in {branch}",
-    "endedSub": "People who graduated or ended their streaming activities. They aren't in the member count.",
-    "endedAria": "People in {branch} who graduated or ended their activities",
-    "activityHeading": "Branch activity",
-    "statStreams": "Streams",
-    "statAirtime": "Total airtime",
     "airtimeNote": "Includes covers, music videos and Shorts.",
-    "statMembers": "Active members",
     "empty": "No talents are listed in this branch yet.",
-    "backToTalents": "Back to talents"
+    "backToTalents": "Back to talents",
+    "switchAria": "Branches",
+    "toc": {
+      "aria": "On this page",
+      "lives": "Lives",
+      "songs": "Songs",
+      "celebrations": "Anniversaries"
+    },
+    "groups": {
+      "heading": "Groups",
+      "note": "Debut year and active members."
+    },
+    "lives": {
+      "heading": "Lives",
+      "note": "Confirmed lives, soonest first.",
+      "cast": "From {branch}: {names}",
+      "all": "See all lives"
+    },
+    "songs": {
+      "heading": "Songs",
+      "note": "Recent covers and original songs, newest first.",
+      "allOne": "See the {branch} song video",
+      "allOther": "See all {count} {branch} song videos"
+    },
+    "celebrations": {
+      "heading": "Birthdays & anniversaries",
+      "note": "In the next 30 days.",
+      "birthday": "Birthday"
+    },
+    "totals": {
+      "aria": "Branch totals",
+      "streams": "Streams and videos",
+      "streamsOne": "1",
+      "streamsOther": "{count}",
+      "airtime": "Airtime"
+    }
   },
   "songs": {
     "title": "Songs",

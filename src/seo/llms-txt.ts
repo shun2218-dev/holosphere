@@ -61,7 +61,7 @@ ${link('Activity', '/talents?view=activity', 'what is happening across hololive 
 ${link('Collab map', '/talents?view=collab', 'who streams with whom.')}
 ${link('Lives', '/lives', 'solo lives, fes., group lives and tours, past and announced, kept by hand from official pages and reports; not every live is listed. Each has a page with its performers and, when confirmed, its setlist.')}
 ${link('Tags', '/tags', 'games and other stream tags.')}
-${BRANCHES.map((branch) => link(`hololive ${BRANCH_LABELS[branch]}`, `/branches/${BRANCH_PARAM[branch]}`, "one branch's members.")).join('\n')}
+${BRANCHES.map((branch) => link(`hololive ${BRANCH_LABELS[branch]}`, `/branches/${BRANCH_PARAM[branch]}`, "one branch's groups and members, next lives and newest songs.")).join('\n')}
 
 ## Optional
 

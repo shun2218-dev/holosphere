@@ -138,8 +138,9 @@ test.describe('Each page’s head (#440)', () => {
       numberOfItems: number;
     };
     await page.goto('/en/branches/jp');
-    const stat = await page.getByTestId('branch-stat-members').textContent();
-    expect(list.numberOfItems).toBe(Number(stat?.replace(/\D/g, '')));
+    await expect(page.getByTestId('branch-summary')).toContainText(
+      `${list.numberOfItems} active talents`,
+    );
   });
 });
 

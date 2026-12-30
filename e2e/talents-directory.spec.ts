@@ -246,8 +246,15 @@ test.describe('Talents directory: graduated or no longer active', () => {
   async function checkedSections(page: Page, lang: Lang, filter: string) {
     const sections = await page.locator('main section').evaluateAll((all) =>
       all.map((section) => ({
-        heading: section.querySelector('h2')?.firstChild?.textContent ?? '',
-        count: Number(section.querySelector('h2 span')?.textContent?.match(/\d+/)?.[0]),
+        // A branch's heading is a link (#651).
+        heading:
+          (section.querySelector('h2 > a') ?? section.querySelector('h2'))?.firstChild
+            ?.textContent ?? '',
+        count: Number(
+          section
+            .querySelector('[data-testid="talent-section-count"]')
+            ?.textContent?.match(/\d+/)?.[0],
+        ),
         ids: [...section.querySelectorAll<HTMLElement>('[data-testid^="talent-card-"]')].map(
           (card) => card.dataset.testid?.replace('talent-card-', '') ?? '',
         ),
@@ -274,7 +281,7 @@ test.describe('Talents directory: graduated or no longer active', () => {
     // Every heading, its number and every card.
     const parts = page
       .locator('main section')
-      .locator('h2, h2 span, [data-testid^="talent-card-"]');
+      .locator('h2, [data-testid="talent-section-count"], [data-testid^="talent-card-"]');
     await expect(parts.filter({ visible: true })).toHaveCount(sections.length * 2 + shown.length);
     // To Playwright, something see-through is visible.
     await expect

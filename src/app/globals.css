@@ -482,6 +482,11 @@ html[data-menu-open] body {
   visibility: hidden;
 }
 
+/* Over a square アバター, such as on a branch's page (#651). The ring stays round. */
+.link-pending-avatar-square {
+  border-radius: 0;
+}
+
 .link-pending-avatar::after {
   position: absolute;
   inset: 30%;

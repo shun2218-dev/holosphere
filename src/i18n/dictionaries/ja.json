@@ -757,18 +757,45 @@
   },
   "branch": {
     "intro": "{branch} に所属するタレントと、ブランチ全体の配信量。",
-    "membersHeading": "活動中のタレント",
-    "membersSub": "期とデビューの順に並べています。順位ではありません。",
     "membersAria": "{branch} 所属のタレント",
-    "endedSub": "卒業した人と、配信活動を終えた人。人数には含めていません。",
-    "endedAria": "{branch} を卒業した人と、配信活動を終えた人",
-    "activityHeading": "ブランチの活動",
-    "statStreams": "配信・動画の数",
-    "statAirtime": "配信時間の合計",
     "airtimeNote": "歌ってみたや MV、Shorts も含みます。",
-    "statMembers": "活動中の人数",
     "empty": "このブランチに登録されているタレントはまだいません。",
-    "backToTalents": "タレント一覧に戻る"
+    "backToTalents": "タレント一覧に戻る",
+    "switchAria": "ブランチ",
+    "toc": {
+      "aria": "このページの目次",
+      "lives": "ライブ",
+      "songs": "歌",
+      "celebrations": "記念日"
+    },
+    "groups": {
+      "heading": "グループ",
+      "note": "デビューした年と、活動中のメンバー。"
+    },
+    "lives": {
+      "heading": "ライブ",
+      "note": "開催が決まっているライブ。日付の近い順。",
+      "cast": "{branch} の出演者：{names}",
+      "all": "ライブの一覧を見る"
+    },
+    "songs": {
+      "heading": "歌",
+      "note": "最近公開された歌ってみたとオリジナル曲。新しい順。",
+      "allOne": "{branch} の歌の動画を見る",
+      "allOther": "{branch} の歌の動画を{count}本すべて見る"
+    },
+    "celebrations": {
+      "heading": "誕生日・記念日",
+      "note": "30日以内に迎えるもの。",
+      "birthday": "誕生日"
+    },
+    "totals": {
+      "aria": "ブランチ全体の合計",
+      "streams": "配信・動画",
+      "streamsOne": "1本",
+      "streamsOther": "{count}本",
+      "airtime": "配信時間"
+    }
   },
   "songs": {
     "title": "曲の一覧",

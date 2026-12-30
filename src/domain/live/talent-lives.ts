@@ -1,4 +1,4 @@
-import { type Live, type LocalizedText, livePhase } from './live';
+import { everyoneIn, type Live, type LocalizedText, livePhase } from './live';
 import { type LiveDays, onTheirDays } from './live-calendar';
 
 /** A live as a list shows it: all of it, or only one talent's part of a tour. */
@@ -13,6 +13,12 @@ export interface ListedLive {
 /** A live as one talent's page lists it (#505). */
 export interface TalentLive extends ListedLive {
   isGuest: boolean;
+}
+
+/** A live as a branch's page lists it (#651). */
+export interface BranchLive extends ListedLive {
+  /** The branch's own performers and guests, in the live's order. */
+  talentIds: string[];
 }
 
 export interface LiveYear {
@@ -34,6 +40,29 @@ export function buildTalentLives(
     lives.flatMap((live) => toTalentLive(live, talentId) ?? []),
     today,
   );
+}
+
+/**
+ * The lives to come with someone from a branch in them, soonest first. Of a tour, only the
+ * stops that aren't over and that they join count: for its dates, its place in the list and
+ * who is in it.
+ */
+export function buildBranchLives(
+  lives: readonly Live[],
+  isInBranch: (talentId: string) => boolean,
+  today: string,
+): BranchLive[] {
+  const theirs = lives.flatMap((live) => {
+    const left = live.stops?.filter((stop) => livePhase(stop, today) !== 'past');
+    const talentIds = everyoneIn(live).filter(
+      (one): one is string =>
+        typeof one === 'string' &&
+        isInBranch(one) &&
+        (!left || onTheirDays(live, one).stops?.some((stop) => left.includes(stop)) === true),
+    );
+    return talentIds.length === 0 ? [] : [{ ...onDaysOf(live, talentIds, left), talentIds }];
+  });
+  return splitByPhase(theirs, today).upcoming;
 }
 
 /**
@@ -83,10 +112,15 @@ function splitByPhase<T extends ListedLive>(
 function toTalentLive(live: Live, talentId: string): TalentLive | null {
   const isGuest = live.guests.includes(talentId);
   if (!isGuest && !live.performers.includes(talentId)) return null;
-  const stops = onTheirDays(live, talentId).stops ?? [];
-  const isPart = stops.length > 0 && stops.length < (live.stops?.length ?? 0);
-  if (!isPart) return { ...wholeLive(live), isGuest };
-  return { live, isGuest, days: stops.map(daysOnly), cities: stops.map(({ city }) => city) };
+  return { ...onDaysOf(live, [talentId]), isGuest };
+}
+
+/** The whole live, or the stops among these that any of them joined, when not all of it. */
+function onDaysOf(live: Live, talentIds: readonly string[], among = live.stops ?? []): ListedLive {
+  const joined = new Set(talentIds.flatMap((id) => onTheirDays(live, id).stops ?? []));
+  const stops = among.filter((stop) => joined.has(stop));
+  if (stops.length === 0 || stops.length === live.stops?.length) return wholeLive(live);
+  return { live, days: stops.map(daysOnly), cities: stops.map(({ city }) => city) };
 }
 
 const daysOnly = ({ startDate, endDate }: LiveDays): LiveDays => ({ startDate, endDate });
