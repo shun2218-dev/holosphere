@@ -19,6 +19,7 @@ const plex = IBM_Plex_Sans_JP({
   variable: '--font-plex',
   weight: ['300', '400', '500'],
   subsets: ['latin'],
+  preload: false,
 });
 
 // On <html>, like the layout, so anything rendered outside the story gets them too.
