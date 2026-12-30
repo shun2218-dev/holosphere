@@ -24,13 +24,28 @@ test.describe('Branch view', () => {
   }) => {
     await page.goto('/ja/branches/jp');
     for (const branch of ['EN', 'ID', 'JP']) {
-      await page.getByTestId(`branch-switch-${branch}`).click();
-      await expect(page).toHaveURL(new RegExp(`/ja/branches/${branch.toLowerCase()}$`));
+      // Next keeps the page before this one in the document, hidden.
+      await page.getByTestId(`branch-switch-${branch}`).filter({ visible: true }).click();
+      await expect(page).toHaveURL(new RegExp(`/ja/branches/${branch.toLowerCase()}(#|$)`));
       await expect(
         page.getByRole('heading', { level: 1, name: `hololive ${branch}` }),
       ).toBeVisible();
-      const current = page.getByTestId('branch-switch').locator('[aria-current="page"]');
+      const current = page
+        .getByTestId('branch-switch')
+        .filter({ visible: true })
+        .locator('[aria-current="page"]');
       await expect(current).toHaveText([branch]);
+      // Both pages have a section with this ID: the link goes to the one people see.
+      const lives = page.locator('#lives');
+      await expect(page.getByTestId('branch-totals').filter({ visible: true })).toBeVisible();
+      if ((await lives.filter({ visible: true }).count()) === 0) continue;
+      await page
+        .getByTestId('branch-toc')
+        .filter({ visible: true })
+        .locator('a[href="#lives"]')
+        .click();
+      await expect(lives.filter({ visible: true })).toBeInViewport();
+      await page.evaluate(() => window.scrollTo(0, 0));
     }
   });
 
