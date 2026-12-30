@@ -126,9 +126,14 @@ export interface OverlapSign {
   ofOther?: true;
 }
 
-/** What is known of the video of the host. What we saved and what YouTube says both count. */
-export interface HostVideo extends Pick<SavedStream, 'id' | 'hostId'> {
-  times: ReadonlyArray<Pick<OwnVideo, 'startedAt' | 'durationMin'>>;
+/**
+ * What is known of the video of the host. Its text can be both what we saved and what
+ * YouTube says. Its times are the saved ones, which `--apply` reads again: the preview leaves
+ * out every video where YouTube says something else.
+ */
+export interface HostVideo
+  extends Pick<SavedStream, 'id' | 'hostId'>,
+    Pick<OwnVideo, 'startedAt' | 'durationMin'> {
   titles: readonly string[];
   descriptions: ReadonlyArray<string | null>;
 }
@@ -141,7 +146,8 @@ export const asHostVideo = (
 ): HostVideo => ({
   id: stream.id,
   hostId: stream.hostId,
-  times: [{ startedAt: stream.startedAt, durationMin: stream.durationMin ?? null }],
+  startedAt: stream.startedAt,
+  durationMin: stream.durationMin ?? null,
   titles: [stream.title],
   descriptions: [stream.description],
 });
@@ -162,14 +168,12 @@ export function overlapSign(
   const host = roster.find(({ id }) => id === video.hostId);
   if (!host) return null;
   const theirs = ownVideos.filter(({ id, hostId }) => hostId === mate.id && id !== video.id);
-  const signs = theirs.flatMap((own) =>
-    video.times.flatMap((time): OverlapSign[] => {
-      const when = timingOf(time, own);
-      if (!when) return [];
-      const found = evidence(video, host, own, when.timing, theirs);
-      return (found.length > 0 ? found : [{ reason: null }]).map((e) => ({ ...e, own, ...when }));
-    }),
-  );
+  const signs = theirs.flatMap((own): OverlapSign[] => {
+    const when = timingOf(video, own);
+    if (!when) return [];
+    const found = evidence(video, host, own, when.timing, theirs);
+    return (found.length > 0 ? found : [{ reason: null }]).map((e) => ({ ...e, own, ...when }));
+  });
   const best = signs.sort((a, b) => rank(a) - rank(b) || b.minutes - a.minutes)[0];
   // One that was only near and is about something else says nothing at all.
   return best && (best.reason !== null || best.timing !== 'near') ? best : null;

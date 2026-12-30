@@ -130,6 +130,12 @@ describe('the samples', () => {
     const sample = keys(openSample(ENTRIES, 100, 'a'));
     expect(sample).toHaveLength(100);
     expect(keys(openSample([...ENTRIES].reverse(), 100, 'a'))).toEqual(sample);
+    // Any part of the list can be drawn, also two next to each other, and in any order.
+    const place = keys(all.toSorted((a, b) => (a.stream.id < b.stream.id ? -1 : 1)));
+    const places = sample.map((key) => place.indexOf(key));
+    expect(places).not.toEqual(places.toSorted((a, b) => a - b));
+    // The first rows are the smaller sample, so a half-finished table is still random.
+    expect(keys(openSample(ENTRIES, 30, 'a'))).toEqual(sample.slice(0, 30));
     // Not just the other random sample again.
     expect(sample).not.toEqual(
       keys(
@@ -166,7 +172,7 @@ describe('parseLabels', () => {
 
   it.each([
     ['another file', 'KEY=secret', 'no column "sample"'],
-    ['nothing in it', HEADER, 'no entries'],
+    ['nothing at all', '', 'no column "sample"'],
     ['an unknown label', `${HEADER}\n${row(1, 'secret')}`, 'Line 2 .* unknown label'],
     ['no address', `${HEADER}\nrandom\treal\tsecret\t${SANA}\t\t`, 'Line 2 .* no address'],
     ['no talent', `${HEADER}\n${row(1, 'real', { mate: '' })}`, 'no talent'],
@@ -176,6 +182,15 @@ describe('parseLabels', () => {
     expect(() => parseLabels(text)).toThrow(new RegExp(message));
     expect(() => parseLabels(text)).toThrow(/^(?!.*secret).*$/);
   });
+});
+
+it('takes a table with only its header for an empty sample', () => {
+  const empty = parseLabels(sampleTable('overlap', [], ROSTER, WINDOW));
+  expect(empty).toEqual([]);
+  const plan = { window: WINDOW, decisions: [] };
+  expect(scoreReport(scorePlan(plan, mergeLabels([empty])))).toEqual(['見本に1件も入っていない']);
+  const labels = mergeLabels([empty, table(row(1, 'real'))]);
+  expect(scorePlan(plan, labels).samples.map(({ sample }) => sample)).toEqual(['random']);
 });
 
 describe('mergeLabels', () => {
@@ -213,14 +228,18 @@ describe('mergeLabels', () => {
 
 describe('upperBound', () => {
   it.each([
-    [0, 30, 0.095],
-    [0, 100, 0.0295],
-    [1, 10, 0.3942],
-    [5, 50, 0.1991],
+    [0, 30, 0.095034],
+    [0, 100, 0.029513],
+    [1, 10, 0.394163],
+    [5, 50, 0.198833],
     [3, 3, 1],
+    // Where the chance of nothing lost is far below the smallest number there is.
+    [1000, 2000, 0.518631],
+    [1, 2000, 0.00237],
+    [1990, 2000, 0.997285],
     [0, 0, 1],
   ])('is right for %i of %i', (lost, n, expected) => {
-    expect(upperBound(lost, n)).toBeCloseTo(expected, 3);
+    expect(upperBound(lost, n)).toBeCloseTo(expected, 4);
   });
 });
 
@@ -273,14 +292,14 @@ describe('scorePlan', () => {
         },
         wrong: { total: 3, removed: 2, left: 1 },
         before: { wrong: 3, entries: 8 },
-        after: { wrong: 1, entries: 4, missing: 1 },
+        after: { wrong: 1, entries: 5, missing: 1 },
       },
     ]);
     const text = report(score);
     expect(text).toContain('「unclear」で、計画が外すもの: 1件');
-    expect(text).toContain('本当のコラボを消す割合: 1/2 = 50.0%（n=2、95%の上限 97.5%）');
+    expect(text).toContain('本当のコラボを消す割合: 1/2 = 50.0%（参考');
     expect(text).toContain(
-      '直す前 37.5%（3/8） → 直したあと 25.0%（1/4）。不完全: 1件が計画になく',
+      '直す前 37.5%（3/8） → 直したあと 20.0%（1/5）。計画にない1件は、変わらない',
     );
   });
 
@@ -304,7 +323,7 @@ describe('scorePlan', () => {
 
   it('takes the rate before from every labelled row, also those not in the plan', () => {
     const score = scorePlan(planOf('gemini-names-them'), table(row(1, 'real'), row(20, 'wrong')));
-    expect(report(score)).toContain('直す前 50.0%（1/2） → 直したあと 0.0%（0/1）。不完全');
+    expect(report(score)).toContain('直す前 50.0%（1/2） → 直したあと 50.0%（1/2）。計画にない1件');
   });
 
   it('never pools the samples, and gives no rate for the overlap one', () => {
@@ -322,9 +341,9 @@ describe('scorePlan', () => {
       ['overlap', 1, 1],
     ]);
     const [, open, random, overlap] = report(score).split('■');
-    expect(open).toContain('1/2 = 50.0%');
+    expect(open).toContain('1/2 = 50.0%（n=2、95%の上限 97.5%）');
     expect(open).not.toContain('誤りの割合');
-    expect(random).toContain('0/1 = 0.0%（n=1、95%の上限 95.0%）');
+    expect(random).toContain('0/1 = 0.0%（参考。上限は open');
     expect(overlap).toContain('割合を出さない');
     expect(overlap).not.toContain('%');
   });
@@ -333,7 +352,9 @@ describe('scorePlan', () => {
     const scoreOf = (n: number) => {
       const all = Array.from({ length: n }, (_, i) => i + 1);
       const reasons = all.map((): Reason => 'gemini-names-them');
-      return report(scorePlan(planOf(...reasons), table(...all.map((i) => row(i, 'real')))));
+      return report(
+        scorePlan(planOf(...reasons), table(...all.map((i) => row(i, 'real', { sample: 'open' })))),
+      );
     };
     expect(scoreOf(29)).toContain('証拠として足りない');
     expect(scoreOf(30)).toContain('0/30 = 0.0%（n=30、95%の上限 9.5%）');

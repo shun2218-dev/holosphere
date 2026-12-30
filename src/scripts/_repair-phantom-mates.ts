@@ -124,6 +124,10 @@ export const REASONS = {
   'youtube-failed': { outcome: 'unclear', text: 'YouTube から動画の情報を取れなかった' },
   'other-channel': { outcome: 'unclear', text: '投稿したチャンネルが、登録された配信者と違う' },
   'not-finished': { outcome: 'unclear', text: '動画の長さが分からない' },
+  'times-differ': {
+    outcome: 'unclear',
+    text: '保存した開始時刻か長さが、YouTube の今の値と違う（どちらかにない、も含む）',
+  },
   'too-few-to-compare': {
     outcome: 'unclear',
     text: '名前が説明文にあるが、比べられる動画が少なく、定型文か分からない',

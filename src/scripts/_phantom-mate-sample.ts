@@ -3,6 +3,8 @@
  * person labelled: which entries to look at, the files for it, and the score of a plan. An
  * entry is one stored generation-mate on one video. No I/O here.
  */
+import { createHash } from 'node:crypto';
+
 import {
   asHostVideo,
   type OverlapSign,
@@ -87,15 +89,22 @@ export function randomSample(entries: readonly Entry[], size: number, seed: stri
 
 /**
  * Sample (c): only from those whom the database leaves open. Only they can be removed, so
- * this one shows best how many real collabs a preview would lose. Its own seed keeps it
- * independent of sample (b).
+ * this one shows best how many real collabs a preview would lose. It is a simple random
+ * sample, without shares for hosts and months, because `upperBound` is only right for that.
+ * It is in a random order too, so also the first rows alone are such a sample.
  */
 export const openSample = (entries: readonly Entry[], size: number, seed: string): Entry[] =>
-  randomSample(
-    entries.filter(({ open }) => open),
-    size,
-    `${seed}|open`,
-  );
+  entries
+    .filter(({ open }) => open)
+    .map((entry) => ({
+      entry,
+      key: createHash('sha256')
+        .update(JSON.stringify([seed, 'open', entry.stream.id, entry.mate.id]))
+        .digest('hex'),
+    }))
+    .sort((a, b) => (a.key < b.key ? -1 : 1))
+    .slice(0, size)
+    .map(({ entry }) => entry);
 
 // ---- The files to label --------------------------------------------------------------
 
@@ -110,8 +119,9 @@ const cell = (text: string): string => {
 
 /**
  * A table with an empty `label` column. Only sample (a) says why an entry is in it, or what
- * the title rule does: whoever labels the random ones shouldn't know what the tool thinks. There is no column with only
- * the video id, because some start with "-" and a spreadsheet would change them.
+ * the title rule does: whoever labels the random ones shouldn't know what the tool thinks.
+ * There is no column with only the video id, because some start with "-" and a spreadsheet
+ * would change them.
  */
 export function sampleTable(
   kind: SampleKind,
@@ -199,7 +209,10 @@ const LABELS: readonly string[] = ['real', 'wrong', 'unclear'] satisfies Label[]
 const isSample = (text: string | undefined): text is SampleKind =>
   text === 'overlap' || text === 'random' || text === 'open';
 
-/** Reads a labelled table back. Errors have the line's number, and never its text. */
+/**
+ * Reads a labelled table back. Errors have the line's number, and never its text. A table
+ * with only its header is fine: a sample can be empty.
+ */
 export function parseLabels(text: string): LabelledEntry[] {
   const cellsOf = (line: string): string[] =>
     line.split('\t').map((value) => value.trim().replace(/^"(.*)"$/, '$1'));
@@ -250,7 +263,6 @@ export function parseLabels(text: string): LabelledEntry[] {
       },
     ];
   });
-  if (entries.length === 0) throw new Error('The labelled file has no entries.');
   return entries;
 }
 
@@ -302,6 +314,7 @@ const STAGE_OF = {
   'youtube-failed': 'unavailable',
   'other-channel': 'unavailable',
   'not-finished': 'unavailable',
+  'times-differ': 'unavailable',
   'too-few-to-compare': 'rules',
   'block-heading-changes': 'rules',
   'block-not-links': 'rules',
@@ -321,20 +334,22 @@ export const MIN_TESTED = 30;
  */
 export function upperBound(lost: number, n: number): number {
   if (n === 0 || lost >= n) return 1;
-  /** The chance of at most `lost` at this rate. */
-  const chance = (rate: number): number => {
-    let term = (1 - rate) ** n;
+  /** The logarithm of the chance of at most `lost`. The chance itself can be too small. */
+  const logChance = (rate: number): number => {
+    const odds = Math.log(rate) - Math.log1p(-rate);
+    let term = n * Math.log1p(-rate);
     let sum = term;
     for (let k = 1; k <= lost; k += 1) {
-      term *= ((n - k + 1) / k) * (rate / (1 - rate));
-      sum += term;
+      term += Math.log((n - k + 1) / k) + odds;
+      const larger = Math.max(sum, term);
+      sum = larger + Math.log1p(Math.exp(Math.min(sum, term) - larger));
     }
     return sum;
   };
   let [low, high] = [lost / n, 1];
   for (let i = 0; i < 60; i += 1) {
     const middle = (low + high) / 2;
-    if (chance(middle) > 0.05) low = middle;
+    if (logChance(middle) > Math.log(0.05)) low = middle;
     else high = middle;
   }
   return high;
@@ -352,7 +367,7 @@ export interface SampleScore {
   wrong: { total: number; removed: number; left: number };
   /** Only for `random`: the share of wrong entries among all real and wrong ones. */
   before: { wrong: number; entries: number };
-  /** The same for what the plan leaves. Without those that aren't in the plan. */
+  /** The same after the plan. The `missing` ones aren't in it, so it leaves them too. */
   after: { wrong: number; entries: number; missing: number };
 }
 
@@ -401,8 +416,8 @@ export function scorePlan(
       wrong: { total: wrong.length, removed: removed(wrong), left: wrong.length - removed(wrong) },
       before: { wrong: by(mine, 'wrong').length, entries: known },
       after: {
-        wrong: wrong.length - removed(wrong),
-        entries: real.length + wrong.length - removed(real) - removed(wrong),
+        wrong: by(mine, 'wrong').length - removed(wrong),
+        entries: known - removed(real) - removed(wrong),
         missing: known - real.length - wrong.length,
       },
     };
@@ -435,15 +450,15 @@ const SAMPLE_TEXT: Readonly<Record<SampleKind, string>> = {
 };
 
 /** The rate of real collabs lost, with how little or much it proves. */
-function lossLine({ rulesLost, stages }: SampleScore['real']): string {
+function lossLine(sample: SampleKind, { rulesLost, stages }: SampleScore['real']): string {
   const n = stages.rules;
   if (n === 0) return '本当のコラボを消す割合: 調べられた本当のコラボがなく、何も言えない';
+  const rate = `本当のコラボを消す割合: ${rulesLost}/${n} = ${percent(rulesLost / n)}`;
+  // Sample (b) is spread over hosts and months, and the bound isn't right for that.
+  if (sample !== 'open') return `${rate}（参考。上限は open の見本でだけ計算する）`;
   const enough =
     n < MIN_TESTED ? `。証拠として足りない（${MIN_TESTED}件以上が必要、今は${n}件）` : '';
-  return (
-    `本当のコラボを消す割合: ${rulesLost}/${n} = ${percent(rulesLost / n)}` +
-    `（n=${n}、95%の上限 ${percent(upperBound(rulesLost, n))}）${enough}`
-  );
+  return `${rate}（n=${n}、95%の上限 ${percent(upperBound(rulesLost, n))}）${enough}`;
 }
 
 function sampleReport(score: SampleScore): string[] {
@@ -457,7 +472,7 @@ function sampleReport(score: SampleScore): string[] {
     // Chosen by the very signal that keeps them, so a rate would say nothing.
     sample === 'overlap'
       ? `本当のコラボを消す件数: ${real.lost}件（この見本からは割合を出さない）`
-      : lossLine(real),
+      : lossLine(sample, real),
     `本当のコラボ（計画にあるもの）: ${real.total}件`,
     `  説明文の規則か Gemini まで進んだ: ${stages.rules}件（うち消す ${real.rulesLost}件）`,
     `  題名に本人の名前があって残る: ${stages['title-name']}件`,
@@ -479,11 +494,11 @@ function sampleReport(score: SampleScore): string[] {
   return [
     ...lines,
     `誤りの割合: 直す前 ${share(before)} → 直したあと ${share(after)}` +
-      (after.missing > 0 ? `。不完全: ${after.missing}件が計画になく、数えていない` : ''),
+      (after.missing > 0 ? `。計画にない${after.missing}件は、変わらないものとして数えた` : ''),
   ];
 }
 
 export const scoreReport = ({ samples, warnings }: Score): string[] => [
   ...warnings.map((text) => `※※ 注意: ${text}`),
-  ...samples.flatMap(sampleReport),
+  ...(samples.length === 0 ? ['見本に1件も入っていない'] : samples.flatMap(sampleReport)),
 ];

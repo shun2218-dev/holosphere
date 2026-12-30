@@ -170,21 +170,6 @@ describe('overlapSign', () => {
     }
   });
 
-  it('checks every time it is given', () => {
-    const video = asHostVideo(stream({ durationMin: 30 }));
-    const later = own({ title: 'Kronii', startedAt: '2022-02-01T04:03:04.000Z' });
-    expect(overlapSign(video, SANA, ROSTER, [later])).toBeNull();
-    const long = { startedAt: stream().startedAt, durationMin: 180 };
-    for (const times of [
-      [...video.times, long],
-      [long, ...video.times],
-    ]) {
-      expect(overlapSign({ ...video, times }, SANA, ROSTER, [later])).toMatchObject({
-        reason: 'overlap-names-host',
-      });
-    }
-  });
-
   it('says the same whatever else was read, far from it in time', () => {
     const named = own({ description: ['Painting', ...LINKS].join('\n') });
     const far = usual.map((video, i) => ({

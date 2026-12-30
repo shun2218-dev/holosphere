@@ -292,14 +292,15 @@ export async function preview(input: PreviewInput): Promise<PreviewResult> {
       continue;
     }
 
+    const different = timesDiffer(stream, video);
+    if (different !== null) {
+      for (const mate of mates) decide(mate, 'times-differ', '', different);
+      continue;
+    }
+
     const overlaps = overlapSigns(
       {
-        id: stream.id,
-        hostId: stream.hostId,
-        times: [
-          { startedAt: stream.startedAt, durationMin: stream.durationMin ?? null },
-          { startedAt: video.startedAt, durationMin: video.durationMin },
-        ],
+        ...asHostVideo(stream),
         titles: [video.title, stream.title],
         descriptions: [video.description, stream.description],
       },
@@ -381,6 +382,28 @@ function videoProblem(
 }
 
 /**
+ * How far the saved start and length may be from what YouTube says now. Lengths are saved in
+ * whole minutes, so two readings of one video can be a minute apart, and YouTube cuts a
+ * little off some archives. Next to the hour that `timingOf` allows, this is nothing.
+ */
+export const TIME_TOLERANCE_MIN = 5;
+
+/**
+ * What is different, or `null`. Then nobody knows when the video really ran, so nobody can
+ * tell what else ran at that time, neither now nor when `--apply` looks again.
+ */
+export function timesDiffer(
+  saved: Pick<SavedStream, 'startedAt' | 'durationMin'>,
+  now: Pick<VideoDetails, 'startedAt' | 'durationMin'>,
+): string | null {
+  const start = Math.abs(Date.parse(saved.startedAt) - Date.parse(now.startedAt)) / 60_000;
+  if (Number.isNaN(start)) return '開始時刻がどちらかにない';
+  if (start > TIME_TOLERANCE_MIN) return '開始時刻が違う';
+  if (!saved.durationMin || !now.durationMin) return '長さがどちらかにない';
+  return Math.abs(saved.durationMin - now.durationMin) > TIME_TOLERANCE_MIN ? '長さが違う' : null;
+}
+
+/**
  * The checks before Gemini, on what YouTube has now and on what we saved at ingestion: the
  * uploader may have edited either, and one sign that they took part is enough.
  */
@@ -393,9 +416,12 @@ function signOf(
   overlap: OverlapSign | null,
 ): DescriptionSign {
   if (!hasNicknames(mate.id)) return { reason: 'no-nicknames', note: '' };
+  // The rule for after a graduation needs both dates to be after it, so take the earlier.
+  const startedAt =
+    Date.parse(video.startedAt) < Date.parse(stream.startedAt) ? video.startedAt : stream.startedAt;
   let ignored: string | undefined;
   for (const title of new Set([video.title, stream.title])) {
-    const sign = titleSign({ ...stream, title }, mate, roster);
+    const sign = titleSign({ ...stream, startedAt, title }, mate, roster);
     if (sign.reason) return { reason: sign.reason, note: '', detail: sign.detail };
     ignored ??= sign.ignored;
   }
@@ -529,17 +555,18 @@ type SaveFirst = (repairs: MateRepair[], transaction: string) => void;
 /**
  * The videos on which someone's own videos now speak against a removal. The preview looked
  * at the same, but a length, a title or a new video can have been saved since, and none of
- * that is in the plan. Whoever can't be checked counts too.
+ * that is in the plan. Whoever can't be checked counts too. `rows` are the videos as they
+ * were before the removal.
  */
-async function nowProtected(
+async function refuseProtected(
   client: DbClient,
   repairs: readonly MateRepair[],
   rows: readonly Row[],
-): Promise<string[]> {
+): Promise<void> {
   const roster = await readRoster(client);
   const ownVideos = await readOwnVideos(client, rows, roster);
   const byId = new Map(rows.map((row) => [row.id, row]));
-  return repairs
+  const kept = repairs
     .filter(({ streamId, removed }) => {
       const row = byId.get(streamId);
       if (!row) return true;
@@ -547,6 +574,11 @@ async function nowProtected(
       return removed.some((id) => !signs.has(id) || Boolean(signs.get(id)?.reason));
     })
     .map(({ streamId }) => streamId);
+  if (kept.length === 0) return;
+  throw new Error(
+    `On ${kept.length} video(s) someone's own video now shows that they may have taken part, ` +
+      `so nothing was written: ${listOf(kept)}. Do another preview and have it reviewed.`,
+  );
 }
 
 const listOf = (ids: readonly string[]): string =>
@@ -583,16 +615,13 @@ export async function applyPlan(
           `${listOf(different)}. Do another preview and have it reviewed.`,
       );
     }
-    const kept = checkOverlap ? await nowProtected(client, repairs, rows) : [];
-    if (kept.length > 0) {
-      throw new Error(
-        `On ${kept.length} video(s) someone's own video now shows that they may have taken part, ` +
-          `so nothing was written: ${listOf(kept)}. Do another preview and have it reviewed.`,
-      );
-    }
+    if (checkOverlap) await refuseProtected(client, repairs, rows);
     saveFirst(repairs, await transactionOf(client));
     await write(client, repairs);
     await checkWritten(client, repairs);
+    // Their own videos aren't locked, so another job may have saved one since. Only what is
+    // saved between this and the commit is missed.
+    if (checkOverlap) await refuseProtected(client, repairs, rows);
     await client.query('COMMIT');
     return repairs;
   } catch (error) {

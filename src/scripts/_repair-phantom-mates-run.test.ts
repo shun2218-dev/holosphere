@@ -61,6 +61,7 @@ const saved = (n: number, change: Partial<SavedStream> = {}): SavedStream => ({
   hostId: KRONII,
   kind: 'collab',
   startedAt: new Date(Date.UTC(2023, 0, 1 + n * 7)).toISOString(),
+  durationMin: 90,
   participantIds: [KRONII, SANA],
   ...change,
 });
@@ -175,17 +176,55 @@ describe('preview', () => {
   });
 
   it.each([
-    ['the length that YouTube has now', { durationMin: 30 }, { durationMin: 180 }],
-    ['the length that we saved', { durationMin: 180 }, { durationMin: 30 }],
-  ])('finds an overlap by %s', async (_, ours, theirs) => {
-    const start = '2023-01-01T10:00:05.000Z';
-    const streams = [saved(0, { startedAt: start, ...ours }), ...STREAMS.slice(1)];
-    const fetchBatch = async () => streams.map((s) => details(s, s.id === 'v0' ? theirs : {}));
-    const ownVideos = [
-      own(0, { title: 'Skyrim with Kronii', startedAt: '2023-01-01T12:00:05.000Z' }),
+    ['the start', '開始時刻が違う', {}, { startedAt: '2023-01-01T00:05:01.000Z' }],
+    ['the start by 70 days', '開始時刻が違う', {}, { startedAt: '2023-03-12T00:00:00.000Z' }],
+    ['no start on YouTube', '開始時刻がどちらかにない', {}, { startedAt: '' }],
+    ['a longer one on YouTube', '長さが違う', { durationMin: 30 }, { durationMin: 180 }],
+    ['a longer one saved', '長さが違う', { durationMin: 96 }, {}],
+    ['no saved length', '長さがどちらかにない', { durationMin: 0 }, {}],
+    ['no saved length at all', '長さがどちらかにない', { durationMin: null }, {}],
+  ])('leaves everyone on a video with other times: %s', async (_, detail, ours, theirs) => {
+    const streams = [
+      saved(0, { participantIds: [FAUNA, KRONII, SANA], ...ours }),
+      ...STREAMS.slice(1),
     ];
-    const { decisions } = await run({ fetchBatch, ownVideos }, streams).result;
-    expect(reasons(decisions)).toMatchObject({ v0: 'overlap-names-host', v1: 'removed' });
+    const fetchBatch = async () => streams.map((s) => details(s, s.id === 'v0' ? theirs : {}));
+    const { ask, result } = run({ fetchBatch }, streams);
+    const { decisions } = await result;
+    const mine = decisions.filter(({ streamId }) => streamId === 'v0');
+    expect(mine).toHaveLength(2);
+    for (const decision of mine) expect(decision).toMatchObject({ reason: 'times-differ', detail });
+    expect(planMateRepairs(streams, decisions).map(({ streamId }) => streamId)).not.toContain('v0');
+    expect(ask.mock.calls.map(([video]) => video.id)).not.toContain('v0');
+    expect(reasons(decisions).v1).toBe('removed');
+  });
+
+  it('allows a few minutes, because lengths are rounded', async () => {
+    const fetchBatch = async () =>
+      STREAMS.map((s) =>
+        details(s, {
+          startedAt: new Date(Date.parse(s.startedAt) + 5 * 60_000).toISOString(),
+          durationMin: 85,
+        }),
+      );
+    const { decisions } = await run({ fetchBatch }).result;
+    expect(new Set(decisions.map(({ reason }) => reason))).toEqual(new Set(['removed']));
+  });
+
+  it.each([
+    ['only the saved start is', '2022-07-31T15:01:00.000Z', '2022-07-31T14:59:00.000Z'],
+    ['only the start on YouTube is', '2022-07-31T14:59:00.000Z', '2022-07-31T15:01:00.000Z'],
+  ])('needs both dates after the graduation: %s', async (_, ours, theirs) => {
+    const title = 'Birthday stream';
+    const streams = [
+      saved(0, { startedAt: ours, title }),
+      saved(1, { title }),
+      ...STREAMS.slice(2),
+    ];
+    const fetchBatch = async () =>
+      streams.map((s) => details(s, s.id === 'v0' ? { startedAt: theirs } : {}));
+    const { decisions } = await run({ fetchBatch }, streams).result;
+    expect(reasons(decisions)).toMatchObject({ v0: 'title-collab-word', v1: 'removed' });
   });
 
   it('never removes someone because their own video was about something else', async () => {
@@ -635,6 +674,22 @@ describe('applyPlan and revertRun', () => {
       await expect(run(fakeDb(at(60), undefined, [other]))).rejects.toThrow('v2');
       const unrelated = hers(10, { title: 'Painting' });
       expect(await run(fakeDb(at(60), undefined, [unrelated]))).toHaveLength(2);
+    });
+
+    it('looks once more before the commit, and rolls everything back', async () => {
+      const ownVideos: OwnVideo[] = [];
+      // Another job saves her video after the first look.
+      const db = fakeDb(
+        at(60),
+        (sql) => {
+          if (sql.startsWith('DELETE') && ownVideos.length === 0) ownVideos.push(hers(10));
+        },
+        ownVideos,
+      );
+      await expect(run(db)).rejects.toThrow(/v2.*another preview/);
+      expect(db.now()).toEqual(at(60));
+      expect(db.log).not.toContain('COMMIT');
+      expect(db.log.at(-1)).toBe('ROLLBACK');
     });
 
     it("does not ask for a plan from the owner's list", async () => {
