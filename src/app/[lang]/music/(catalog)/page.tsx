@@ -144,8 +144,13 @@ interface CatalogProps {
 
 async function MusicCatalog({ locale, dict, searchParams }: CatalogProps) {
   const { filter, page } = parseMusicSearchParams(await searchParams);
-  // Cached (`use cache`) reads of the DB: the whole-slice catalog and the roster.
-  const [catalog, roster] = await Promise.all([getMusicCatalog(), getTalents()]);
+  // Cached (`use cache`) reads of the DB: the whole-slice catalog, the roster, and the
+  // nightly rising snapshot (#159), whose boards show only without a search.
+  const [catalog, roster, rankings] = await Promise.all([
+    getMusicCatalog(),
+    getTalents(),
+    filter.q ? null : getMusicRankings(),
+  ]);
 
   // Dance covers (踊ってみた) carry the ambiguous `cover` category tag but are neither
   // 歌ってみた nor オリジナル曲, so they are excluded from the catalog grid + facet counts
@@ -175,8 +180,6 @@ async function MusicCatalog({ locale, dict, searchParams }: CatalogProps) {
   // and `nameJp` itself, so pre-localizing here would only *lose* the romanized
   // name from ja-locale search. Display names are localized per card below.
   const filtered = filterMusicItems(catalogVideos, filter, roster, songVideoIds);
-  // The nightly rising snapshot (#159). The boards show only without a search.
-  const rankings = filter.q ? null : await getMusicRankings();
   const counts = buildFacetCounts(catalogVideos, filter, roster, songVideoIds);
   const { items, page: currentPage, totalPages, totalCount } = paginate(filtered, page);
 
