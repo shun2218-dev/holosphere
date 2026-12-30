@@ -51,6 +51,7 @@ const STREAMS: SavedStream[] = Array.from({ length: 240 }, (_, i) => {
 const own = (n: number, title: string): OwnVideo => ({
   id: `own${n}`,
   hostId: SANA,
+  participantIds: [SANA],
   title,
   description: null,
   startedAt: STREAMS[n].startedAt,

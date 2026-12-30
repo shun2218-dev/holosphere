@@ -163,6 +163,7 @@ describe('approvedChanges', () => {
       participantIds: [hostId, talentId],
     })),
     decisions,
+    new Map(decisions.map(({ streamId }) => [streamId, []])),
   );
   const plan = (change: object = {}) =>
     JSON.stringify(

@@ -53,6 +53,16 @@ export interface MateRepair extends SharedChannelRepair {
    * Missing only in the files of runs before this was saved, which can still be undone.
    */
   startedAt?: string;
+  /**
+   * The saved length at the preview: it decides which videos ran at the same time (#663).
+   * Missing only in the files of older runs, like the next one.
+   */
+  durationMin?: number | null;
+  /**
+   * The videos that YouTube's description linked to at the preview. `--apply` doesn't ask
+   * YouTube, so only this tells it. Never the text. A plan from the owner's list has none.
+   */
+  linkedVideoIds?: string[];
 }
 
 export interface RosterTalent extends NamedTalent {
@@ -246,6 +256,28 @@ const VIDEO_LINK_LINES = 4;
 /** `youtube.com/@name/live` is that person's stream too, not only their page. */
 const VIDEO_LINK =
   /youtu\.be\/|youtube\.com\/(?:watch|live\/|shorts\/|(?:[^/\s?#]+\/){1,2}(?:live|streams)(?![\w-]))/i;
+const YOUTUBE_URL = /\S*(?:youtu\.be|youtube(?:-nocookie)?\.com)\/\S*/gi;
+const LINKED_ID =
+  /(?:youtu\.be\/|[?&;#]v=|\/(?:watch|live|shorts|embed|v|e)\/)([\w-]{11})(?![\w-])/gi;
+const ENCODED: Readonly<Record<string, string>> = {
+  '%2f': '/',
+  '%3f': '?',
+  '%3d': '=',
+  '%26': '&',
+};
+
+/**
+ * The ids of the videos that a text links to. Only ids in the address of a video, so that
+ * no word of the text gets into a plan: "description" has eleven letters too.
+ */
+export function linkedVideoIds(text: string): string[] {
+  const urls = (text.match(YOUTUBE_URL) ?? []).map((url) =>
+    // An address inside another one, as in YouTube's own redirects.
+    url.replace(/%(?:2f|3f|3d|26)/gi, (code) => ENCODED[code.toLowerCase()]),
+  );
+  return [...new Set(urls.flatMap((url) => [...url.matchAll(LINKED_ID)].map(([, id]) => id)))];
+}
+
 /** How many lines of text above the heading of a list of mates are read. */
 const LINES_ABOVE_HEADING = 4;
 /** A link to a person's page. A bare "@name" isn't one: that is how guests are called. */
@@ -803,12 +835,17 @@ const without = (before: Credits, removed: readonly string[]): Credits => {
 export const descriptionHash = (description: string | null): string =>
   fingerprint(JSON.stringify(description));
 
-/** One change per video, from the people to remove. It can only take people out. */
+/**
+ * One change per video, from the people to remove. It can only take people out. `links` are
+ * from `preview`; without those of a video its plan is refused, except the owner's list.
+ */
 export function planMateRepairs(
   streams: readonly SavedStream[],
   decisions: readonly Decision[],
+  links: ReadonlyMap<string, string[]>,
 ): MateRepair[] {
-  return streams.flatMap(({ id, title, description, startedAt, hostId, kind, participantIds }) => {
+  return streams.flatMap((stream) => {
+    const { id, title, description, startedAt, hostId, kind, participantIds } = stream;
     const removed = decisions
       .filter((d) => d.streamId === id && REASONS[d.reason].outcome === 'remove')
       .map((d) => d.talentId);
@@ -817,7 +854,11 @@ export function planMateRepairs(
     const after = without(before, removed);
     const hash = descriptionHash(description);
     const change = { streamId: id, title, startedAt, before, after, added: [], removed };
-    return [{ ...change, descriptionHash: hash }];
+    const durationMin = stream.durationMin ?? null;
+    const linked = links.get(id);
+    return [
+      { ...change, descriptionHash: hash, durationMin, ...(linked && { linkedVideoIds: linked }) },
+    ];
   });
 }
 
@@ -873,19 +914,23 @@ export function applyVetoes(repairs: readonly MateRepair[], vetoes: readonly Vet
 /** Where the approved changes stand against the database now. */
 export function compareWithNow(
   repairs: readonly MateRepair[],
-  now: ReadonlyArray<Pick<SavedStream, 'id' | 'title' | 'description' | 'startedAt'> & Credits>,
+  now: ReadonlyArray<
+    Pick<SavedStream, 'id' | 'title' | 'description' | 'startedAt' | 'durationMin'> & Credits
+  >,
 ): { changed: string[]; done: string[] } {
   const rows = new Map(now.map((row) => [row.id, row]));
   const changed: string[] = [];
   const done: string[] = [];
-  for (const { streamId, title, startedAt, before, after, descriptionHash: hash } of repairs) {
+  for (const repair of repairs) {
+    const { streamId, title, startedAt, durationMin, before, after } = repair;
     const row = rows.get(streamId);
     if (row && sameCredits(row, after)) done.push(streamId);
     else if (
       !row ||
       row.title !== title ||
       row.startedAt !== startedAt ||
-      descriptionHash(row.description) !== hash ||
+      (row.durationMin ?? null) !== durationMin ||
+      descriptionHash(row.description) !== repair.descriptionHash ||
       !sameCredits(row, before)
     ) {
       changed.push(streamId);
@@ -931,7 +976,7 @@ export const TOOL = 'repair-phantom-mates';
  * Raise this whenever the rules change. A plan made with other rules can't be applied: it
  * could remove someone whom the rules keep now. Files without it are from the first rules.
  */
-export const RULES_VERSION = 7;
+export const RULES_VERSION = 8;
 
 /** A short fingerprint. Files and output get shared, so they never have the text itself. */
 export const fingerprint = (text: string): string =>
@@ -998,6 +1043,11 @@ function followsDecisions({ decisions, repairs }: MateRecord): boolean {
 export const isFromList = ({ decisions }: Pick<MateRecord, 'decisions'>): boolean =>
   decisions.some(({ reason }) => reason === 'on-owner-list');
 
+/** Whether `--apply` can check it: the length, and the links unless no rule was used (#663). */
+const isCheckable = ({ durationMin, linkedVideoIds: ids }: MateRepair, listed: boolean): boolean =>
+  (durationMin === null || Number.isFinite(durationMin)) &&
+  (listed || (isStrings(ids) && ids.every((id) => /^[\w-]{11}$/.test(id))));
+
 /** The owner's list only speaks for one person, after her last day. An edited plan too. */
 const isListReasonAllowed = ({ reason, talentId, hostId, startedAt }: Decision): boolean =>
   reason !== 'on-owner-list' || (talentId !== hostId && isAfterGraduation(talentId, startedAt));
@@ -1037,6 +1087,10 @@ export function parseMateRecord(text: string, mode: RunMode, target: string | nu
   }
   if (mode === 'preview' && !record.decisions.every(isListReasonAllowed)) {
     throw new Error("The owner's list is not a reason for this person or this video.");
+  }
+  const listed = isFromList(record);
+  if (mode === 'preview' && !record.repairs.every((repair) => isCheckable(repair, listed))) {
+    throw new Error('This plan lacks the length or the linked videos. Do another preview.');
   }
   const reasons = record.decisions
     .map(({ reason }) => reason)
