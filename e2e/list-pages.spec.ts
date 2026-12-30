@@ -232,13 +232,15 @@ for (const lang of ['ja', 'en']) {
         const row = await boxOf(title(page));
         expect(row.height, path).toBe(width === 1280 ? 68 : 46);
 
-        // The room held is the word's own width, to a pixel.
+        // The room held is the word's own width. Linux rounds each letter to a whole pixel,
+        // so there it can be off by half a pixel a letter.
+        const rounding = Math.max(1, ((await word.textContent()) ?? '').length / 2);
         const [held, own] = await word.evaluate((element) => {
           const range = document.createRange();
           range.selectNodeContents(element);
           return [element.getBoundingClientRect().width, range.getBoundingClientRect().width];
         });
-        expect(Math.abs(held - own), `${path}: ${held} for ${own}`).toBeLessThan(1);
+        expect(Math.abs(held - own), `${path}: ${held} for ${own}`).toBeLessThan(rounding);
 
         // One row, except the talents' three words on a phone.
         const views = title(page).locator('xpath=following-sibling::nav');
@@ -254,9 +256,9 @@ for (const lang of ['ja', 'en']) {
           element.style.fontFamily = '"Archivo Fallback", sans-serif';
         });
         const before = await places();
-        // The word itself changes, but nothing beside it. The title's box may differ by the last fraction of a pixel.
+        // The word itself changes, but nothing beside it moves more than that.
         for (const [index, value] of after.entries()) {
-          expect(Math.abs(before[index] - value), `${path}, ${index}`).toBeLessThan(1);
+          expect(Math.abs(before[index] - value), `${path}, ${index}`).toBeLessThan(rounding);
         }
       }
     });
