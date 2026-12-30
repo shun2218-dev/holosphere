@@ -178,13 +178,17 @@ const OTHER_NICKNAMES: Readonly<Record<string, readonly string[]>> = {
   'raora-panthera': ['raora', 'panthera', 'ラオーラ'],
 };
 
+/** Without full-width and styled letters, and without invisible characters. */
+const plainText = (raw: string): string =>
+  raw.normalize('NFKC').replace(/\p{Default_Ignorable_Code_Point}/gu, '');
+
 /**
  * One spelling for text that means the same: full-width and styled letters, invisible
  * characters, katakana and hiragana. "SanaPOV" also becomes "sana pov", next to the
  * text as it is, because "IRyS" must stay whole.
  */
 export function foldText(raw: string): string {
-  const text = raw.normalize('NFKC').replace(/\p{Default_Ignorable_Code_Point}/gu, '');
+  const text = plainText(raw);
   const split = text.replace(/([a-z])(?=[A-Z])/g, '$1 ');
   return (split === text ? text : `${text} ${split}`)
     .toLowerCase()
@@ -365,17 +369,19 @@ export const isAfterGraduation = (talentId: string, startedAt: string): boolean 
   DAY_IN_JAPAN.format(new Date(startedAt)) > AFTER_GRADUATION.lastDay;
 
 /**
- * The text without the hashtag "#holoCouncil". The hosts also put it on streams they did
+ * {@link foldText} without the hashtag "#holoCouncil". The hosts also put it on streams they did
  * alone (93 titles of August 2021 to July 2022 have "council" only there), so it doesn't
  * say that anyone else takes part (#336). "Council" without the "#", and any longer
- * hashtag, still count.
+ * hashtag, still count. The "¦" keeps the words around it apart: "with" and
+ * "approval" don't become a rights notice. The tag must go before the fold, which also
+ * writes it as "#holo council".
  */
-export const withoutGroupTag = (text: string): string =>
-  text.replace(/[#＃]holocouncil(?![\p{L}\p{N}_])/giu, '\n');
+const foldWithoutGroupTag = (raw: string): string =>
+  foldText(plainText(raw).replace(/#holocouncil(?![\p{L}\p{N}_])/giu, ' ¦ '));
 
 /** The word that makes a title a possible collab, even if it names nobody, or `null`. */
 export function titleCollabWord(title: string, afterGraduation = false): string | null {
-  const text = foldText(withoutGroupTag(title));
+  const text = foldWithoutGroupTag(title);
   return wordIn(afterGraduation ? text.replace(WEAK_AFTER_GRADUATION, '\n') : text, [
     GROUP,
     PARTICIPATION,
@@ -390,9 +396,16 @@ export function titleCollabWord(title: string, afterGraduation = false): string 
 
 export const titleHintsAtCollab = (title: string): boolean => titleCollabWord(title) !== null;
 
-/** The same for a line of the description. */
+const LINE_WORDS = [GROUP, PARTICIPATION, COMPANY, CALL];
+
+/** The same for a line of the description. The hashtag counts here: it can be a heading. */
 export function lineHintsAtCollab(line: string): boolean {
-  return wordIn(foldText(line), [GROUP, PARTICIPATION, COMPANY, CALL]) !== null;
+  return wordIn(foldText(line), LINE_WORDS) !== null;
+}
+
+/** The same for the title of the mate's own video, where the hashtag alone says nothing. */
+export function ownTitleHintsAtCollab(title: string): boolean {
+  return wordIn(foldWithoutGroupTag(title), LINE_WORDS) !== null;
 }
 
 /** Words that show who was asked: a company, or someone who can give the rights. */
@@ -425,13 +438,13 @@ const RIGHTS_WITH = new RegExp(
 /**
  * The word in a line of the description that hints at a collab, or `null`. The "with" of a
  * rights notice says nothing about who plays. Any other word in that line still counts,
- * also another "with". The hashtag of {@link withoutGroupTag} doesn't count.
+ * also another "with". The hashtag of {@link foldWithoutGroupTag} doesn't count.
  */
 export function descriptionCollabWord(line: string): string | null {
-  const text = foldText(withoutGroupTag(line));
+  const text = foldWithoutGroupTag(line);
   const isNotice = COMPANY_OR_RIGHTS.test(text) && !ASKS_PEOPLE.test(text);
   const rest = isNotice ? text.replace(RIGHTS_WITH, '\n') : text;
-  return wordIn(rest, [GROUP, PARTICIPATION, COMPANY, CALL]);
+  return wordIn(rest, LINE_WORDS);
 }
 
 /**
@@ -445,9 +458,15 @@ const INTRODUCES =
 export const introducingWord = (line: string): string | null =>
   wordIn(foldText(line), [INTRODUCES]);
 
-/** Whether a line above a list may say that the people in it take part. */
+/**
+ * Whether a line above a list may say that the people in it take part. Here the hashtag of
+ * the generation counts too: it can be the heading of the list.
+ */
 export const introducesPeople = (line: string): boolean =>
-  descriptionCollabWord(line) !== null || saysOccasion(line) || introducingWord(line) !== null;
+  descriptionCollabWord(line) !== null ||
+  namesGroup(line) ||
+  saysOccasion(line) ||
+  introducingWord(line) !== null;
 
 const PLATFORM_OR_LINK = new Set(
   (

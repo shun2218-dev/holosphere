@@ -208,8 +208,14 @@ describe('titleSign', () => {
   it.each([
     ['【HITMAN 2】 slap to kill #holoCouncil', null],
     ['＃holocouncil 【HITMAN 2】', null],
+    ['＃ｈｏｌｏＣｏｕｎｃｉｌ 【HITMAN 2】', null],
     ['【HITMAN 2】 slap to kill holoCouncil', 'title-collab-word'],
     ['【HITMAN 2】 slap to kill #holoCouncilRelay', 'title-collab-word'],
+    // Something invisible in the tag doesn't end it.
+    ['【HITMAN 2】 slap to kill #holoCouncil\u200bArt', 'title-collab-word'],
+    // The words around the tag don't become "members only".
+    ['Members #holoCouncil only', 'title-collab-word'],
+    ['【HITMAN 2】 slap to kill #holo Council', 'title-collab-word'],
     ['【HITMAN 2】 slap to kill #holoPromise', 'title-collab-word'],
     ['【COUNCIL MEETING】 In session #holoCouncil', 'title-collab-word'],
     ['【MINECRAFT】 go fast #holoCouncil', 'title-collab-word'],
@@ -803,6 +809,7 @@ describe('descriptionSign', () => {
       "Tonight's stars",
       'Playing with',
       'Council',
+      '#holoCouncil',
       'The gang',
       'Look who is here',
       'Calli and her Twitter',
@@ -941,12 +948,15 @@ describe('descriptionSign', () => {
       'Streamed with approval from Example Games',
       'Streamed in accordance with the guidelines of Example Games',
       'Mod by the OptiFine Team',
-      // The hashtag of the generation, also on streams alone.
-      '#holoCouncil',
     ]) {
       expect(descriptionCollabWord(line), line).toBeNull();
       expect(sign([line, '', ...FOOTER], KAELA), line).toBeNull();
     }
+    // The hashtag of the generation is also on streams alone. Right above the list it
+    // could be the heading, so there it keeps everyone.
+    expect(descriptionCollabWord('#holoCouncil')).toBeNull();
+    expect(sign([...FOOTER, '', '#holoCouncil'], KAELA)).toBeNull();
+    expect(sign(['#holoCouncil', '', ...FOOTER], KAELA)).toBe('block-not-links');
     for (const [line, word] of [
       ['Playing with a pal', 'with'],
       ['Playing with Bob, used with permission', 'with'],
@@ -965,6 +975,7 @@ describe('descriptionSign', () => {
       ['Team B, go', 'team'],
       ['Council meeting #holoCouncil', 'council'],
       ['#holoCouncil collab', 'collab'],
+      ['With #holoCouncil approval from Example Games', 'with'],
       ['Team2 practice', 'team'],
       ['Team170 practice', 'team'],
       ['Open VC, hop in', 'open vc'],
