@@ -19,7 +19,7 @@ export const HELP = `Take out generation-mates who were wrongly saved as partici
   npx tsx src/scripts/repair-phantom-mates.ts [--env <file>] [selection]
   npx tsx src/scripts/repair-phantom-mates.ts [--env <file>] [selection] --preview
   npx tsx src/scripts/repair-phantom-mates.ts [--env <file>] [selection] --measure
-  npx tsx src/scripts/repair-phantom-mates.ts --score <plan file> --labels <file>
+  npx tsx src/scripts/repair-phantom-mates.ts --score <plan file> --labels <file> [--labels <file> …]
   npx tsx src/scripts/repair-phantom-mates.ts [--env <file>] --preview-list <file>
   npx tsx src/scripts/repair-phantom-mates.ts [--env <file>] --apply <plan file> \\
     --number <plan number> [--veto <file>]
@@ -32,12 +32,14 @@ export const HELP = `Take out generation-mates who were wrongly saved as partici
                       (default tsukumo-sana).
   --from <date>       Only videos from this day on, in Japan time (default 2022-08-01).
   --to <date>         Only videos up to and including this day, in Japan time (default: no end).
-  --measure           Only read the database, and write two tables to label by hand: likely
-                      real collabs, and a random sample. Also counts by host.
-  --seed <text>       With --measure: another random sample (default 336).
-  --sample <n>        With --measure: the size of the random sample (default 100).
-  --score <file>      Compare this plan file with a labelled table. Reads only the two files.
-  --labels <file>     With --score: the table, with real, wrong or unclear as labels.
+  --measure           Only read the database, and write three tables to label by hand: likely
+                      real collabs, a random sample of all, and one of those that a preview
+                      could still remove. Also counts by host.
+  --seed <text>       With --measure: other random samples (default 336).
+  --sample <n>        With --measure: the size of each random sample (default 100).
+  --score <file>      Compare this plan file with labelled tables. Reads only those files.
+  --labels <file>     With --score: a table, with real, wrong or unclear as labels. Give it
+                      once for each table.
   --preview           Ask YouTube and Gemini. Without it, only counts.
   --preview-list <file>
                       Plan to take only tsukumo-sana off the videos in this file, which the
@@ -73,7 +75,7 @@ export function readOptions(args: string[]) {
       seed: { type: 'string' },
       sample: { type: 'string' },
       score: { type: 'string' },
-      labels: { type: 'string' },
+      labels: { type: 'string', multiple: true },
       preview: { type: 'boolean', default: false },
       'preview-list': { type: 'string' },
       'max-youtube': { type: 'string' },
@@ -88,7 +90,10 @@ export function readOptions(args: string[]) {
   });
   // An empty value is usually an unset shell variable. Ignoring it could drop the veto.
   for (const [name, value] of Object.entries(values)) {
-    if (typeof value === 'string' && value.trim() === '') throw new Error(`--${name} is empty.`);
+    const texts = Array.isArray(value) ? value : [value];
+    if (texts.some((text) => typeof text === 'string' && text.trim() === '')) {
+      throw new Error(`--${name} is empty.`);
+    }
   }
   const files = [values['preview-list'], values.apply, values.revert, values.score];
   const modes = [values.preview, values.measure, ...files.map((file) => file !== undefined)];
@@ -173,21 +178,22 @@ export function targetOf(url: string): string {
   return fingerprint(JSON.stringify([hostname, port || '5432', pathname, username, settings]));
 }
 
-/** The selected days, for the owner's list. */
+/** The selected days, for the owner's list and the tables to label. */
 export const windowLabel = ({ from, to }: Selection): string =>
   to === undefined ? `${from}以降` : `${from}から${to}まで`;
 
 const inShell = (word: string): string =>
   /^[\w./:@%+=,-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`;
 
-/** The whole command for a plan the owner approved. */
-const applyCommand = (env: string, planPath: string, id: string): string =>
-  `npx tsx src/scripts/repair-phantom-mates.ts --env ${inShell(env)} ` +
-  `--apply ${inShell(planPath)} --number ${id}`;
-
-/** How a preview ends. The command is on its own line, to be copied whole. */
-export const applyHint = (env: string, planPath: string, id: string): string =>
-  `Nothing was written. Once the owner approves the list:\n\n  ${applyCommand(env, planPath, id)}\n\n` +
+/**
+ * How a preview ends. The number isn't in it, nor anywhere else on the screen: it proves
+ * that someone opened the list only when it can't be copied from here.
+ */
+export const applyHint = (env: string, planPath: string): string =>
+  'Nothing was written. Once the owner approves the list, run this with the number that is ' +
+  'at the top of that list:\n\n' +
+  `  npx tsx src/scripts/repair-phantom-mates.ts --env ${inShell(env)} ` +
+  `--apply ${inShell(planPath)} --number PLAN_NUMBER\n\n` +
   'If someone on it must stay, add: --veto <file>';
 
 /** The plan and what is left of it after the vetoes, or an error. Reads only local files. */

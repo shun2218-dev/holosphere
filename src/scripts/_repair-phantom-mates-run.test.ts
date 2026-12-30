@@ -174,6 +174,20 @@ describe('preview', () => {
     expect(ask).toHaveBeenCalledTimes(14);
   });
 
+  it.each([
+    ['the length that YouTube has now', { durationMin: 30 }, { durationMin: 180 }],
+    ['the length that we saved', { durationMin: 180 }, { durationMin: 30 }],
+  ])('finds an overlap by %s', async (_, ours, theirs) => {
+    const start = '2023-01-01T10:00:05.000Z';
+    const streams = [saved(0, { startedAt: start, ...ours }), ...STREAMS.slice(1)];
+    const fetchBatch = async () => streams.map((s) => details(s, s.id === 'v0' ? theirs : {}));
+    const ownVideos = [
+      own(0, { title: 'Skyrim with Kronii', startedAt: '2023-01-01T12:00:05.000Z' }),
+    ];
+    const { decisions } = await run({ fetchBatch, ownVideos }, streams).result;
+    expect(reasons(decisions)).toMatchObject({ v0: 'overlap-names-host', v1: 'removed' });
+  });
+
   it('never removes someone because their own video was about something else', async () => {
     const ownVideos = STREAMS.map((_, i) => own(i));
     const ask = async () => [KRONII, SANA];
@@ -402,7 +416,11 @@ type DbRow = Row & { xmin: string };
  * Just enough of Postgres: the statements the tool sends, transaction numbers and a
  * rollback. `onSql` runs before each statement, to act as someone else or to fail.
  */
-function fakeDb(rows: Row[], onSql: (sql: string, live: DbRow[]) => void = () => undefined) {
+function fakeDb(
+  rows: Row[],
+  onSql: (sql: string, live: DbRow[]) => void = () => undefined,
+  ownVideos: OwnVideo[] = [],
+) {
   let live: DbRow[] = rows.map((row) => ({ ...structuredClone(row), xmin: '7' }));
   let snapshot = structuredClone(live);
   let readOnly = false;
@@ -436,6 +454,10 @@ function fakeDb(rows: Row[], onSql: (sql: string, live: DbRow[]) => void = () =>
           row.participantIds = row.participantIds.filter((id) => !gone.includes(id));
           return { rows: [], rowCount: before - row.participantIds.length };
         } else row.participantIds = [...row.participantIds, ...(params[1] as string[])].sort();
+      } else if (sql.includes('FROM talents')) {
+        return { rows: ROSTER };
+      } else if (sql.includes('FROM streams o')) {
+        return { rows: ownVideos.filter(({ hostId }) => (params[0] as string[]).includes(hostId)) };
       } else if (sql.includes('FROM streams s')) {
         const ids = params[0] as string[];
         const found = structuredClone(live.filter(({ id }) => ids.includes(id)));
@@ -448,6 +470,8 @@ function fakeDb(rows: Row[], onSql: (sql: string, live: DbRow[]) => void = () =>
   const now = (): Row[] => live.map(({ xmin: _, ...row }) => row);
   return { client, log, now, live: () => live };
 }
+
+const CHECK = { checkOverlap: true };
 
 describe('applyPlan and revertRun', () => {
   const TABLES = fingerprint('app|1|2');
@@ -487,9 +511,15 @@ describe('applyPlan and revertRun', () => {
   /** Apply, and return what the run's file would have. */
   async function apply(db: ReturnType<typeof fakeDb>) {
     let transaction = '';
-    const repairs = await applyPlan(db.client, plan, TABLES, (_, id) => {
-      transaction = id;
-    });
+    const repairs = await applyPlan(
+      db.client,
+      plan,
+      TABLES,
+      (_, id) => {
+        transaction = id;
+      },
+      CHECK,
+    );
     return { repairs, transaction, tables: TABLES };
   }
 
@@ -497,11 +527,17 @@ describe('applyPlan and revertRun', () => {
     const db = fakeDb(rows);
     const files: MateRepair[][] = [];
     let transaction = '';
-    const repairs = await applyPlan(db.client, plan, TABLES, (written, id) => {
-      expect(db.now()).toEqual(rows);
-      files.push(written);
-      transaction = id;
-    });
+    const repairs = await applyPlan(
+      db.client,
+      plan,
+      TABLES,
+      (written, id) => {
+        expect(db.now()).toEqual(rows);
+        files.push(written);
+        transaction = id;
+      },
+      CHECK,
+    );
     expect(files).toEqual([repairs]);
     expect(db.now()).toMatchObject([
       { kind: 'solo', participantIds: [KRONII] },
@@ -535,7 +571,7 @@ describe('applyPlan and revertRun', () => {
     const db = fakeDb(rows);
     await apply(db);
     const save = vi.fn();
-    expect(await applyPlan(db.client, plan, TABLES, save)).toEqual([]);
+    expect(await applyPlan(db.client, plan, TABLES, save, CHECK)).toEqual([]);
     expect(save).not.toHaveBeenCalled();
   });
 
@@ -550,9 +586,62 @@ describe('applyPlan and revertRun', () => {
     const now = [rows[0], { ...rows[1], ...change }];
     const db = fakeDb(now);
     const save = vi.fn();
-    await expect(applyPlan(db.client, plan, TABLES, save)).rejects.toThrow('v2');
+    await expect(applyPlan(db.client, plan, TABLES, save, CHECK)).rejects.toThrow('v2');
     expect(db.now()).toEqual(now);
     expect(save).not.toHaveBeenCalled();
+  });
+
+  describe("the mates' own videos, read again before the first write", () => {
+    const START = Date.parse(rows[1].startedAt);
+    const hers = (minutes: number, change: Partial<OwnVideo> = {}): OwnVideo => ({
+      id: 'hers-video1',
+      hostId: SANA,
+      title: 'Painting with Kronii',
+      description: null,
+      startedAt: new Date(START + minutes * 60_000 + 7000).toISOString(),
+      durationMin: 60,
+      ...change,
+    });
+    // 03:00 sharp would be read as an uncertain start.
+    const at = (durationMin: number) =>
+      rows.map((row) => ({
+        ...row,
+        startedAt: row.startedAt.replace(':00.000Z', ':05.000Z'),
+        durationMin,
+      }));
+    const planned = plan.map((repair, i) => ({ ...repair, startedAt: at(0)[i].startedAt }));
+    const run = (db: ReturnType<typeof fakeDb>, save = vi.fn(), checkOverlap = true) =>
+      applyPlan(db.client, planned, TABLES, save, { checkOverlap });
+
+    it('refuses everything when a corrected length now brings hers into it', async () => {
+      const video = hers(120);
+      expect(await run(fakeDb(at(30), undefined, [video]))).toHaveLength(2);
+
+      const db = fakeDb(at(180), undefined, [video]);
+      const save = vi.fn();
+      await expect(run(db, save)).rejects.toThrow(/On 1 video.*v2.*another preview/);
+      expect(save).not.toHaveBeenCalled();
+      expect(db.now()).toEqual(at(180));
+      expect(db.log.some((sql) => /^(UPDATE|DELETE)/.test(sql))).toBe(false);
+      // Read after the lock, or it could still change.
+      const first = (part: string) => db.log.findIndex((sql) => sql.includes(part));
+      expect(first('FROM streams o')).toBeGreaterThan(first('FOR UPDATE'));
+    });
+
+    it('also refuses when nobody can tell, or when it is about another mate', async () => {
+      const unclear = hers(10, { title: 'A secret collab' });
+      await expect(run(fakeDb(at(60), undefined, [unclear]))).rejects.toThrow('v2');
+      const other = hers(10, { hostId: FAUNA });
+      await expect(run(fakeDb(at(60), undefined, [other]))).rejects.toThrow('v2');
+      const unrelated = hers(10, { title: 'Painting' });
+      expect(await run(fakeDb(at(60), undefined, [unrelated]))).toHaveLength(2);
+    });
+
+    it("does not ask for a plan from the owner's list", async () => {
+      const db = fakeDb(at(60), undefined, [hers(10)]);
+      expect(await run(db, vi.fn(), false)).toHaveLength(2);
+      expect(db.log.some((sql) => sql.includes('FROM streams o'))).toBe(false);
+    });
   });
 
   it('writes nothing when a video is gone, or a part was already applied', async () => {
@@ -562,7 +651,9 @@ describe('applyPlan and revertRun', () => {
 
   it('writes nothing to other tables with the same rows', async () => {
     const db = fakeDb(rows);
-    await expect(applyPlan(db.client, plan, 'other', nothing)).rejects.toThrow('other tables');
+    await expect(applyPlan(db.client, plan, 'other', nothing, CHECK)).rejects.toThrow(
+      'other tables',
+    );
     const run = { repairs: plan, transaction: '1', tables: 'other' };
     await expect(revertRun(db.client, run, true, nothing)).rejects.toThrow('other tables');
     expect(db.now()).toEqual(rows);
@@ -588,9 +679,15 @@ describe('applyPlan and revertRun', () => {
     const db = fakeDb(rows, (sql) => {
       if (sql === 'COMMIT' && transaction !== '') throw new Error('lost');
     });
-    const failed = applyPlan(db.client, plan, TABLES, (_, id) => {
-      transaction = id;
-    });
+    const failed = applyPlan(
+      db.client,
+      plan,
+      TABLES,
+      (_, id) => {
+        transaction = id;
+      },
+      CHECK,
+    );
     await expect(failed).rejects.toThrow('lost');
     // Later, someone else corrects both videos in the same way.
     for (const row of db.live()) {
@@ -665,10 +762,16 @@ describe("a plan from the owner's list", () => {
   ])('is applied and undone through its files, rules %i', async (rules) => {
     const db = fakeDb(rows);
     let file = '';
-    await applyPlan(db.client, approved(`${ids[2]} # stays`), TABLES, (repairs, transaction) => {
-      const run = { ...content, mode: 'apply' as const, repairs, transaction, decisions: [] };
-      file = JSON.stringify(newRecord({ ...run, ...{ rules } }));
-    });
+    await applyPlan(
+      db.client,
+      approved(`${ids[2]} # stays`),
+      TABLES,
+      (repairs, transaction) => {
+        const run = { ...content, mode: 'apply' as const, repairs, transaction, decisions: [] };
+        file = JSON.stringify(newRecord({ ...run, ...{ rules } }));
+      },
+      { checkOverlap: false },
+    );
     expect(db.now()).toEqual([
       { ...rows[0], kind: 'solo', participantIds: [KRONII] },
       { ...rows[1], participantIds: [FAUNA, 'gigi-murin'] },
@@ -686,7 +789,9 @@ describe("a plan from the owner's list", () => {
   it('writes nothing when a video changed since', async () => {
     const now = [rows[0], { ...rows[1], startedAt: '2022-07-01T00:00:00.000Z' }, rows[2]];
     const db = fakeDb(now);
-    await expect(applyPlan(db.client, approved(), TABLES, () => undefined)).rejects.toThrow(ids[1]);
+    await expect(
+      applyPlan(db.client, approved(), TABLES, () => undefined, { checkOverlap: false }),
+    ).rejects.toThrow(ids[1]);
     expect(db.now()).toEqual(now);
   });
 });
@@ -751,11 +856,11 @@ describe('readSelection', () => {
     expect(main?.[1][4]).toBe('2022-07-31T15:00:00.000Z');
     const theirs = calls.filter(([sql]) => sql.includes('FROM streams o'));
     expect(theirs).toHaveLength(1);
-    // Only those who can be removed, 60 days around the first and the last video.
+    // Only those who can be removed, 65 days around the first and the last video.
     expect(theirs[0][1]).toEqual([
       [FAUNA, SANA],
-      '2022-11-02T00:00:00.000Z',
-      '2023-04-20T00:00:00.000Z',
+      '2022-10-28T00:00:00.000Z',
+      '2023-04-25T00:00:00.000Z',
     ]);
     expect(theirs[0][0]).not.toContain('stream_participants');
     expect(calls[0][0]).toContain('READ ONLY');

@@ -34,6 +34,7 @@ describe('readOptions', () => {
     [['--max-gemini', '']],
     [['--preview-list', '']],
     [['--to', '']],
+    [['--score', 'plan.json', '--labels', 'a', '--labels', '']],
     [['--apply', 'plan.json', '--number', '']],
   ])('refuses the empty value in %j', (args) => {
     expect(() => readOptions(args)).toThrow('is empty');
@@ -90,6 +91,13 @@ describe('the days', () => {
       expect(selected(...args, ...mode)).toEqual(window);
     }
     expect(selected('--from', '2022-07-31', '--to', '2022-07-31').to).toBe('2022-07-31');
+  });
+
+  it('takes several labelled tables', () => {
+    expect(readOptions(['--score', 'p', '--labels', 'a', '--labels', 'b']).labels).toEqual([
+      'a',
+      'b',
+    ]);
   });
 
   it('are in the list for the owner', () => {
@@ -212,14 +220,13 @@ describe('approvedChanges', () => {
     }
   });
 
-  it('ends a preview with the whole command, and quotes a path with a space', () => {
-    const lines = applyHint('.env.production', 'plan.json', 'abc123').split('\n');
-    expect(lines).toContain(
-      '  npx tsx src/scripts/repair-phantom-mates.ts --env .env.production --apply plan.json --number abc123',
+  it('ends a preview with the command to copy, but not with the number', () => {
+    const hint = applyHint('.env.production', 'plan.json');
+    expect(hint.split('\n')).toContain(
+      '  npx tsx src/scripts/repair-phantom-mates.ts --env .env.production --apply plan.json --number PLAN_NUMBER',
     );
-    expect(applyHint('my env', "it's.json", 'a')).toContain(
-      "--env 'my env' --apply 'it'\\''s.json'",
-    );
+    expect(hint).toContain('at the top of that list');
+    expect(applyHint('my env', "it's.json")).toContain("--env 'my env' --apply 'it'\\''s.json'");
   });
 
   it('refuses an empty path instead of ignoring it', () => {

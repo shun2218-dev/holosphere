@@ -19,7 +19,9 @@ import {
 } from '@/ingestion/youtube';
 
 import {
+  asHostVideo,
   type OverlapSign,
+  OWN_VIDEO_DAYS,
   type OwnVideo,
   overlapNote,
   overlapSigns,
@@ -91,8 +93,13 @@ export interface Selection {
 /** Midnight in Japan at the start of a day. */
 const startOfDay = (day: string): number => Date.parse(`${day}T00:00:00+09:00`);
 
-/** So many days around the selected videos, to compare descriptions with enough others. */
-const OWN_VIDEO_DAYS = 60;
+async function readRoster(client: DbClient): Promise<RosterTalent[]> {
+  const { rows } = await client.query(
+    `SELECT id, name, name_jp AS "nameJp", generation, youtube_channel_id AS "channelId"
+       FROM talents ORDER BY id`,
+  );
+  return rows;
+}
 
 /**
  * The videos on the channels of everyone who may be removed, from around that time. One
@@ -100,7 +107,7 @@ const OWN_VIDEO_DAYS = 60;
  */
 async function readOwnVideos(
   client: DbClient,
-  streams: readonly SavedStream[],
+  streams: ReadonlyArray<Pick<SavedStream, 'hostId' | 'participantIds' | 'startedAt'>>,
   roster: readonly RosterTalent[],
 ): Promise<OwnVideo[]> {
   const mates = new Set(streams.flatMap((stream) => matesOn(stream, roster).map(({ id }) => id)));
@@ -137,10 +144,7 @@ export async function readSelection(
 }> {
   await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   try {
-    const { rows: roster } = await client.query(
-      `SELECT id, name, name_jp AS "nameJp", generation, youtube_channel_id AS "channelId"
-         FROM talents ORDER BY id`,
-    );
+    const roster = await readRoster(client);
     if (!roster.some(({ id }) => id === talentId)) {
       throw new Error(`There is no talent "${talentId}" in the database.`);
     }
@@ -290,7 +294,12 @@ export async function preview(input: PreviewInput): Promise<PreviewResult> {
 
     const overlaps = overlapSigns(
       {
-        ...stream,
+        id: stream.id,
+        hostId: stream.hostId,
+        times: [
+          { startedAt: stream.startedAt, durationMin: stream.durationMin ?? null },
+          { startedAt: video.startedAt, durationMin: video.durationMin },
+        ],
         titles: [video.title, stream.title],
         descriptions: [video.description, stream.description],
       },
@@ -421,13 +430,14 @@ export const usageLines = (youtube: YouTubeCallBudget, gemini: GeminiCallBudget)
 
 // ---- Writing ------------------------------------------------------------------------
 
-type Row = Pick<SavedStream, 'id' | 'title' | 'description' | 'startedAt'> & Credits;
+type Row = Pick<SavedStream, 'id' | 'title' | 'description' | 'startedAt' | 'durationMin'> &
+  Credits;
 
 /** Read the videos, with the transaction that last wrote each `streams` row. */
 async function readRows(client: DbClient, ids: string[]): Promise<Array<Row & { xmin: string }>> {
   const { rows } = await client.query(
     `SELECT s.id, s.title, s.description, s.started_at AS "startedAt", s.host_id AS "hostId",
-            s.kind, s.xmin::text AS xmin,
+            s.duration_min AS "durationMin", s.kind, s.xmin::text AS xmin,
             ARRAY(SELECT sp.talent_id FROM stream_participants sp
                    WHERE sp.stream_id = s.id ORDER BY sp.talent_id) AS "participantIds"
        FROM streams s
@@ -517,21 +527,51 @@ async function checkWritten(client: DbClient, repairs: readonly MateRepair[]): P
 type SaveFirst = (repairs: MateRepair[], transaction: string) => void;
 
 /**
+ * The videos on which someone's own videos now speak against a removal. The preview looked
+ * at the same, but a length, a title or a new video can have been saved since, and none of
+ * that is in the plan. Whoever can't be checked counts too.
+ */
+async function nowProtected(
+  client: DbClient,
+  repairs: readonly MateRepair[],
+  rows: readonly Row[],
+): Promise<string[]> {
+  const roster = await readRoster(client);
+  const ownVideos = await readOwnVideos(client, rows, roster);
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return repairs
+    .filter(({ streamId, removed }) => {
+      const row = byId.get(streamId);
+      if (!row) return true;
+      const signs = overlapSigns(asHostVideo(row), matesOn(row, roster), roster, ownVideos);
+      return removed.some((id) => !signs.has(id) || Boolean(signs.get(id)?.reason));
+    })
+    .map(({ streamId }) => streamId);
+}
+
+const listOf = (ids: readonly string[]): string =>
+  `${ids.slice(0, 20).join(', ')}${ids.length > 20 ? ', …' : ''}`;
+
+/**
  * Write approved changes in ONE transaction. It writes nothing at all if any of the
- * videos changed since the preview, or if they were already written.
+ * videos changed since the preview, or if they were already written. With `checkOverlap`,
+ * nor if anyone's own video now speaks for them. Only a plan from the owner's list goes
+ * without: that person chose the videos by hand, and the rules were never used.
  */
 export async function applyPlan(
   client: DbClient,
   repairs: MateRepair[],
   tables: string,
   saveFirst: SaveFirst,
+  { checkOverlap }: { checkOverlap: boolean },
 ): Promise<MateRepair[]> {
   if (repairs.length === 0) return [];
   await begin(client, true);
   try {
     await checkTables(client, tables);
     await lock(client, idsOf(repairs));
-    const { changed, done } = compareWithNow(repairs, await readRows(client, idsOf(repairs)));
+    const rows = await readRows(client, idsOf(repairs));
+    const { changed, done } = compareWithNow(repairs, rows);
     if (done.length === repairs.length) {
       await client.query('ROLLBACK');
       return [];
@@ -540,8 +580,14 @@ export async function applyPlan(
     if (different.length > 0) {
       throw new Error(
         `${different.length} video(s) changed since the preview, so nothing was written: ` +
-          `${different.slice(0, 20).join(', ')}${different.length > 20 ? ', …' : ''}. ` +
-          'Do another preview and have it reviewed.',
+          `${listOf(different)}. Do another preview and have it reviewed.`,
+      );
+    }
+    const kept = checkOverlap ? await nowProtected(client, repairs, rows) : [];
+    if (kept.length > 0) {
+      throw new Error(
+        `On ${kept.length} video(s) someone's own video now shows that they may have taken part, ` +
+          `so nothing was written: ${listOf(kept)}. Do another preview and have it reviewed.`,
       );
     }
     saveFirst(repairs, await transactionOf(client));

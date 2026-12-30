@@ -7,11 +7,14 @@ import {
   entriesOf,
   likelyReal,
   measureReport,
+  mergeLabels,
+  openSample,
   parseLabels,
   randomSample,
   sampleTable,
   scorePlan,
   scoreReport,
+  upperBound,
 } from './_phantom-mate-sample';
 import type { Decision, Reason, RosterTalent, SavedStream } from './_repair-phantom-mates';
 
@@ -53,6 +56,7 @@ const own = (n: number, title: string): OwnVideo => ({
   startedAt: STREAMS[n].startedAt,
   durationMin: 60,
 });
+const WINDOW = 'tsukumo-sana 2021-09-01以降';
 const named = STREAMS.map((s, i) => (i === 1 ? { ...s, title: '=Sana\tis\nhere' } : s));
 const ENTRIES = entriesOf(named, ROSTER, [
   own(1, 'With Kronii'),
@@ -90,18 +94,52 @@ describe('the samples', () => {
   });
 
   it('writes tables that read back, with nothing about the tool in the random one', () => {
-    const table = sampleTable('overlap', likelyReal(ENTRIES), ROSTER);
+    const table = sampleTable('overlap', likelyReal(ENTRIES), ROSTER, WINDOW);
     expect(parseLabels(table)).toEqual([
-      { sample: 'overlap', streamId: id(1), talentId: SANA, titleNamesMate: true, label: null },
-      { sample: 'overlap', streamId: id(2), talentId: SANA, titleNamesMate: false, label: null },
+      { sample: 'overlap', streamId: id(1), talentId: SANA, window: WINDOW, line: 2, label: null },
+      { sample: 'overlap', streamId: id(2), talentId: SANA, window: WINDOW, line: 3, label: null },
     ]);
     expect(table).toContain('watch?v=own1');
     // No cell can become a formula, and a title can't add a cell or a line.
     expect(table).not.toMatch(/(?:^|\t)[=+\-@]/m);
     expect(table).toContain('=Sana is here');
-    const random = sampleTable('random', randomSample(ENTRIES, 480, 'a'), ROSTER);
-    expect(parseLabels(random)).toHaveLength(480);
-    expect(random).not.toMatch(/own\d|evidence|題名|本人/);
+    expect(table.split('\n')[0]).toContain('title_names_mate');
+    for (const kind of ['random', 'open'] as const) {
+      const random = sampleTable(kind, randomSample(ENTRIES, 480, 'a'), ROSTER, WINDOW);
+      expect(parseLabels(random)).toHaveLength(480);
+      expect(random.split('\n')[0].split('\t')).toEqual([
+        'sample',
+        'label',
+        'url',
+        'mate',
+        'mate_name',
+        'host',
+        'date',
+        'window',
+        'title',
+      ]);
+      expect(random).not.toMatch(/own\d|\tyes|\tno\t/);
+    }
+  });
+
+  it('draws the third sample only from those whom the database leaves open', () => {
+    const all = openSample(ENTRIES, 480, 'a');
+    expect(all).toHaveLength(475);
+    expect(all.every(({ open }) => open)).toBe(true);
+    const keys = (list: typeof ENTRIES) => list.map(({ stream, mate }) => stream.id + mate.id);
+    const sample = keys(openSample(ENTRIES, 100, 'a'));
+    expect(sample).toHaveLength(100);
+    expect(keys(openSample([...ENTRIES].reverse(), 100, 'a'))).toEqual(sample);
+    // Not just the other random sample again.
+    expect(sample).not.toEqual(
+      keys(
+        randomSample(
+          ENTRIES.filter(({ open }) => open),
+          100,
+          'a',
+        ),
+      ),
+    );
   });
 
   it('counts by host and by mate', () => {
@@ -115,9 +153,10 @@ describe('the samples', () => {
   });
 });
 
-const HEADER = 'sample\tlabel\turl\tmate\ttitle_names_mate\ttitle';
-const row = (n: number, label: string, { sample = 'random', isNamed = 'no', mate = SANA } = {}) =>
-  `${sample}\t${label}\thttps://www.youtube.com/watch?v=${id(n)}\t${mate}\t${isNamed}\tA title`;
+const HEADER = 'sample\tlabel\turl\tmate\twindow\ttitle';
+const row = (n: number, label: string, { sample = 'random', mate = SANA, window = WINDOW } = {}) =>
+  `${sample}\t${label}\thttps://www.youtube.com/watch?v=${id(n)}\t${mate}\t${window}\tA title`;
+const table = (...rows: string[]) => parseLabels([HEADER, ...rows].join('\n'));
 
 describe('parseLabels', () => {
   it('reads what a spreadsheet saves', () => {
@@ -129,14 +168,59 @@ describe('parseLabels', () => {
     ['another file', 'KEY=secret', 'no column "sample"'],
     ['nothing in it', HEADER, 'no entries'],
     ['an unknown label', `${HEADER}\n${row(1, 'secret')}`, 'Line 2 .* unknown label'],
-    ['no address', `${HEADER}\nrandom\treal\tsecret\t${SANA}\tno\t`, 'Line 2 .* no address'],
+    ['no address', `${HEADER}\nrandom\treal\tsecret\t${SANA}\t\t`, 'Line 2 .* no address'],
     ['no talent', `${HEADER}\n${row(1, 'real', { mate: '' })}`, 'no talent'],
     ['another sample', `${HEADER}\n${row(1, 'real', { sample: 'x' })}`, 'unknown sample'],
-    ['no yes or no', `${HEADER}\n${row(1, 'real', { isNamed: '' })}`, 'yes or no'],
     ['an entry twice', `${HEADER}\n${row(1, 'real')}\n${row(1, 'wrong')}`, 'Line 3 .* same person'],
   ])('refuses %s, without its text', (_, text, message) => {
     expect(() => parseLabels(text)).toThrow(new RegExp(message));
     expect(() => parseLabels(text)).toThrow(/^(?!.*secret).*$/);
+  });
+});
+
+describe('mergeLabels', () => {
+  const inOpen = { sample: 'open' };
+
+  it('counts an entry once in each sample, and a table given twice only once', () => {
+    const random = table(row(1, 'real'), row(2, ''));
+    const open = table(row(1, 'real', inOpen), row(2, 'wrong', inOpen));
+    const merged = mergeLabels([random, open, random]);
+    expect(merged.map(({ sample, streamId, label }) => [sample, streamId, label])).toEqual([
+      ['random', id(1), 'real'],
+      // Nobody labelled it for this sample, so it stays open there.
+      ['random', id(2), null],
+      ['open', id(1), 'real'],
+      ['open', id(2), 'wrong'],
+    ]);
+    // The labelled one of two copies counts, in any order.
+    const done = table(row(2, 'wrong'));
+    for (const tables of [
+      [random, done],
+      [done, random],
+    ]) {
+      expect(mergeLabels(tables).find(({ streamId }) => streamId === id(2))?.label).toBe('wrong');
+    }
+  });
+
+  it('refuses two different labels for one entry', () => {
+    for (const other of ['wrong', 'unclear']) {
+      expect(() =>
+        mergeLabels([table(row(3, ''), row(1, 'real')), table(row(1, other, inOpen))]),
+      ).toThrow('line 2 of labelled file 2 has another label than line 3 of labelled file 1');
+    }
+  });
+});
+
+describe('upperBound', () => {
+  it.each([
+    [0, 30, 0.095],
+    [0, 100, 0.0295],
+    [1, 10, 0.3942],
+    [5, 50, 0.1991],
+    [3, 3, 1],
+    [0, 0, 1],
+  ])('is right for %i of %i', (lost, n, expected) => {
+    expect(upperBound(lost, n)).toBeCloseTo(expected, 3);
   });
 });
 
@@ -150,64 +234,123 @@ describe('scorePlan', () => {
     reason,
     note: '',
   });
-  const plan = [
-    decision(1, 'title-names-them'),
-    decision(2, 'overlap-names-host'),
-    decision(3, 'removed'),
-    decision(4, 'gemini-names-them'),
-    decision(5, 'removed'),
-    decision(6, 'removed'),
-    decision(7, 'block-not-links'),
-    decision(8, 'removed'),
-    decision(9, 'removed'),
-  ];
-  const labelled = (rows: string[]) => parseLabels([HEADER, ...rows].join('\n'));
-  const rows = [
-    row(1, 'real', { isNamed: 'yes' }),
-    row(2, 'real'),
-    row(3, 'real'),
-    row(4, 'real'),
-    row(5, 'wrong'),
-    row(6, 'wrong'),
-    row(7, 'wrong'),
-    row(8, 'unclear'),
-    row(9, ''),
-    row(10, 'real'),
-  ];
+  const planOf = (...reasons: Reason[]) => ({
+    window: WINDOW,
+    decisions: reasons.map((reason, i) => decision(i + 1, reason)),
+  });
+  const plan = planOf(
+    'title-names-them',
+    'overlap-names-host',
+    'removed',
+    'gemini-names-them',
+    'removed',
+    'removed',
+    'block-not-links',
+    'removed',
+    'removed',
+  );
+  const report = (score: ReturnType<typeof scorePlan>) => scoreReport(score).join('\n');
 
-  it('counts what was lost and what is left, and what shows nothing apart', () => {
-    const score = scorePlan(plan, labelled(rows));
-    expect(score).toEqual({
-      labelled: 9,
-      unlabelled: 1,
-      unclear: 1,
-      notInPlan: 1,
-      real: {
-        total: 4,
-        removed: 1,
-        titleNamed: 1,
-        keptByOverlap: 1,
-        tested: 2,
-        testedRemoved: 1,
+  it('counts what was lost and what is left, and by how far each got', () => {
+    const labels = [
+      ...['real', 'real', 'real', 'real', 'wrong', 'wrong', 'wrong', 'unclear', ''],
+      'real',
+    ];
+    const score = scorePlan(plan, table(...labels.map((label, i) => row(i + 1, label))));
+    expect(score.warnings).toEqual([]);
+    expect(score.samples).toEqual([
+      {
+        sample: 'random',
+        labelled: 9,
+        unlabelled: 1,
+        unclear: { total: 1, removed: 1 },
+        notInPlan: 1,
+        real: {
+          total: 4,
+          lost: 1,
+          rulesLost: 1,
+          stages: { 'title-name': 1, title: 0, overlap: 1, unavailable: 0, rules: 2, other: 0 },
+        },
+        wrong: { total: 3, removed: 2, left: 1 },
+        before: { wrong: 3, entries: 8 },
+        after: { wrong: 1, entries: 4, missing: 1 },
       },
-      wrong: { total: 3, removed: 2, left: 1 },
-      random: { before: 3 / 7, after: 1 / 4, entries: 7, left: 4 },
-    });
-    const text = scoreReport(score).join('\n');
-    expect(text).toContain('本当のコラボ: 4件。消してしまう: 1/4（25.0%）');
-    expect(text).toContain('直す前 42.9%（7件中） → 直したあと 25.0%（4件中）');
+    ]);
+    const text = report(score);
+    expect(text).toContain('「unclear」で、計画が外すもの: 1件');
+    expect(text).toContain('本当のコラボを消す割合: 1/2 = 50.0%（n=2、95%の上限 97.5%）');
+    expect(text).toContain(
+      '直す前 37.5%（3/8） → 直したあと 25.0%（1/4）。不完全: 1件が計画になく',
+    );
   });
 
-  it('has no rate of the window without a random sample', () => {
-    const score = scorePlan(plan, labelled([row(2, 'real', { sample: 'overlap' })]));
-    expect(score.random).toEqual({ before: null, after: null, entries: 0, left: 0 });
-    expect(score.real).toMatchObject({ total: 1, tested: 0 });
-    expect(scoreReport(score).join('\n')).toContain('無作為の見本（sample が random）でだけ');
+  it('does not take an unavailable video for a test of the rules', () => {
+    const missing: Reason[] = ['video-missing', 'youtube-failed', 'other-channel', 'not-finished'];
+    const other: Reason[] = ['title-collab-word', 'title-names-other', 'no-nicknames'];
+    const reasons: Reason[] = ['removed', ...missing, ...other];
+    const score = scorePlan(
+      planOf(...reasons),
+      table(...reasons.map((_, i) => row(i + 1, 'real'))),
+    );
+    expect(score.samples[0].real.stages).toMatchObject({
+      unavailable: 4,
+      title: 2,
+      other: 1,
+      rules: 1,
+    });
+    expect(report(score)).toContain('1/1 = 100.0%');
+    expect(report(score)).toContain('動画を調べられず残る: 4件');
+  });
+
+  it('takes the rate before from every labelled row, also those not in the plan', () => {
+    const score = scorePlan(planOf('gemini-names-them'), table(row(1, 'real'), row(20, 'wrong')));
+    expect(report(score)).toContain('直す前 50.0%（1/2） → 直したあと 0.0%（0/1）。不完全');
+  });
+
+  it('never pools the samples, and gives no rate for the overlap one', () => {
+    const labels = mergeLabels([
+      table(row(3, 'real', { sample: 'open' }), row(4, 'real', { sample: 'open' })),
+      table(row(4, 'real')),
+      table(row(2, 'real', { sample: 'overlap' }), row(3, 'real', { sample: 'overlap' })),
+    ]);
+    const score = scorePlan(plan, labels);
+    expect(
+      score.samples.map(({ sample, real }) => [sample, real.rulesLost, real.stages.rules]),
+    ).toEqual([
+      ['open', 1, 2],
+      ['random', 0, 1],
+      ['overlap', 1, 1],
+    ]);
+    const [, open, random, overlap] = report(score).split('■');
+    expect(open).toContain('1/2 = 50.0%');
+    expect(open).not.toContain('誤りの割合');
+    expect(random).toContain('0/1 = 0.0%（n=1、95%の上限 95.0%）');
+    expect(overlap).toContain('割合を出さない');
+    expect(overlap).not.toContain('%');
+  });
+
+  it('says when there are too few real collabs to prove anything', () => {
+    const scoreOf = (n: number) => {
+      const all = Array.from({ length: n }, (_, i) => i + 1);
+      const reasons = all.map((): Reason => 'gemini-names-them');
+      return report(scorePlan(planOf(...reasons), table(...all.map((i) => row(i, 'real')))));
+    };
+    expect(scoreOf(29)).toContain('証拠として足りない');
+    expect(scoreOf(30)).toContain('0/30 = 0.0%（n=30、95%の上限 9.5%）');
+    expect(scoreOf(30)).not.toContain('証拠として足りない');
+    expect(report(scorePlan(plan, table(row(5, 'wrong'))))).toContain('何も言えない');
+  });
+
+  it('warns first when the tables are not about this plan', () => {
+    const far = scorePlan(plan, table(row(1, 'real'), row(20, 'real'), row(21, 'wrong')));
+    expect(scoreReport(far)[0]).toMatch(/^※※ 注意: .*3件のうち2件が、この計画にない/);
+    const days = scorePlan(plan, table(row(1, 'real', { window: 'other days' })));
+    expect(scoreReport(days)[0]).toContain('期間が違う');
+    const unknown = scorePlan({ decisions: plan.decisions }, table(row(1, 'real')));
+    expect(scoreReport(unknown)[0]).toContain('期間がない');
   });
 
   it('can end with nothing left', () => {
-    const score = scorePlan(plan, labelled([row(5, 'wrong')]));
-    expect(score.random).toMatchObject({ before: 1, after: null });
-    expect(scoreReport(score).join('\n')).toContain('残る件なし');
+    expect(report(scorePlan(plan, table(row(5, 'wrong'))))).toContain('直したあと 残る件なし');
   });
 });

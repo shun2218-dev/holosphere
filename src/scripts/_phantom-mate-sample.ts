@@ -13,12 +13,13 @@ import {
 } from './_phantom-mate-overlap';
 import {
   DAY_IN_JAPAN,
-  type Decision,
   fingerprint,
   hasNicknames,
   labelOf,
+  type MateRecord,
   matesOn,
   REASONS,
+  type Reason,
   type RosterTalent,
   type SavedStream,
   titleSign,
@@ -84,9 +85,22 @@ export function randomSample(entries: readonly Entry[], size: number, seed: stri
   return Array.from({ length: size }, (_, i) => sorted[Math.floor(start + i * step)]);
 }
 
+/**
+ * Sample (c): only from those whom the database leaves open. Only they can be removed, so
+ * this one shows best how many real collabs a preview would lose. Its own seed keeps it
+ * independent of sample (b).
+ */
+export const openSample = (entries: readonly Entry[], size: number, seed: string): Entry[] =>
+  randomSample(
+    entries.filter(({ open }) => open),
+    size,
+    `${seed}|open`,
+  );
+
 // ---- The files to label --------------------------------------------------------------
 
-export type SampleKind = 'overlap' | 'random';
+/** `random` is from everyone, and `open` from those the database leaves open. */
+export type SampleKind = 'overlap' | 'random' | 'open';
 
 /** One cell. A spreadsheet would run a title that starts with "=" as a formula. */
 const cell = (text: string): string => {
@@ -95,17 +109,18 @@ const cell = (text: string): string => {
 };
 
 /**
- * A table with an empty `label` column. Only sample (a) says why an entry is in it: whoever
- * labels the random one shouldn't know what the tool thinks. There is no column with only
+ * A table with an empty `label` column. Only sample (a) says why an entry is in it, or what
+ * the title rule does: whoever labels the random ones shouldn't know what the tool thinks. There is no column with only
  * the video id, because some start with "-" and a spreadsheet would change them.
  */
 export function sampleTable(
   kind: SampleKind,
   entries: readonly Entry[],
   roster: readonly RosterTalent[],
+  window: string,
 ): string {
   const evidence = kind === 'overlap';
-  const header = ['sample', 'label', 'url', 'mate', 'mate_name', 'host', 'date'];
+  const header = ['sample', 'label', 'url', 'mate', 'mate_name', 'host', 'date', 'window', 'title'];
   const rows = entries.map(({ stream, mate, title, overlap }) => [
     kind,
     '',
@@ -114,14 +129,17 @@ export function sampleTable(
     labelOf(mate.id, roster),
     labelOf(stream.hostId, roster),
     DAY_IN_JAPAN.format(new Date(stream.startedAt)),
-    title.reason === 'title-names-them' ? 'yes' : 'no',
+    window,
     stream.title,
-    ...(evidence ? [overlap?.detail ?? '', overlap ? overlapNote(overlap) : ''] : []),
+    ...(evidence
+      ? [
+          title.reason === 'title-names-them' ? 'yes' : 'no',
+          overlap?.detail ?? '',
+          overlap ? overlapNote(overlap) : '',
+        ]
+      : []),
   ]);
-  return [
-    [...header, 'title_names_mate', 'title', ...(evidence ? ['evidence', 'own_video'] : [])],
-    ...rows,
-  ]
+  return [[...header, ...(evidence ? ['title_names_mate', 'evidence', 'own_video'] : [])], ...rows]
     .map((row) => `${row.map(cell).join('\t')}\n`)
     .join('');
 }
@@ -169,12 +187,17 @@ export interface LabelledEntry {
   sample: SampleKind;
   streamId: string;
   talentId: string;
-  titleNamesMate: boolean;
+  /** The talent and the days of the `--measure` run. */
+  window: string;
+  line: number;
   /** `null`: not labelled yet. */
   label: Label | null;
 }
 
 const LABELS: readonly string[] = ['real', 'wrong', 'unclear'] satisfies Label[];
+
+const isSample = (text: string | undefined): text is SampleKind =>
+  text === 'overlap' || text === 'random' || text === 'open';
 
 /** Reads a labelled table back. Errors have the line's number, and never its text. */
 export function parseLabels(text: string): LabelledEntry[] {
@@ -192,7 +215,7 @@ export function parseLabels(text: string): LabelledEntry[] {
     label: at('label'),
     url: at('url'),
     mate: at('mate'),
-    named: at('title_names_mate'),
+    window: at('window'),
   };
   const seen = new Set<string>();
   const entries = lines.flatMap((line, i): LabelledEntry[] => {
@@ -203,15 +226,13 @@ export function parseLabels(text: string): LabelledEntry[] {
     const cells = cellsOf(line);
     const label = (cells[columns.label] ?? '').toLowerCase();
     const sample = cells[columns.sample];
-    const named = cells[columns.named];
     const talentId = cells[columns.mate] ?? '';
     const streamId = /^https:\/\/www\.youtube\.com\/watch\?v=([\w-]+)$/.exec(
       cells[columns.url] ?? '',
     )?.[1];
     if (!streamId) return refuse('has no address of a video');
     if (talentId === '') return refuse('has no talent');
-    if (sample !== 'overlap' && sample !== 'random') return refuse('has an unknown sample');
-    if (named !== 'yes' && named !== 'no') return refuse('needs yes or no in title_names_mate');
+    if (!isSample(sample)) return refuse('has an unknown sample');
     if (label !== '' && !LABELS.includes(label)) {
       return refuse(`has an unknown label: use ${LABELS.join(', ')}, or nothing`);
     }
@@ -223,7 +244,8 @@ export function parseLabels(text: string): LabelledEntry[] {
         sample,
         streamId,
         talentId,
-        titleNamesMate: named === 'yes',
+        window: cells[columns.window] ?? '',
+        line: i + 2,
         label: label === '' ? null : (label as Label),
       },
     ];
@@ -232,101 +254,236 @@ export function parseLabels(text: string): LabelledEntry[] {
   return entries;
 }
 
-export interface Score {
-  labelled: number;
-  unlabelled: number;
-  unclear: number;
-  /** Labelled, but the plan never decided about them. They count nowhere else. */
-  notInPlan: number;
-  real: {
-    total: number;
-    removed: number;
-    /** Kept by the title anyway, so they show nothing about the other rules. */
-    titleNamed: number;
-    /** Kept by the very signal that chose sample (a): no evidence either. */
-    keptByOverlap: number;
-    /** The rest. Only these test the description rules and Gemini. */
-    tested: number;
-    testedRemoved: number;
-  };
-  wrong: { total: number; removed: number; left: number };
-  /** Share of wrong entries, only from the random sample. `null` without any. */
-  random: { before: number | null; after: number | null; entries: number; left: number };
+/**
+ * All tables together. An entry in two samples counts once in each; a table given twice
+ * counts once. The same entry can't be both real and wrong, whatever table says so.
+ */
+export function mergeLabels(tables: ReadonlyArray<readonly LabelledEntry[]>): LabelledEntry[] {
+  const labels = new Map<string, { label: Label; where: string }>();
+  const merged = new Map<string, LabelledEntry>();
+  for (const [i, table] of tables.entries()) {
+    for (const entry of table) {
+      const who = `${entry.streamId} ${entry.talentId}`;
+      const where = `line ${entry.line} of labelled file ${i + 1}`;
+      const before = labels.get(who);
+      if (entry.label !== null) {
+        if (before && before.label !== entry.label) {
+          throw new Error(`${where} has another label than ${before.where}, for the same entry.`);
+        }
+        labels.set(who, before ?? { label: entry.label, where });
+      }
+      const key = `${entry.sample} ${who}`;
+      const same = merged.get(key);
+      if (!same || same.label === null) merged.set(key, entry);
+    }
+  }
+  return [...merged.values()];
 }
 
-export function scorePlan(decisions: readonly Decision[], labels: readonly LabelledEntry[]): Score {
-  const decided = new Map(decisions.map((d) => [`${d.streamId} ${d.talentId}`, d]));
-  const all = labels.map((entry) => ({
-    ...entry,
-    decision: decided.get(`${entry.streamId} ${entry.talentId}`),
-  }));
-  const known = all.flatMap(({ decision, ...entry }) =>
-    decision && (entry.label === 'real' || entry.label === 'wrong')
-      ? [
-          {
-            ...entry,
-            reason: decision.reason,
-            removed: REASONS[decision.reason].outcome === 'remove',
-          },
-        ]
-      : [],
-  );
-  const real = known.filter(({ label }) => label === 'real');
-  const wrong = known.filter(({ label }) => label === 'wrong');
-  const removed = (list: typeof known): number => list.filter((entry) => entry.removed).length;
-  const isTitleNamed = (entry: (typeof known)[number]): boolean =>
-    entry.titleNamesMate || entry.reason === 'title-names-them';
-  const byOverlap = (entry: (typeof known)[number]): boolean =>
-    !isTitleNamed(entry) && entry.reason.startsWith('overlap-');
-  const tested = real.filter((entry) => !isTitleNamed(entry) && !byOverlap(entry));
-  const random = known.filter(({ sample }) => sample === 'random');
-  const left = random.filter((entry) => !entry.removed);
-  const wrongShare = (list: typeof known): number | null =>
-    list.length === 0 ? null : list.filter(({ label }) => label === 'wrong').length / list.length;
-  return {
-    labelled: all.filter(({ label }) => label !== null).length,
-    unlabelled: all.filter(({ label }) => label === null).length,
-    unclear: all.filter(({ label }) => label === 'unclear').length,
-    notInPlan: all.filter(({ label, decision }) => label !== null && !decision).length,
-    real: {
-      total: real.length,
-      removed: removed(real),
-      titleNamed: real.filter(isTitleNamed).length,
-      keptByOverlap: real.filter(byOverlap).length,
-      tested: tested.length,
-      testedRemoved: removed(tested),
-    },
-    wrong: {
-      total: wrong.length,
-      removed: removed(wrong),
-      left: wrong.length - removed(wrong),
-    },
-    random: {
-      before: wrongShare(random),
-      after: wrongShare(left),
-      entries: random.length,
-      left: left.length,
-    },
+/** How far a decision got. Only `rules` says anything about the description and Gemini. */
+type Stage = 'title-name' | 'title' | 'overlap' | 'unavailable' | 'rules' | 'other';
+
+const STAGE_OF = {
+  removed: 'rules',
+  'on-owner-list': 'other',
+  'title-names-them': 'title-name',
+  'title-names-other': 'title',
+  'title-collab-word': 'title',
+  'overlap-names-host': 'overlap',
+  'overlap-same-event': 'overlap',
+  'overlap-unclear': 'overlap',
+  'description-names-them': 'rules',
+  'description-collab-word': 'rules',
+  'description-names-other': 'rules',
+  'block-is-guest-list': 'rules',
+  'gemini-names-them': 'rules',
+  'no-nicknames': 'other',
+  'video-missing': 'unavailable',
+  'youtube-failed': 'unavailable',
+  'other-channel': 'unavailable',
+  'not-finished': 'unavailable',
+  'too-few-to-compare': 'rules',
+  'block-heading-changes': 'rules',
+  'block-not-links': 'rules',
+  'description-too-long': 'rules',
+  'gemini-blocked': 'rules',
+  'gemini-bad-answer': 'rules',
+  'gemini-failed': 'rules',
+  stopped: 'other',
+} as const satisfies Record<Reason, Stage>;
+
+/** With fewer real collabs than this, even no loss at all proves too little. */
+export const MIN_TESTED = 30;
+
+/**
+ * The highest true rate that still fits `lost` of `n`, with 95% confidence on one side:
+ * the exact (Clopper-Pearson) bound. About 3/n when nothing was lost.
+ */
+export function upperBound(lost: number, n: number): number {
+  if (n === 0 || lost >= n) return 1;
+  /** The chance of at most `lost` at this rate. */
+  const chance = (rate: number): number => {
+    let term = (1 - rate) ** n;
+    let sum = term;
+    for (let k = 1; k <= lost; k += 1) {
+      term *= ((n - k + 1) / k) * (rate / (1 - rate));
+      sum += term;
+    }
+    return sum;
   };
+  let [low, high] = [lost / n, 1];
+  for (let i = 0; i < 60; i += 1) {
+    const middle = (low + high) / 2;
+    if (chance(middle) > 0.05) low = middle;
+    else high = middle;
+  }
+  return high;
+}
+
+export interface SampleScore {
+  sample: SampleKind;
+  labelled: number;
+  unlabelled: number;
+  unclear: { total: number; removed: number };
+  /** Labelled, but the plan never decided about them. */
+  notInPlan: number;
+  /** Those in the plan, by how far they got. `lost` can only be among `rules` and `other`. */
+  real: { total: number; lost: number; stages: Record<Stage, number>; rulesLost: number };
+  wrong: { total: number; removed: number; left: number };
+  /** Only for `random`: the share of wrong entries among all real and wrong ones. */
+  before: { wrong: number; entries: number };
+  /** The same for what the plan leaves. Without those that aren't in the plan. */
+  after: { wrong: number; entries: number; missing: number };
+}
+
+export interface Score {
+  samples: SampleScore[];
+  warnings: string[];
+}
+
+export function scorePlan(
+  { decisions, window }: Pick<MateRecord, 'decisions' | 'window'>,
+  labels: readonly LabelledEntry[],
+): Score {
+  const decided = new Map(decisions.map((d) => [`${d.streamId} ${d.talentId}`, d]));
+  const all = labels.map((entry) => {
+    const reason = decided.get(`${entry.streamId} ${entry.talentId}`)?.reason;
+    return { ...entry, reason, removed: reason ? REASONS[reason].outcome === 'remove' : false };
+  });
+  const scoreOf = (sample: SampleKind): SampleScore => {
+    const mine = all.filter((entry) => entry.sample === sample);
+    const planned = mine.filter(({ reason }) => reason !== undefined);
+    const by = (list: typeof all, label: Label | null) => list.filter((e) => e.label === label);
+    const removed = (list: typeof all): number => list.filter((e) => e.removed).length;
+    const [real, wrong] = [by(planned, 'real'), by(planned, 'wrong')];
+    const stage = (name: Stage) => real.filter(({ reason }) => reason && STAGE_OF[reason] === name);
+    const known = by(mine, 'real').length + by(mine, 'wrong').length;
+    const labelled = mine.filter(({ label }) => label !== null);
+    return {
+      sample,
+      labelled: labelled.length,
+      unlabelled: mine.length - labelled.length,
+      unclear: { total: by(mine, 'unclear').length, removed: removed(by(mine, 'unclear')) },
+      notInPlan: labelled.filter(({ reason }) => reason === undefined).length,
+      real: {
+        total: real.length,
+        lost: removed(real),
+        stages: {
+          'title-name': stage('title-name').length,
+          title: stage('title').length,
+          overlap: stage('overlap').length,
+          unavailable: stage('unavailable').length,
+          rules: stage('rules').length,
+          other: stage('other').length,
+        },
+        rulesLost: removed(stage('rules')),
+      },
+      wrong: { total: wrong.length, removed: removed(wrong), left: wrong.length - removed(wrong) },
+      before: { wrong: by(mine, 'wrong').length, entries: known },
+      after: {
+        wrong: wrong.length - removed(wrong),
+        entries: real.length + wrong.length - removed(real) - removed(wrong),
+        missing: known - real.length - wrong.length,
+      },
+    };
+  };
+  const samples = (['open', 'random', 'overlap'] as const)
+    .filter((sample) => all.some((entry) => entry.sample === sample))
+    .map(scoreOf);
+
+  const warnings: string[] = [];
+  const labelled = all.filter(({ label }) => label !== null);
+  const missing = labelled.filter(({ reason }) => reason === undefined).length;
+  if (missing * 2 > labelled.length) {
+    warnings.push(
+      `ラベルを付けた${labelled.length}件のうち${missing}件が、この計画にない。別の期間の計画か、別の見本かもしれない`,
+    );
+  }
+  if (window === undefined) warnings.push('計画に期間がないので、見本と同じ期間か確かめられない');
+  else if (labels.some((entry) => entry.window !== window)) {
+    warnings.push(`見本と計画の、タレントか期間が違う（計画: ${window}）`);
+  }
+  return { samples, warnings };
 }
 
 const percent = (share: number): string => `${(share * 100).toFixed(1)}%`;
-const ratio = (part: number, whole: number): string =>
-  whole === 0 ? `${part}/${whole}` : `${part}/${whole}（${percent(part / whole)}）`;
 
-export function scoreReport(score: Score): string[] {
-  const { real, wrong, random } = score;
+const SAMPLE_TEXT: Readonly<Record<SampleKind, string>> = {
+  open: 'まだ決まらないものからの無作為の見本（open）',
+  random: '全体からの無作為の見本（random）',
+  overlap: '本人の動画から選んだ見本（overlap）',
+};
+
+/** The rate of real collabs lost, with how little or much it proves. */
+function lossLine({ rulesLost, stages }: SampleScore['real']): string {
+  const n = stages.rules;
+  if (n === 0) return '本当のコラボを消す割合: 調べられた本当のコラボがなく、何も言えない';
+  const enough =
+    n < MIN_TESTED ? `。証拠として足りない（${MIN_TESTED}件以上が必要、今は${n}件）` : '';
+  return (
+    `本当のコラボを消す割合: ${rulesLost}/${n} = ${percent(rulesLost / n)}` +
+    `（n=${n}、95%の上限 ${percent(upperBound(rulesLost, n))}）${enough}`
+  );
+}
+
+function sampleReport(score: SampleScore): string[] {
+  const { sample, real, wrong, unclear, before, after } = score;
+  const { stages } = real;
+  const lines = [
+    '',
+    `■ ${SAMPLE_TEXT[sample]}`,
+    `ラベルあり ${score.labelled}件（うち計画にない ${score.notInPlan}件）、ラベルなし ${score.unlabelled}件`,
+    `※ 「unclear」で、計画が外すもの: ${unclear.removed}件（unclear は全部で${unclear.total}件）${unclear.removed > 0 ? '。1件ずつ見直す' : ''}`,
+    // Chosen by the very signal that keeps them, so a rate would say nothing.
+    sample === 'overlap'
+      ? `本当のコラボを消す件数: ${real.lost}件（この見本からは割合を出さない）`
+      : lossLine(real),
+    `本当のコラボ（計画にあるもの）: ${real.total}件`,
+    `  説明文の規則か Gemini まで進んだ: ${stages.rules}件（うち消す ${real.rulesLost}件）`,
+    `  題名に本人の名前があって残る: ${stages['title-name']}件`,
+    `  題名のほかの言葉や名前で残る: ${stages.title}件`,
+    `  本人かほかの同期の動画から残る: ${stages.overlap}件`,
+    `  動画を調べられず残る: ${stages.unavailable}件`,
+    ...(stages.other > 0
+      ? [
+          `  そのほか（規則を使っていない）: ${stages.other}件（うち消す ${real.lost - real.rulesLost}件）`,
+        ]
+      : []),
+    `誤り（計画にあるもの）: ${wrong.total}件。消す ${wrong.removed}件、残る ${wrong.left}件`,
+  ];
+  if (sample !== 'random' || before.entries === 0) return lines;
+  const share = (part: { wrong: number; entries: number }): string =>
+    part.entries === 0
+      ? '残る件なし'
+      : `${percent(part.wrong / part.entries)}（${part.wrong}/${part.entries}）`;
   return [
-    `ラベルあり ${score.labelled}件（うち「unclear」${score.unclear}件、計画にない ${score.notInPlan}件）、ラベルなし ${score.unlabelled}件`,
-    `本当のコラボ: ${real.total}件。消してしまう: ${ratio(real.removed, real.total)}`,
-    `  題名に名前があり、題名の規則で残るもの: ${real.titleNamed}件（ほかの規則の証拠にはならない）`,
-    `  本人の動画から残したもの: ${real.keptByOverlap}件（ほかの規則の証拠にはならない）`,
-    `  それ以外（説明文の規則と Gemini を試せるもの）: ${real.tested}件。消してしまう: ${ratio(real.testedRemoved, real.tested)}`,
-    `誤り: ${wrong.total}件。消す: ${ratio(wrong.removed, wrong.total)}、残る: ${wrong.left}件`,
-    ...(random.before === null
-      ? ['誤りの割合は、無作為の見本（sample が random）でだけ計算する']
-      : [
-          `誤りの割合（無作為の見本だけ）: 直す前 ${percent(random.before)}（${random.entries}件中） → 直したあと ${random.after === null ? '残る件なし' : `${percent(random.after)}（${random.left}件中）`}`,
-        ]),
+    ...lines,
+    `誤りの割合: 直す前 ${share(before)} → 直したあと ${share(after)}` +
+      (after.missing > 0 ? `。不完全: ${after.missing}件が計画になく、数えていない` : ''),
   ];
 }
+
+export const scoreReport = ({ samples, warnings }: Score): string[] => [
+  ...warnings.map((text) => `※※ 注意: ${text}`),
+  ...samples.flatMap(sampleReport),
+];

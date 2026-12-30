@@ -915,6 +915,8 @@ export interface MateRecord {
   transaction: string | null;
   /** Which file this run applied or reverted, or the owner's list that a plan is from. */
   source: string | null;
+  /** Which talent and days a preview was about: see `windowLabel`. Older files lack it. */
+  window?: string;
   repairs: MateRepair[];
   decisions: Decision[];
 }
@@ -987,6 +989,10 @@ function followsDecisions({ decisions, repairs }: MateRecord): boolean {
     planned.every((key) => reviewed.includes(key))
   );
 }
+
+/** Whether the plan is from `--preview-list`. A plan never mixes both kinds. */
+export const isFromList = ({ decisions }: Pick<MateRecord, 'decisions'>): boolean =>
+  decisions.some(({ reason }) => reason === 'on-owner-list');
 
 /** The owner's list only speaks for one person, after her last day. An edited plan too. */
 const isListReasonAllowed = ({ reason, talentId, hostId, startedAt }: Decision): boolean =>

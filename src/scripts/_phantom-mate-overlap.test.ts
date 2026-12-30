@@ -62,6 +62,9 @@ describe('timingOf', () => {
     ['a part of it', at('10:35:07'), 'overlap', 30],
     ['a video inside it', at('10:10:07', 10), 'overlap', 10],
     ['less than an hour later', at('12:00:07'), 'near', 0],
+    ['exactly an hour later', at('12:05:07'), 'near', 0],
+    ['exactly an hour before', at('08:05:07'), 'near', 0],
+    ['one right after the other', at('11:05:07'), 'near', 0],
     ['less than an hour before', at('08:10:07'), 'near', 0],
     ['a start on the hour', at('11:00:00'), 'maybe', 0],
     ['an unknown length', at('02:00:07', 0), 'maybe', 0],
@@ -74,7 +77,7 @@ describe('timingOf', () => {
   });
 
   it.each([
-    ['much later', at('12:06:07')],
+    ['a second more than an hour later', at('12:05:08')],
     ['much earlier', at('08:04:07')],
     ['a start that cannot be read', { startedAt: 'never', durationMin: 60 }],
   ])('has nothing for %s', (_, other) => {
@@ -151,6 +154,45 @@ describe('overlapSign', () => {
 
   it('cannot tell when her title only hints at others', () => {
     expect(sign([own({ title: 'A secret collab' })])).toMatchObject({ reason: 'overlap-unclear' });
+    // Also when it only started soon after.
+    const later = own({ title: 'A collab', startedAt: '2022-02-01T04:40:11.000Z' });
+    expect(sign([later])).toMatchObject({ reason: 'overlap-unclear', timing: 'near' });
+  });
+
+  it('never lets a weak sign hide a strong one, for her or for the others', () => {
+    const fauna = ROSTER.find(({ id }) => id === 'ceres-fauna') as RosterTalent;
+    // Too few videos to tell whether the name is one of her usual links.
+    for (const description of [null, 'Kronii']) {
+      const videos = [own({ title: '【RAFT】 Sharks! A collab', description })];
+      const signs = overlapSigns(asHostVideo(stream()), [SANA, fauna], ROSTER, videos);
+      expect(signs.get(SANA.id)).toMatchObject({ reason: 'overlap-same-event' });
+      expect(signs.get(fauna.id)).toMatchObject({ reason: 'overlap-unclear', ofOther: true });
+    }
+  });
+
+  it('checks every time it is given', () => {
+    const video = asHostVideo(stream({ durationMin: 30 }));
+    const later = own({ title: 'Kronii', startedAt: '2022-02-01T04:03:04.000Z' });
+    expect(overlapSign(video, SANA, ROSTER, [later])).toBeNull();
+    const long = { startedAt: stream().startedAt, durationMin: 180 };
+    for (const times of [
+      [...video.times, long],
+      [long, ...video.times],
+    ]) {
+      expect(overlapSign({ ...video, times }, SANA, ROSTER, [later])).toMatchObject({
+        reason: 'overlap-names-host',
+      });
+    }
+  });
+
+  it('says the same whatever else was read, far from it in time', () => {
+    const named = own({ description: ['Painting', ...LINKS].join('\n') });
+    const far = usual.map((video, i) => ({
+      ...video,
+      id: `far${i}`,
+      startedAt: new Date(Date.UTC(2022, 5, 2 + i * 7, 20, 1, 2)).toISOString(),
+    }));
+    expect(sign([named, ...far])).toEqual(sign([named]));
   });
 
   it('has no reason for one about something else, but shows it', () => {
@@ -166,7 +208,9 @@ describe('overlapSign', () => {
     // Another day, near but about something else, of someone else, and the video itself.
     expect(sign([own({ title: 'Kronii', startedAt: '2022-02-03T02:10:11.000Z' })])).toBeNull();
     const later = '2022-02-01T04:40:11.000Z';
-    expect(sign([own({ title: 'A collab', startedAt: later })])).toBeNull();
+    expect(sign([own({ startedAt: later })])).toBeNull();
+    // The same game an hour later isn't the same event.
+    expect(sign([own({ title: '【Raft】 Sharks', startedAt: later })])).toBeNull();
     expect(sign([own({ title: 'Kronii', hostId: 'ceres-fauna' })])).toBeNull();
     expect(sign([own({ title: 'Kronii', id: 'host-video1' })])).toBeNull();
   });

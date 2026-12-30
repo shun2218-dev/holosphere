@@ -8,6 +8,7 @@
 import { lineHintsAtCollab, mentions } from './_phantom-mate-names';
 import {
   type ComparedVideo,
+  DAY_MS,
   namedWhere,
   REASONS,
   type Reason,
@@ -34,6 +35,13 @@ export const NEAR_MS = HOUR_MS;
 export const UNKNOWN_LENGTH_MS = 12 * HOUR_MS;
 /** Midnight sharp, in UTC or Japan, is probably only a date. */
 const DATE_ONLY_MS = 24 * HOUR_MS;
+/**
+ * Their descriptions are only compared within so many days. So what a sign says depends on
+ * the videos around it, and not on which others were read: `--apply` reads fewer.
+ */
+const COMPARE_DAYS = 60;
+/** So many days around the videos of the hosts must be read for `overlapSigns`. */
+export const OWN_VIDEO_DAYS = COMPARE_DAYS + 5;
 
 interface Span {
   start: number;
@@ -59,7 +67,7 @@ function spanOf({ startedAt, durationMin }: Pick<OwnVideo, 'startedAt' | 'durati
 
 /**
  * `overlap`: both ran at the same time. `maybe`: they may have, but a length or a start
- * isn't known well enough. `near`: they didn't, but less than an hour lay between them.
+ * isn't known well enough. `near`: they didn't, but at most an hour lay between them.
  */
 export type Timing = 'overlap' | 'maybe' | 'near';
 
@@ -70,7 +78,7 @@ export function timingOf(
   const [x, y] = [spanOf(a), spanOf(b)];
   const shared = Math.min(x.end, y.end) - Math.max(x.start, y.start);
   // Also for a date that can't be read: every comparison with NaN is false.
-  if (!(shared > -Math.max(x.slack, y.slack))) return null;
+  if (!(shared >= -Math.max(x.slack, y.slack))) return null;
   if (!x.exact || !y.exact) return { timing: 'maybe', minutes: 0 };
   return shared > 0
     ? { timing: 'overlap', minutes: Math.round(shared / MINUTE_MS) }
@@ -118,15 +126,22 @@ export interface OverlapSign {
   ofOther?: true;
 }
 
-/** What the video of the host says. The saved text and the one on YouTube both count. */
-export interface HostVideo
-  extends Pick<SavedStream, 'id' | 'hostId' | 'startedAt' | 'durationMin'> {
+/** What is known of the video of the host. What we saved and what YouTube says both count. */
+export interface HostVideo extends Pick<SavedStream, 'id' | 'hostId'> {
+  times: ReadonlyArray<Pick<OwnVideo, 'startedAt' | 'durationMin'>>;
   titles: readonly string[];
   descriptions: ReadonlyArray<string | null>;
 }
 
-export const asHostVideo = (stream: SavedStream): HostVideo => ({
-  ...stream,
+export const asHostVideo = (
+  stream: Pick<
+    SavedStream,
+    'id' | 'hostId' | 'startedAt' | 'durationMin' | 'title' | 'description'
+  >,
+): HostVideo => ({
+  id: stream.id,
+  hostId: stream.hostId,
+  times: [{ startedAt: stream.startedAt, durationMin: stream.durationMin ?? null }],
   titles: [stream.title],
   descriptions: [stream.description],
 });
@@ -147,12 +162,14 @@ export function overlapSign(
   const host = roster.find(({ id }) => id === video.hostId);
   if (!host) return null;
   const theirs = ownVideos.filter(({ id, hostId }) => hostId === mate.id && id !== video.id);
-  const length = { startedAt: video.startedAt, durationMin: video.durationMin ?? null };
-  const signs = theirs.flatMap((own): OverlapSign[] => {
-    const when = timingOf(length, own);
-    return when ? [{ ...evidence(video, host, own, when.timing, theirs), own, ...when }] : [];
-  });
-  const rank = ({ reason }: OverlapSign): number => STRENGTH.indexOf(reason);
+  const signs = theirs.flatMap((own) =>
+    video.times.flatMap((time): OverlapSign[] => {
+      const when = timingOf(time, own);
+      if (!when) return [];
+      const found = evidence(video, host, own, when.timing, theirs);
+      return (found.length > 0 ? found : [{ reason: null }]).map((e) => ({ ...e, own, ...when }));
+    }),
+  );
   const best = signs.sort((a, b) => rank(a) - rank(b) || b.minutes - a.minutes)[0];
   // One that was only near and is about something else says nothing at all.
   return best && (best.reason !== null || best.timing !== 'near') ? best : null;
@@ -191,48 +208,59 @@ export function overlapSigns(
 export const provesCollab = ({ reason }: OverlapSign): boolean =>
   reason !== null && REASONS[reason].outcome === 'kept';
 
+type Evidence = Pick<OverlapSign, 'reason' | 'detail'>;
+
+const rank = ({ reason }: Evidence): number => STRENGTH.indexOf(reason);
+
+/** Every sign in one video of theirs. A weak one must never hide a strong one. */
 function evidence(
   video: HostVideo,
   host: RosterTalent,
   own: OwnVideo,
   timing: Timing,
   theirs: readonly OwnVideo[],
-): Pick<OverlapSign, 'reason' | 'detail'> {
+): Evidence[] {
+  const signs: Evidence[] = [];
   if (mentions(own.title, host)) {
-    return { reason: 'overlap-names-host', detail: '本人の動画の題名に名前がある' };
+    signs.push({ reason: 'overlap-names-host', detail: '本人の動画の題名に名前がある' });
   }
   const text = own.description ?? '';
-  const linked =
-    text.includes(video.id) || video.descriptions.some((other) => other?.includes(own.id));
-  if (linked) {
-    return { reason: 'overlap-same-event', detail: '一方の説明文に、もう一方へのリンクがある' };
+  if (text.includes(video.id) || video.descriptions.some((other) => other?.includes(own.id))) {
+    signs.push({
+      reason: 'overlap-same-event',
+      detail: '一方の説明文に、もう一方へのリンクがある',
+    });
   }
   // Their description can list the links of the whole generation too, so a name in lines
   // that they always repeat shows nothing.
-  const where = namedWhere(compared(own), host, theirs.map(compared));
+  const time = Date.parse(own.startedAt);
+  const around = theirs.filter(
+    ({ startedAt }) => Math.abs(Date.parse(startedAt) - time) <= COMPARE_DAYS * DAY_MS,
+  );
+  const where = namedWhere(compared(own), host, around.map(compared));
   if (where === 'this-video') {
-    return {
+    signs.push({
       reason: 'overlap-names-host',
       detail: '本人の動画の説明文の、定型文ではない所に名前がある',
-    };
+    });
   }
   if (where === 'unknown') {
-    return {
+    signs.push({
       reason: 'overlap-unclear',
       detail: '本人の動画の説明文に名前があるが、定型文か分からない',
-    };
+    });
   }
-  if (timing === 'near') return { reason: null };
-  if (video.titles.some((title) => sharesTopic(title, own.title))) {
-    return { reason: 'overlap-same-event', detail: '題名のかっこの中が同じ' };
+  // The same game an hour later isn't the same event.
+  if (timing !== 'near' && video.titles.some((title) => sharesTopic(title, own.title))) {
+    signs.push({ reason: 'overlap-same-event', detail: '題名のかっこの中が同じ' });
   }
   if (lineHintsAtCollab(own.title)) {
-    return {
+    signs.push({
       reason: 'overlap-unclear',
       detail: '本人の動画の題名に、グループやコラボを表す言葉がある',
-    };
+    });
   }
-  return { reason: null };
+  return signs;
 }
 
 const compared = ({ id, description, startedAt }: OwnVideo): ComparedVideo => ({
