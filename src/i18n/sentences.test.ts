@@ -17,7 +17,7 @@ const entries = (value: unknown, key = ''): [string, string][] =>
  * style in `docs/UI_SPEC.md` §1.5 (#531). `except` lists the keys that may have them.
  */
 const NOT_OUR_WORDS: { find: RegExp; say: string; except?: readonly string[] }[] = [
-  { find: /ブランチ/, say: '支部' },
+  { find: /支部/, say: 'ブランチ' },
   { find: /ショート/, say: 'Shorts' },
   { find: /フィルタ/, say: '絞り込み' },
   { find: /絞り込みを?解除/, say: '絞り込みを外す' },

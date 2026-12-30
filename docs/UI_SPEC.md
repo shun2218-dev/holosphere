@@ -428,7 +428,7 @@ one of the forms it can find; the rest, and text outside the dictionary, need a 
 | 歌枠 | 歌枠ライブ | 「ライブ」 is another page |
 | 高評価 | いいね | YouTube's own word |
 | 大台 | マイルストーン | One word |
-| 支部 | ブランチ | The word fans use |
+| ブランチ | 支部, グループ | The owner's choice (#642). 「GROUP」 is a kind of live |
 | 本 for videos and streams, 回 for collabs, 回 or 回再生 for views | 5配信, 53 バージョン, 回視聴 | §3.8 |
 | 配信・動画の数, 配信・動画53本, 自分の配信・動画 (the name of a count) | 配信数, 53本の配信, 動画数 | The count has uploads in it too (#555) |
 | 絞り込む, 絞り込みを外す | 絞る, 絞り込みを解除, フィルタ | One word for one action |
