@@ -15,8 +15,8 @@ import { fillTemplate } from '@/utils/template';
  *   serializes bare — `musicCatalogHref` owns that rule).
  * - The number window comes from the pure `paginationItems` helper (unit
  *   tested): first/last/±1 around the current page with ellipsis gaps.
- * - The current page is a non-link with `aria-current="page"`; at the ends, a
- *   dim icon replaces the previous / next link.
+ * - The current page is a non-link with `aria-current="page"`. The first page has
+ *   no previous link and the last page no next one, and no gap is left (#639).
  * - The status line says only "Page 2 of 14". The result count is already above
  *   the list (#630).
  */
@@ -58,30 +58,16 @@ const NUMBER =
 
 const STEP = 'grid size-11 place-items-center';
 
-/** Previous or next: a link, or a dim icon with a hidden name when there is no such page. */
+/** The link to the previous or the next page. */
 function Step({
   direction,
   href,
   label,
 }: {
   direction: 'previous' | 'next';
-  href: string | null;
+  href: string;
   label: string;
 }) {
-  const icon = <Icon name={direction === 'previous' ? 'caret-left' : 'caret-right'} size="md" />;
-  if (href === null) {
-    return (
-      <span
-        aria-disabled="true"
-        className={cn(STEP, 'text-muted/60')}
-        data-testid={`pagination-${direction}-disabled`}
-      >
-        {icon}
-        {/* `aria-label` isn't valid on a plain span. */}
-        <span className="sr-only">{label}</span>
-      </span>
-    );
-  }
   return (
     <Link
       href={href}
@@ -94,7 +80,7 @@ function Step({
       )}
       data-testid={`pagination-${direction}`}
     >
-      {icon}
+      <Icon name={direction === 'previous' ? 'caret-left' : 'caret-right'} size="md" />
     </Link>
   );
 }
@@ -119,13 +105,15 @@ export function MusicPagination({
   return (
     <nav aria-label={labels.aria} className={className} data-testid="music-pagination">
       <ul className="flex flex-wrap items-center justify-center md:gap-1.5">
-        <li>
-          <Step
-            direction="previous"
-            href={page > 1 ? musicHrefAt(base, filter, page - 1) : null}
-            label={labels.previous}
-          />
-        </li>
+        {page > 1 && (
+          <li>
+            <Step
+              direction="previous"
+              href={musicHrefAt(base, filter, page - 1)}
+              label={labels.previous}
+            />
+          </li>
+        )}
 
         {items.map((item, index) =>
           item === 'ellipsis' ? (
@@ -164,13 +152,11 @@ export function MusicPagination({
           ),
         )}
 
-        <li>
-          <Step
-            direction="next"
-            href={page < totalPages ? musicHrefAt(base, filter, page + 1) : null}
-            label={labels.next}
-          />
-        </li>
+        {page < totalPages && (
+          <li>
+            <Step direction="next" href={musicHrefAt(base, filter, page + 1)} label={labels.next} />
+          </li>
+        )}
       </ul>
 
       <p className="mt-2 text-center text-xs text-muted" data-testid="pagination-status">

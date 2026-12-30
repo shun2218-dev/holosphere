@@ -11,6 +11,11 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Changed
+
+- **The pager** no longer shows a dim icon where there is no page to go to: the first page has no "<"
+  and the last page has no ">" (#639).
+
 ## [1.37.0] - 2026-12-30
 
 ### Added

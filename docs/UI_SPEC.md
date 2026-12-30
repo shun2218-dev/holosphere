@@ -308,7 +308,7 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
   count that is a link has › on its right (`caret-right`).
 - The pager (`MusicPagination`) also uses ‹ and › (`caret-left`, `caret-right`), alone, for
   the previous and the next page (#630). Each is 44px square with no background, and named
-  for screen readers. At the first and the last page the icon stays, dim, and isn't a link.
+  for screen readers. The first page has no ‹ and the last page no ›, with no gap left (#639).
   The numbers are 44px high, and close together on phones so that they stay on one row. The
   line below says only the page (「5/100ページ」): the count is above the list.
 - While the next page loads, the アバター someone pressed gets a dark veil (`#0b1226`, 65%)
