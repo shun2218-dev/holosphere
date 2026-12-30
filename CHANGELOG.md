@@ -11,6 +11,11 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Changed
+
+- **CI** runs its test jobs at the same time, and skips them when the same files have already passed,
+  as after a merge or when a release goes back into `develop` (#672).
+
 ## [1.39.0] - 2026-12-31
 
 ### Added
