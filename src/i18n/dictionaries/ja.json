@@ -31,13 +31,18 @@
   "nav": {
     "home": "HoloSphere ホーム",
     "music": "楽曲",
-    "language": "言語",
     "menu": "メニュー",
     "main": "メインメニュー",
     "breadcrumb": "パンくずリスト",
     "talents": "タレント",
     "lives": "ライブ",
-    "tags": "タグ"
+    "tags": "タグ",
+    "songs": "曲の一覧",
+    "activity": "アクティビティ",
+    "collab": "コラボ",
+    "calendar": "カレンダー",
+    "branches": "ブランチ",
+    "closeMenu": "メニューを閉じる"
   },
   "home": {
     "heading": "HoloSphere で楽曲を探す",

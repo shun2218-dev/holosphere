@@ -91,6 +91,7 @@ async function hydrated(page: Page, selector: string) {
   }, selector);
 }
 
+const MENU_BUTTON = 'button[aria-haspopup="dialog"]';
 const testId = (id: string) => `[data-testid="${id}"]`;
 
 /**
@@ -157,8 +158,9 @@ const LINKS: { name: string; from: string; link: string; shows: string }[] = [
   },
   {
     name: 'the tags',
+    // Only the menu and the footer have it (#636).
     from: '/ja/lives',
-    link: 'a[href="/ja/tags"]',
+    link: 'dialog a[href="/ja/tags"]',
     shows: testId('tags-category-trends'),
   },
   {
@@ -197,6 +199,10 @@ test.describe('Going to another page (#618)', () => {
         page.on('pageerror', (error) => problems.push(error.message));
         await slowPageData(page, { prefetches });
         await page.goto(from);
+        if (link.startsWith('dialog')) {
+          await hydrated(page, MENU_BUTTON);
+          await page.locator(MENU_BUTTON).click();
+        }
         await hydrated(page, link);
         if (prefetches) await page.waitForLoadState('networkidle');
         const url = page.url();

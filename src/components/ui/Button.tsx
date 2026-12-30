@@ -5,9 +5,9 @@ import { cn } from '@/utils/cn';
 export type ButtonProps = ComponentPropsWithRef<'button'>;
 
 /**
- * A square icon button (the phone menu's) with the shared focus ring. Give it an
- * `aria-label`. Directive-free so it can be
- * rendered from either a Server or a Client Component (the mobile menu trigger
+ * A square icon button (the header menu's, and its ×) with the shared focus ring and no
+ * background in any state (#636). Give it an `aria-label`. Directive-free so it can be
+ * rendered from either a Server or a Client Component (the menu's button
  * uses it inside the client `SiteNav`). Defaults `type="button"` to avoid
  * accidental form submits.
  */
@@ -16,7 +16,7 @@ export function Button({ type = 'button', className, ...rest }: ButtonProps) {
     <button
       type={type}
       className={cn(
-        'grid h-11 w-11 place-items-center text-muted transition hover:bg-inset hover:text-ink',
+        'grid h-11 w-11 place-items-center text-ink transition-colors hover:text-accent motion-reduce:transition-none',
         'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-50',
         className,
       )}

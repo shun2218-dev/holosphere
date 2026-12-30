@@ -24,11 +24,11 @@ export type IconName =
   | 'search' // submit a search
   | 'list' // the list view
   | 'calendar' // the calendar view
-  | 'menu' // open the phone's menu
+  | 'globe' // the other language
   | 'share' // share a record
   | 'eye' // a view count
   | 'sort' // the order of a list
-  | 'close' // empty a field, take a choice out, close the menu
+  | 'close' // empty a field, take a choice out
   | 'warning' // something failed
   | 'trophy' // view milestone / most-viewed
   | 'cake' // anniversary
@@ -85,7 +85,13 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
   list: <path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1" />,
   calendar: <path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
-  menu: <path d="M4 6h16M4 12h16M4 18h16" />,
+  globe: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <ellipse cx="12" cy="12" rx="4" ry="9" />
+      <path d="M3.6 9h16.8M3.6 15h16.8" />
+    </>
+  ),
   share: <path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M12 15V3M8 7l4-4 4 4" />,
   // The one filled icon: the owner kept its shape for now (#526, 2026-12-27).
   eye: (

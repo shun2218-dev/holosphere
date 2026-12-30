@@ -17,9 +17,15 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   to label by hand from the database alone: likely real collabs, a random sample of all, and one of
   those that a preview could still remove. `--score` compares a plan with the labelled tables, one
   sample at a time, and says when there is too little to prove anything (#336).
+- **The header's menu** is now on every screen size and has the whole site: each section with its other
+  views, the tags and the three branches. It slides in from the right over the page, which no longer
+  moves, and closes on a press outside it, on Escape and on any link (#636).
+- **The footer** also links to the lives, so every section can be reached without JavaScript (#636).
 
 ### Changed
 
+- **The language switch** shows only the other language, with a globe, and no longer looks like the page
+  you are on. It keeps the view and the filters. タグ moved from the header into the menu (#636).
 - **The pager** no longer shows a dim icon where there is no page to go to: the first page has no "<"
   and the last page has no ">". Both ends now have three numbers, such as "1 … 98 99 100" (#639).
 - **`repair-phantom-mates.ts --apply`** needs `--number`, the number printed on the list that was read,

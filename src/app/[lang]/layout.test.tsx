@@ -8,6 +8,7 @@ vi.mock('next/navigation', () => ({
     throw new Error('notFound');
   },
   usePathname: () => '/ja/talents/pekora',
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
 }));
 vi.mock('../globals.css', () => ({}));
@@ -45,9 +46,16 @@ describe('the root layout (#445)', () => {
     expect(footerOf(await htmlOf('en'))).toContain(en.meta.siteDisclaimer);
   });
 
+  it('links the footer to every section, for anyone without JavaScript (#636)', async () => {
+    const footer = footerOf(await htmlOf('ja'));
+    for (const path of ['music', 'talents', 'lives', 'tags']) {
+      expect(footer).toContain(`href="/ja/${path}"`);
+    }
+  });
+
   it('links the footer’s language switch to the same page in the other language', async () => {
     const footer = footerOf(await htmlOf('ja'));
     expect(footer).toContain('href="/en/talents/pekora"');
-    expect(footer).toContain('href="/ja/talents/pekora"');
+    expect(footer).not.toContain('href="/ja/talents/pekora"');
   });
 });

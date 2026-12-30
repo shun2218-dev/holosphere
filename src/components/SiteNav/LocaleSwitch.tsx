@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { Icon } from '@/components/ui/Icon';
 import { LOCALE_NAMES, LOCALES, type Locale } from '@/i18n/config';
 import { cn } from '@/utils/cn';
 import { setLocaleCookie, withLocale } from '@/utils/locale-path';
@@ -8,41 +9,49 @@ export interface LocaleSwitchProps {
   lang: Locale;
   /** Current path, from `usePathname()` in the parent client component. */
   pathname: string;
-  /** Accessible group name (localized "Language"). */
-  label: string;
-  /** Attach `data-testid="lang-<locale>"` — desktop bar only (unique ids). */
-  withTestIds?: boolean;
+  /** The address's query without the "?", from `PageQuery`: the other language keeps it. */
+  query?: string;
+  /** `lg` at the bottom of the menu on a phone. */
+  size?: 'md' | 'lg';
+  className?: string;
 }
 
 /**
- * Language switcher: each locale links to the same path with its prefix swapped
- * (via {@link withLocale}) and persists the choice in the `NEXT_LOCALE` cookie
- * the proxy reads. Locale comes from the URL, never `navigator.language`, so
- * server and client render identically.
+ * The language switch (#636): one link, to this page in the other language, with a globe
+ * and that language's own name. It is muted and never underlined, so it can't be taken
+ * for the page you are on. The same in the header, the menu and the footer.
+ *
+ * It persists the choice in the `NEXT_LOCALE` cookie the proxy reads. Locale comes from
+ * the URL, never `navigator.language`, so server and client render identically.
  */
-export function LocaleSwitch({ lang, pathname, label, withTestIds = false }: LocaleSwitchProps) {
+export function LocaleSwitch({
+  lang,
+  pathname,
+  query = '',
+  size = 'md',
+  className,
+}: LocaleSwitchProps) {
+  const other = LOCALES.find((locale) => locale !== lang) ?? lang;
   return (
-    <div className="flex items-center gap-1" role="group" aria-label={label}>
-      {LOCALES.map((locale) => {
-        const active = locale === lang;
-        return (
-          <Link
-            key={locale}
-            href={withLocale(pathname, locale)}
-            hrefLang={locale}
-            aria-current={active ? 'true' : undefined}
-            data-testid={withTestIds ? `lang-${locale}` : undefined}
-            // Persist the choice so a later bare-path visit resolves here.
-            onClick={() => setLocaleCookie(locale)}
-            className={cn(
-              'flex min-h-11 min-w-11 items-center justify-center rounded-label px-2 text-[13px] transition-colors hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none',
-              active ? 'text-ink underline decoration-1 underline-offset-8' : 'text-muted',
-            )}
-          >
-            {LOCALE_NAMES[locale]}
-          </Link>
-        );
-      })}
-    </div>
+    <Link
+      href={`${withLocale(pathname, other)}${query ? `?${query}` : ''}`}
+      lang={other}
+      hrefLang={other}
+      // Persist the choice so a later bare-path visit resolves here.
+      onClick={() => setLocaleCookie(other)}
+      className={cn(
+        'inline-flex min-h-11 items-center gap-[7px] text-muted text-sm transition-colors hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2 motion-reduce:transition-none',
+        size === 'lg' && 'max-md:text-base',
+        className,
+      )}
+    >
+      {/* The icon is as big as its own text size. */}
+      <Icon
+        name="globe"
+        strokeWidth={1.5}
+        className={cn('text-[18px]', size === 'lg' && 'max-md:text-[20px]')}
+      />
+      {LOCALE_NAMES[other]}
+    </Link>
   );
 }

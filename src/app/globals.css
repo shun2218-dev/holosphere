@@ -28,6 +28,8 @@
      both on everyone's background. */
   --hs-error: #ff5a5a;
   --hs-error-band: rgb(255 59 59 / 0.2);
+  /* The header's menu (#636): opaque, and the same on a talent's page. */
+  --hs-menu: #0b2263;
 }
 
 /*
@@ -47,6 +49,7 @@
   --color-on-accent: var(--hs-on-accent);
   --color-error: var(--hs-error);
   --color-error-band: var(--hs-error-band);
+  --color-menu: var(--hs-menu);
   /* Follows the accent unless a subtree sets its own focus colour. */
   --color-focus: var(--hs-focus, var(--hs-accent));
 
@@ -198,6 +201,226 @@ table.sr-only caption {
 @keyframes hs-nav-run {
   to {
     transform: translateX(300%);
+  }
+}
+
+/*
+ * The header's menu (#636): a drawer from the right, on a modal `<dialog>` as big as the
+ * window (`SiteMenu`). Only transform and opacity move. It opens in 320ms and closes in
+ * 220ms; `allow-discrete` keeps the closed dialog on the page until it has slid out, and a
+ * browser without it closes it at once.
+ */
+.site-menu {
+  /* The site's colours, also over a talent's page. */
+  --hs-accent: #8fe3ff;
+  --hs-muted: #c3cde2;
+  --hs-focus: #8fe3ff;
+
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  /* Not `hidden`, which focus could still scroll sideways. */
+  overflow: clip;
+  background: none;
+  color: var(--hs-ink);
+  transition:
+    display 220ms allow-discrete,
+    overlay 220ms allow-discrete;
+}
+
+.site-menu::backdrop {
+  background: none;
+}
+
+/* The page behind, darkened. A press on it is a press on the dialog. */
+.site-menu::before {
+  position: absolute;
+  inset: 0;
+  background: rgb(4 8 24 / 0.6);
+  opacity: 0;
+  transition: opacity 200ms linear;
+  content: "";
+  touch-action: none;
+}
+
+.site-menu[open]::before {
+  opacity: 1;
+  transition-duration: 320ms;
+}
+
+.site-menu-panel {
+  width: min(312px, 80vw);
+  transform: translateX(100%);
+  transition: transform 220ms cubic-bezier(0.4, 0, 0.6, 1);
+}
+
+.site-menu[open] .site-menu-panel {
+  transform: none;
+  transition: transform 320ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* The words come in after the drawer, one group after another, and leave together. */
+.site-menu-item {
+  opacity: 0;
+  transform: translateX(14px);
+  transition:
+    opacity 120ms linear,
+    transform 0s 220ms;
+}
+
+.site-menu[open] .site-menu-item {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 180ms linear,
+    transform 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: calc(70ms + var(--step) * 18ms);
+}
+
+/* The × starts exactly over the header's button. In a window wider than the page, that is
+   further in than the drawer's corner, and the × goes there. */
+.site-menu-bar {
+  padding-right: var(--hs-scrollbar, 0px);
+}
+
+.site-menu-close {
+  transition: transform 220ms cubic-bezier(0.4, 0, 0.6, 1);
+}
+
+.site-menu[open] .site-menu-close {
+  transition: transform 320ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  transform: translateX(max(0px, (100vw - var(--hs-scrollbar, 0px) - 1280px) / 2));
+}
+
+@media (min-width: 48rem) {
+  .site-menu-panel {
+    width: 360px;
+  }
+}
+
+/* The three lines of the button. They meet first and turn after that, or they would pass
+   through an arrow; closing, the other way round. */
+.menu-lines {
+  position: relative;
+  display: block;
+  width: 28px;
+  height: 1.5px;
+}
+
+.menu-lines > span {
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  transition:
+    rotate 110ms cubic-bezier(0.4, 0, 0.6, 1),
+    translate 100ms cubic-bezier(0.2, 0.7, 0.2, 1) 100ms,
+    opacity 0s 100ms;
+}
+
+.menu-lines > :first-child {
+  translate: 0 -8px;
+}
+
+.menu-lines > :last-child {
+  translate: 0 8px;
+}
+
+.site-menu[open] .menu-lines > span {
+  translate: 0 0;
+  transition:
+    translate 120ms cubic-bezier(0.4, 0, 0.6, 1),
+    rotate 200ms cubic-bezier(0.2, 0.7, 0.2, 1) 110ms,
+    opacity 0s 120ms;
+}
+
+.site-menu[open] .menu-lines > :first-child {
+  rotate: 45deg;
+}
+
+.site-menu[open] .menu-lines > :nth-child(2) {
+  opacity: 0;
+}
+
+.site-menu[open] .menu-lines > :last-child {
+  rotate: -45deg;
+}
+
+/* Where each part comes from when the dialog is first drawn. */
+@starting-style {
+  .site-menu[open]::before {
+    opacity: 0;
+  }
+
+  .site-menu[open] .site-menu-panel {
+    transform: translateX(100%);
+  }
+
+  .site-menu[open] .site-menu-item {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+
+  .site-menu[open] .site-menu-close {
+    transform: none;
+  }
+
+  .site-menu[open] .menu-lines > :nth-child(n) {
+    opacity: 1;
+    rotate: 0deg;
+  }
+
+  .site-menu[open] .menu-lines > :first-child {
+    translate: 0 -8px;
+  }
+
+  .site-menu[open] .menu-lines > :last-child {
+    translate: 0 8px;
+  }
+}
+
+/* The header under it. Its button gives way to the menu's × at once, and is back just before
+   that goes. */
+.site-header-swap {
+  transition: opacity 0s 200ms;
+}
+
+.site-header-fade {
+  transition: opacity 120ms linear 100ms;
+}
+
+.site-header[data-menu="open"] :is(.site-header-swap, .site-header-fade) {
+  opacity: 0;
+  transition-delay: 0s;
+}
+
+/* The page behind doesn't scroll, and the room its scrollbar had is kept. A margin, not
+   padding: what is laid over the whole body (a page's artwork) keeps its size too. */
+html[data-menu-open] {
+  overflow: hidden;
+}
+
+html[data-menu-open] body {
+  margin-right: var(--hs-scrollbar, 0px);
+}
+
+@media (forced-colors: active) {
+  .menu-lines > span {
+    background: ButtonText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-menu,
+  .site-menu::before,
+  .site-menu *,
+  .site-header-swap,
+  .site-header-fade,
+  .site-header-swap .menu-lines > span {
+    /* Over the open menu's own rules, which are more specific. */
+    transition: none !important;
   }
 }
 
