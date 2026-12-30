@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 test.describe('Home hub', () => {
   test('redirects a locale-less path to a prefixed locale', async ({ page }) => {
@@ -67,10 +67,9 @@ for (const [name, viewport] of [
       const button = nav.locator('button[aria-haspopup="dialog"]');
       const menu = page.getByRole('dialog', { name: 'メニュー' });
       await expect(menu).toBeHidden();
-      await expect(async () => {
-        await button.press('Enter');
-        await expect(menu).toBeVisible({ timeout: 500 });
-      }).toPass();
+      // Once, and maybe before React listens: the browser opens it by itself then.
+      await button.press('Enter');
+      await expect(menu).toBeVisible();
       await expect(menu.getByRole('button', { name: 'メニューを閉じる' })).toBeFocused();
       await page.keyboard.press('Tab');
       await expect(menu.getByTestId('menu-brand')).toBeFocused();
@@ -108,13 +107,12 @@ for (const [name, viewport] of [
         });
       const before = await place();
       const menu = page.getByRole('dialog', { name: 'メニュー' });
-      await expect(async () => {
-        // Not `click()`, which would first scroll the whole button back into view.
-        await page
-          .locator('button[aria-haspopup="dialog"]')
-          .evaluate((it: HTMLElement) => it.click());
-        await expect(menu).toBeVisible({ timeout: 500 });
-      }).toPass();
+      // Not `click()`, which would first scroll the whole button back into view.
+      await page
+        .locator('button[aria-haspopup="dialog"]')
+        .evaluate((it: HTMLElement) => it.click());
+      await expect(menu).toBeVisible();
+      await expect(page.locator('html')).toHaveAttribute('data-menu-open', '');
       await page.mouse.move(20, 400);
       await page.mouse.wheel(0, 600);
       // Longer than the menu takes to open.
@@ -135,10 +133,8 @@ for (const [name, viewport] of [
       const button = page.locator('button[aria-haspopup="dialog"]');
       const menu = page.getByRole('dialog', { name: 'メニュー' });
       const collab = menu.getByRole('link', { name: 'コラボ' });
-      await expect(async () => {
-        await button.click();
-        await expect(menu).toBeVisible({ timeout: 500 });
-      }).toPass();
+      await button.click();
+      await expect(menu).toBeVisible();
       await expect(menu.locator('[aria-current="page"]')).toHaveText('タレント');
       await collab.click();
       await expect(menu).toBeHidden();
@@ -157,6 +153,81 @@ for (const [name, viewport] of [
   });
 }
 
+/** Holds back what matches until the returned function is called. */
+async function holdBack(page: Page, matches: (url: URL) => boolean) {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(matches, async (route) => {
+    await released;
+    await route.continue();
+  });
+  return release;
+}
+
+test.describe('The menu while something is slow (#636)', () => {
+  // The 404 page: it has the header, and nothing to wait for.
+  const QUIET = '/ja/missing';
+
+  test('opens and closes before the scripts run, and stays open when they do', async ({ page }) => {
+    const release = await holdBack(
+      page,
+      (url) => url.pathname.startsWith('/_next/static/') && url.pathname.endsWith('.js'),
+    );
+    await page.goto(QUIET, { waitUntil: 'commit' });
+    // The HTML is all there: the footer comes after the menu.
+    await expect(page.getByTestId('site-disclaimer')).toBeVisible();
+    const button = page.locator('button[aria-haspopup="dialog"]');
+    const menu = page.getByRole('dialog', { name: 'メニュー' });
+    const close = menu.getByRole('button', { name: 'メニューを閉じる' });
+    await button.press('Enter');
+    await expect(menu).toBeVisible();
+    await expect(close).toBeFocused();
+    await close.click();
+    await expect(menu).toBeHidden();
+    await expect(button).toBeFocused();
+
+    await button.click();
+    await expect(menu).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(menu.getByTestId('menu-brand')).toBeFocused();
+    release();
+    // React takes the open menu over: the page stops, and the focus stays where it was.
+    await expect(page.locator('html')).toHaveAttribute('data-menu-open', '');
+    await expect(menu).toBeVisible();
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await expect(menu.getByTestId('menu-brand')).toBeFocused();
+    // One press, one change: the browser's own way doesn't open it again.
+    await close.click();
+    await expect(menu).toBeHidden();
+    await expect(button).toBeFocused();
+    await expect(page.locator('html')).not.toHaveAttribute('data-menu-open');
+    await button.click();
+    await expect(menu).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-menu-open', '');
+  });
+
+  test('opened again while a page loads, it closes when that page comes', async ({ page }) => {
+    await page.goto(QUIET);
+    const button = page.locator('button[aria-haspopup="dialog"]');
+    const menu = page.getByRole('dialog', { name: 'メニュー' });
+    await button.click();
+    await expect(page.locator('html')).toHaveAttribute('data-menu-open', '');
+    const release = await holdBack(page, (url) => url.searchParams.has('_rsc'));
+    await menu.getByRole('link', { name: 'タレント', exact: true }).click();
+    await expect(menu).toBeHidden();
+    await button.click();
+    await expect(menu).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`${QUIET}$`));
+
+    release();
+    await expect(page).toHaveURL(/\/ja\/talents$/);
+    await expect(menu).toBeHidden();
+    await expect(page.locator('html')).not.toHaveAttribute('data-menu-open');
+  });
+});
+
 test.describe('The menu with less motion (#636)', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
@@ -164,10 +235,8 @@ test.describe('The menu with less motion (#636)', () => {
     await page.goto('/ja');
     const button = page.locator('button[aria-haspopup="dialog"]');
     const menu = page.getByRole('dialog', { name: 'メニュー' });
-    await expect(async () => {
-      await button.click();
-      await expect(menu).toBeVisible({ timeout: 500 });
-    }).toPass();
+    await button.click();
+    await expect(menu).toBeVisible();
     const moving = () =>
       page.evaluate(
         () =>

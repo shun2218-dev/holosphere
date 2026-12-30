@@ -1,7 +1,8 @@
 import Link from 'next/link';
-import { type CSSProperties, type MouseEvent, type RefObject, useId } from 'react';
+import { type CSSProperties, type MouseEvent, useId } from 'react';
 
 import { Button } from '@/components/ui/Button';
+import { dialogCommand, type HeaderMenu } from '@/hooks/useHeaderMenu';
 import type { Locale } from '@/i18n/config';
 import { cn } from '@/utils/cn';
 
@@ -25,16 +26,14 @@ export interface SiteMenuProps {
   pathname: string;
   /** The address's query, for the view shown (`?view=`) and the language switch. */
   query: string;
-  open: boolean;
-  onClose: () => void;
-  /** The browser closed it by itself. */
-  onClosed: () => void;
-  dialogRef: RefObject<HTMLDialogElement | null>;
-  closeRef: RefObject<HTMLButtonElement | null>;
+  menu: Omit<HeaderMenu, 'open' | 'triggerRef' | 'onOpenClick'>;
 }
 
 const LINK =
   'transition-colors hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2 motion-reduce:transition-none';
+/** An invisible area at least 44px each way to press, centred on the word (#521). */
+const PRESS =
+  'relative before:absolute before:left-[calc(50%-max(50%,22px))] before:w-[max(100%,44px)]';
 /** Exactly this page. */
 const HERE = 'text-accent underline decoration-1 underline-offset-8';
 
@@ -61,6 +60,8 @@ function Under({
             aria-current={link.href === here ? 'page' : undefined}
             className={cn(
               LINK,
+              PRESS,
+              'before:inset-y-0 md:before:-inset-y-1',
               'flex min-h-11 items-center whitespace-nowrap text-base md:min-h-9',
               link.href === here && HERE,
             )}
@@ -82,18 +83,7 @@ function Under({
  * The section you are in has the accent; a line is under exactly the page or view shown.
  * The motion is in `globals.css` (`.site-menu`).
  */
-export function SiteMenu({
-  id,
-  lang,
-  labels,
-  pathname,
-  query,
-  open,
-  onClose,
-  onClosed,
-  dialogRef,
-  closeRef,
-}: SiteMenuProps) {
+export function SiteMenu({ id, lang, labels, pathname, query, menu }: SiteMenuProps) {
   const branchesId = useId();
   const here = menuHrefOf(lang, pathname, query);
   const sections = menuSections(lang, labels);
@@ -102,26 +92,34 @@ export function SiteMenu({
   // the dialog itself, and nothing in it.
   const onClick = (event: MouseEvent<HTMLDialogElement>) => {
     const target = event.target as Element;
-    if (target === event.currentTarget || target.closest('a')) onClose();
+    if (target === event.currentTarget || target.closest('a')) menu.close();
   };
 
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: Escape and the × do it from the keyboard.
     <dialog
-      ref={dialogRef}
+      ref={menu.dialogRef}
       id={id}
       aria-label={labels.menu}
-      // While it slides out it is still drawn, and must not be pressed or focused.
-      inert={!open}
+      // While it slides out it is still drawn, and must not be pressed or focused. Not
+      // inert from the start: the browser may open it before React runs, and the `open`
+      // it then has is not a mistake in the server's HTML.
+      inert={menu.leaving}
+      suppressHydrationWarning
       onClick={onClick}
-      onClose={onClosed}
+      onClose={menu.onClosed}
       className="site-menu"
       data-testid="site-menu"
     >
       <div className="site-menu-bar pointer-events-none absolute inset-x-0 top-0 z-10">
         <div className="mx-auto flex h-19 w-full max-w-[1280px] items-center justify-end px-5 md:px-10">
           <div className="site-menu-close pointer-events-auto -mr-2">
-            <Button ref={closeRef} aria-label={labels.closeMenu} onClick={onClose}>
+            <Button
+              ref={menu.closeRef}
+              aria-label={labels.closeMenu}
+              onClick={menu.onCloseClick}
+              {...dialogCommand(id, 'close')}
+            >
               <MenuLines />
             </Button>
           </div>
@@ -147,8 +145,8 @@ export function SiteMenu({
                   aria-current={section.href === here ? 'page' : undefined}
                   className={cn(
                     LINK,
-                    // `before`: 44px to press, without moving the lines apart.
-                    'relative block w-fit text-[22px] leading-9 tracking-[-0.01em] before:absolute before:inset-x-0 before:-inset-y-1',
+                    PRESS,
+                    'block w-fit text-[22px] leading-9 tracking-[-0.01em] before:-inset-y-1',
                     section.href === here
                       ? HERE
                       : isInSection(pathname, section.href) && 'text-accent',

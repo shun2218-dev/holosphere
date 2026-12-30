@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useId, useState } from 'react';
 
 import { Button } from '@/components/ui/Button';
-import { useHeaderMenu } from '@/hooks/useHeaderMenu';
+import { dialogCommand, useHeaderMenu } from '@/hooks/useHeaderMenu';
 import { DEFAULT_LOCALE, type Locale } from '@/i18n/config';
 
 import { LocaleSwitch } from './LocaleSwitch';
@@ -69,12 +69,16 @@ export interface SiteNavProps {
  */
 export function SiteNav({ lang = DEFAULT_LOCALE, labels = DEFAULT_LABELS }: SiteNavProps) {
   const pathname = usePathname();
-  const [query, setQuery] = useState('');
+  // Null until the scripts have read it (`PageQuery`).
+  const [knownQuery, setQuery] = useState<string | null>(null);
+  const query = knownQuery ?? '';
   const menuId = useId();
-  const { open, show, close, onClosed, triggerRef, dialogRef, closeRef } = useHeaderMenu();
+  const { triggerRef, onOpenClick, ...menu } = useHeaderMenu(
+    knownQuery === null ? null : `${pathname}?${knownQuery}`,
+  );
 
   return (
-    <header className="site-header relative z-40" data-menu={open ? 'open' : undefined}>
+    <header className="site-header relative z-40">
       <PageQuery onChange={setQuery} />
       <nav aria-label={labels.main} className="mx-auto w-full max-w-[1280px] px-5 md:px-10">
         <div className="flex h-19 items-center justify-between gap-3">
@@ -89,15 +93,16 @@ export function SiteNav({ lang = DEFAULT_LOCALE, labels = DEFAULT_LABELS }: Site
                 className="relative before:absolute before:left-0 before:h-4 before:w-px before:bg-white/28 max-md:hidden md:pl-7"
               />
             </div>
-            {/* Without scripts it could not open; the footer has every section. */}
+            {/* Not every browser could open it without scripts; the footer has every section. */}
             <div className="site-header-swap -mr-2 noscript:hidden">
               <Button
                 ref={triggerRef}
                 aria-label={labels.menu}
                 aria-haspopup="dialog"
-                aria-expanded={open}
+                aria-expanded={menu.open}
                 aria-controls={menuId}
-                onClick={show}
+                onClick={onOpenClick}
+                {...dialogCommand(menuId, 'show-modal')}
               >
                 <MenuLines />
               </Button>
@@ -111,11 +116,7 @@ export function SiteNav({ lang = DEFAULT_LOCALE, labels = DEFAULT_LABELS }: Site
         labels={labels}
         pathname={pathname}
         query={query}
-        open={open}
-        onClose={close}
-        onClosed={onClosed}
-        dialogRef={dialogRef}
-        closeRef={closeRef}
+        menu={menu}
       />
     </header>
   );

@@ -78,6 +78,17 @@ const openMenu = async (canvasElement: HTMLElement) => {
   return found;
 };
 
+/** The box to press: a link's own, and its invisible `::before` where it has one. */
+const pressBox = (link: Element) => {
+  const { width, height } = link.getBoundingClientRect();
+  const before = getComputedStyle(link, '::before');
+  const size = (value: string) => Number.parseFloat(value) || 0;
+  return {
+    width: Math.max(width, size(before.width)),
+    height: Math.max(height, size(before.height)),
+  };
+};
+
 /** The menu in the window: its size, nothing cut off, and everything big enough to press. */
 const fits = async ({ dialog, menu }: ReturnType<typeof parts>, drawer: number) => {
   const panel = dialog.querySelector('.site-menu-panel')?.getBoundingClientRect();
@@ -90,6 +101,9 @@ const fits = async ({ dialog, menu }: ReturnType<typeof parts>, drawer: number) 
     const box = link.getBoundingClientRect();
     await expect(box.left).toBeGreaterThanOrEqual((panel?.left ?? 0) + 16);
     await expect(box.right).toBeLessThanOrEqual(window.innerWidth - 16);
+    const press = pressBox(link);
+    await expect(press.width, link.textContent ?? '').toBeGreaterThanOrEqual(44);
+    await expect(press.height, link.textContent ?? '').toBeGreaterThanOrEqual(44);
   }
   await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
 };
@@ -268,6 +282,21 @@ export const OpenNarrowPhone: Story = {
     await fits(found, 256);
     // The drawer's own logo has room for its name here too.
     await expect(found.menu.getByText('Sphere').getBoundingClientRect().width).toBeGreaterThan(20);
+
+    // The other language is below the window, and the drawer scrolls to it, not the page.
+    const english = found.menu.getByRole('link', { name: 'English' });
+    const list = english.closest('.overflow-y-auto');
+    if (!list) throw new Error('the drawer does not scroll');
+    await expect(english.getBoundingClientRect().top).toBeGreaterThan(window.innerHeight);
+    const page = found.canvas.getByTestId('behind').getBoundingClientRect().top;
+    list.scrollTo({ top: list.scrollHeight });
+    await waitFor(() =>
+      expect(english.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight),
+    );
+    await expect(found.canvas.getByTestId('behind').getBoundingClientRect().top).toBe(page);
+    await expect(window.scrollY).toBe(0);
+    // Back to the top, for whoever looks at the story.
+    list.scrollTo({ top: 0 });
   },
 };
 

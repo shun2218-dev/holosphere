@@ -391,7 +391,7 @@ table.sr-only caption {
   transition: opacity 120ms linear 100ms;
 }
 
-.site-header[data-menu="open"] :is(.site-header-swap, .site-header-fade) {
+.site-header:has(.site-menu[open]) :is(.site-header-swap, .site-header-fade) {
   opacity: 0;
   transition-delay: 0s;
 }

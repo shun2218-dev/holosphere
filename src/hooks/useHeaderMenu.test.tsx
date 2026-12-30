@@ -1,18 +1,25 @@
 import { act, render, screen } from '@testing-library/react';
+import { hydrateRoot } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import { useHeaderMenu } from './useHeaderMenu';
 
-function Menu() {
-  const menu = useHeaderMenu();
+function Menu({ address = '/ja?' }: { address?: string | null }) {
+  const menu = useHeaderMenu(address);
   return (
     <>
-      <button ref={menu.triggerRef} type="button" onClick={menu.show}>
+      <button ref={menu.triggerRef} type="button" onClick={menu.onOpenClick}>
         open
       </button>
-      <dialog ref={menu.dialogRef} onClose={menu.onClosed} data-testid="dialog">
+      <dialog
+        ref={menu.dialogRef}
+        onClose={menu.onClosed}
+        suppressHydrationWarning
+        data-testid="dialog"
+      >
         <a href="/ja">first</a>
-        <button ref={menu.closeRef} type="button" onClick={menu.close}>
+        <button ref={menu.closeRef} type="button" onClick={menu.onCloseClick}>
           close
         </button>
       </dialog>
@@ -75,6 +82,45 @@ describe('useHeaderMenu', () => {
       window.dispatchEvent(new PopStateEvent('popstate'));
     });
     expectClosed();
+  });
+
+  it('closes when another page or view comes, but not when the query becomes known', async () => {
+    const { rerender } = render(<Menu address={null} />);
+    await open();
+    rerender(<Menu address="/ja/talents?" />);
+    expect(dialog().open).toBe(true);
+    rerender(<Menu address="/ja/talents?view=collab" />);
+    expectClosed();
+    await open();
+    rerender(<Menu address="/ja/tags?" />);
+    expectClosed();
+  });
+
+  it('cancels the browser’s own way to open and close, so nothing happens twice', async () => {
+    render(<Menu />);
+    for (const name of ['open', 'close']) {
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+      await act(async () => {
+        screen.getByText(name, { selector: 'button' }).dispatchEvent(event);
+      });
+      expect(event.defaultPrevented).toBe(true);
+    }
+  });
+
+  it('takes over a menu the browser opened before the scripts ran', async () => {
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(<Menu />);
+    document.body.append(container);
+    dialog().showModal();
+    screen.getByText('first').focus();
+    const reactRoot = await act(async () => hydrateRoot(container, <Menu />));
+    expect(screen.getByRole('status')).toHaveTextContent('open');
+    expect(root).toHaveAttribute('data-menu-open');
+    expect(screen.getByText('first')).toHaveFocus();
+    await press('close');
+    expectClosed();
+    act(() => reactRoot.unmount());
+    container.remove();
   });
 
   it('leaves nothing behind when the header goes while it is open', async () => {

@@ -349,8 +349,12 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
   included. A filter (`?q=`, `?branch=`) doesn't change which page it is.
 - It is a modal `<dialog>`: the browser keeps the page behind it inert and closes it on Escape.
   The ×, the page behind and every link in it close it too, a link to the page shown included.
+  So does a new page or view that comes while it is open.
   Focus starts on the × and goes back to the button. The page behind doesn't scroll, and nothing
   moves when its scrollbar goes (`useHeaderMenu`).
+- Its buttons also have `commandfor`, so the browser opens and closes it by itself before the scripts
+  run (Chrome 135, Firefox 144, Safari 26.2). An older browser waits for the scripts.
+- Every link has at least 44px each way to press, by an invisible area where the word is smaller.
 - It opens in 320ms and closes in 220ms, its words one group after another. Only `transform` and
   `opacity` move, and nothing does with `prefers-reduced-motion: reduce`.
 - **The language switch** (`LocaleSwitch`) is the same in the header, the menu and the footer: only
