@@ -5,7 +5,7 @@
  *
  * Who is stored as a participant of their own video is never used: that has the same error.
  */
-import { lineHintsAtCollab, mentions } from './_phantom-mate-names';
+import { lineHintsAtCollab, mentions, withoutGroupTag } from './_phantom-mate-names';
 import {
   type ComparedVideo,
   DAY_MS,
@@ -258,7 +258,7 @@ function evidence(
   if (timing !== 'near' && video.titles.some((title) => sharesTopic(title, own.title))) {
     signs.push({ reason: 'overlap-same-event', detail: '題名のかっこの中が同じ' });
   }
-  if (lineHintsAtCollab(own.title)) {
+  if (lineHintsAtCollab(withoutGroupTag(own.title))) {
     signs.push({
       reason: 'overlap-unclear',
       detail: '本人の動画の題名に、グループやコラボを表す言葉がある',

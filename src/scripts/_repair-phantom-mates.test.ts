@@ -204,6 +204,22 @@ describe('titleSign', () => {
     expect(of(title)).toBe(expected);
   });
 
+  // The hosts also put this hashtag on streams they did alone (#336).
+  it.each([
+    ['【HITMAN 2】 slap to kill #holoCouncil', null],
+    ['＃holocouncil 【HITMAN 2】', null],
+    ['【HITMAN 2】 slap to kill holoCouncil', 'title-collab-word'],
+    ['【HITMAN 2】 slap to kill #holoCouncilRelay', 'title-collab-word'],
+    ['【HITMAN 2】 slap to kill #holoPromise', 'title-collab-word'],
+    ['【COUNCIL MEETING】 In session #holoCouncil', 'title-collab-word'],
+    ['【MINECRAFT】 go fast #holoCouncil', 'title-collab-word'],
+    ['【SKYRIM】 with a pal #holoCouncil', 'title-collab-word'],
+    ['【SKYRIM】 Hello Kaela #holoCouncil', 'title-names-them'],
+    ['【SKYRIM】 Hello Zeta #holoCouncil', 'title-names-other'],
+  ])('does not count the hashtag #holoCouncil alone: %s → %s', (title, expected) => {
+    expect(of(title)).toBe(expected);
+  });
+
   // Each may be on a server, in a call or with a group, even if the title doesn't say so.
   it.each([
     ['Building a barn (open vc!)', 'open vc'],
@@ -925,6 +941,8 @@ describe('descriptionSign', () => {
       'Streamed with approval from Example Games',
       'Streamed in accordance with the guidelines of Example Games',
       'Mod by the OptiFine Team',
+      // The hashtag of the generation, also on streams alone.
+      '#holoCouncil',
     ]) {
       expect(descriptionCollabWord(line), line).toBeNull();
       expect(sign([line, '', ...FOOTER], KAELA), line).toBeNull();
@@ -945,6 +963,8 @@ describe('descriptionSign', () => {
       ['This game is being streamed and monetized after confirming with two callers', 'with'],
       ['This game is being streamed after confirming with Bob', 'with'],
       ['Team B, go', 'team'],
+      ['Council meeting #holoCouncil', 'council'],
+      ['#holoCouncil collab', 'collab'],
       ['Team2 practice', 'team'],
       ['Team170 practice', 'team'],
       ['Open VC, hop in', 'open vc'],

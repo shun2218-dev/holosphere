@@ -364,9 +364,18 @@ export const isAfterGraduation = (talentId: string, startedAt: string): boolean 
   !Number.isNaN(Date.parse(startedAt)) &&
   DAY_IN_JAPAN.format(new Date(startedAt)) > AFTER_GRADUATION.lastDay;
 
+/**
+ * The text without the hashtag "#holoCouncil". The hosts also put it on streams they did
+ * alone (93 titles of August 2021 to July 2022 have "council" only there), so it doesn't
+ * say that anyone else takes part (#336). "Council" without the "#", and any longer
+ * hashtag, still count.
+ */
+export const withoutGroupTag = (text: string): string =>
+  text.replace(/[#＃]holocouncil(?![\p{L}\p{N}_])/giu, '\n');
+
 /** The word that makes a title a possible collab, even if it names nobody, or `null`. */
 export function titleCollabWord(title: string, afterGraduation = false): string | null {
-  const text = foldText(title);
+  const text = foldText(withoutGroupTag(title));
   return wordIn(afterGraduation ? text.replace(WEAK_AFTER_GRADUATION, '\n') : text, [
     GROUP,
     PARTICIPATION,
@@ -416,10 +425,10 @@ const RIGHTS_WITH = new RegExp(
 /**
  * The word in a line of the description that hints at a collab, or `null`. The "with" of a
  * rights notice says nothing about who plays. Any other word in that line still counts,
- * also another "with".
+ * also another "with". The hashtag of {@link withoutGroupTag} doesn't count.
  */
 export function descriptionCollabWord(line: string): string | null {
-  const text = foldText(line);
+  const text = foldText(withoutGroupTag(line));
   const isNotice = COMPANY_OR_RIGHTS.test(text) && !ASKS_PEOPLE.test(text);
   const rest = isNotice ? text.replace(RIGHTS_WITH, '\n') : text;
   return wordIn(rest, [GROUP, PARTICIPATION, COMPANY, CALL]);

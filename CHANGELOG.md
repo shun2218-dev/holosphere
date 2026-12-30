@@ -23,6 +23,9 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 - **The Japanese site** says 「ブランチ」 again instead of 「支部」 for JP, EN and ID (#642).
 - **The pager** no longer shows a dim icon where there is no page to go to: the first page has no "<"
   and the last page has no ">". Both ends now have three numbers, such as "1 … 98 99 100" (#639).
+- **`repair-phantom-mates.ts`** no longer keeps everyone only for the hashtag "#holoCouncil", which is
+  also on streams that the hosts did alone. Any other sign still keeps them. Plans made before this
+  can't be applied (#336).
 - **`repair-phantom-mates.ts --apply`** needs `--number`, the number printed on the list that was read,
   and not shown on the screen. It looks at the mates' own videos again before it writes, and refuses
   the whole plan if one now speaks for someone it would remove (#336).
