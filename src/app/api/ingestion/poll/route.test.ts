@@ -1138,6 +1138,19 @@ describe('POST /api/ingestion/poll — answer check (#355)', () => {
     expect(sent()).toEqual([...fresh.toReversed(), CHECK, ...marked.slice(0, 9).toReversed()]);
   });
 
+  it('says that the credits are gone after a 402, and marks no video (#645)', async () => {
+    h.fetchRss.mockResolvedValue(['vid-1']);
+    setGemini(() => new HttpError(402, 'Gemini HTTP 402'));
+
+    expect(await poll()).toMatchObject({
+      geminiFailed: 1,
+      quotaExhausted: 1,
+      quotaReason: 'billing-depleted',
+      answerCheck: 'not-needed',
+    });
+    expect(h.state.failureUpserts).toEqual([]);
+  });
+
   it('reports a hard quota limit in the check, but not as a failed video', async () => {
     h.fetchRss.mockResolvedValue(['vid-marked']);
     mark(['vid-marked'], 2);

@@ -931,7 +931,7 @@ export const TOOL = 'repair-phantom-mates';
  * Raise this whenever the rules change. A plan made with other rules can't be applied: it
  * could remove someone whom the rules keep now. Files without it are from the first rules.
  */
-export const RULES_VERSION = 6;
+export const RULES_VERSION = 7;
 
 /** A short fingerprint. Files and output get shared, so they never have the text itself. */
 export const fingerprint = (text: string): string =>
