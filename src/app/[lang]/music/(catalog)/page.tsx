@@ -72,7 +72,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return pageMetadata({
     locale,
     path: '/music',
-    title: dict.meta.musicTitle,
+    // Longer than the breadcrumb's name: one character says little in search results.
+    title: dict.meta.musicPageTitle,
     description: dict.meta.musicDescription,
   });
 }

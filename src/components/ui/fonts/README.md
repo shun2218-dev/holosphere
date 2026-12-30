@@ -27,5 +27,5 @@ If the letters, the weight or the width change, also measure `WIDTHS` in `Sectio
 
 Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
 
-This font is licensed under the SIL Open Font License, Version 1.1
-(https://scripts.sil.org/OFL). This changed version stays under the same licence.
+This font is licensed under the SIL Open Font License, Version 1.1: the full text is in
+[`OFL.txt`](./OFL.txt), from the project's repository. This changed version stays under the same licence.

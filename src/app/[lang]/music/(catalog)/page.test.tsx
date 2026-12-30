@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { TALENTS } from '@/data/hololive';
 import type { MusicVideo } from '@/domain/video/music';
 
-import MusicPage from './page';
+import MusicPage, { generateMetadata } from './page';
 
 vi.mock('server-only', () => ({}));
 
@@ -122,4 +122,16 @@ it('has no count over an empty list (#650)', async () => {
   const html = await htmlFor('');
   expect(html).toContain('data-testid="music-grid-empty"');
   expect(html).not.toContain('data-testid="list-count"');
+});
+
+it.each([
+  ['ja', 'ホロライブの歌 — HoloSphere'],
+  ['en', 'Music — HoloSphere'],
+])('says whose songs they are in the %s page title (#658)', async (lang, title) => {
+  const metadata = await generateMetadata({
+    params: Promise.resolve({ lang }),
+    searchParams: Promise.resolve({}),
+  } as Parameters<typeof generateMetadata>[0]);
+  expect(JSON.stringify(metadata.title)).toContain(lang === 'ja' ? 'ホロライブの歌' : 'Music');
+  expect(metadata.openGraph?.title).toBe(title);
 });
