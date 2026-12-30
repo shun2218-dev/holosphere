@@ -11,7 +11,7 @@ const meta = {
   title: 'UI/SearchField',
   component: SearchField,
   args: {
-    'aria-label': '楽曲を検索',
+    'aria-label': '歌を検索',
     placeholder: '曲名・タレント名',
     clearLabel: '入力を消す',
   },

@@ -99,7 +99,7 @@ describe('pageMetadata', () => {
 
 describe('fullTitle', () => {
   it('brands a page title the way the layout template does', () => {
-    expect(fullTitle('楽曲')).toBe('楽曲 — HoloSphere');
+    expect(fullTitle('歌')).toBe('歌 — HoloSphere');
     expect(fullTitle('HoloSphere — x', true)).toBe('HoloSphere — x');
   });
 });

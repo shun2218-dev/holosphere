@@ -51,7 +51,7 @@ export const Populated: Story = {
     await expect(canvas.getByTestId('footer-music')).toHaveAttribute('href', '/ja/music');
     // English, with the Japanese word only read out, like the header's (#650).
     for (const [english, word] of [
-      ['Music', '楽曲'],
+      ['Music', '歌'],
       ['Talents', 'タレント'],
       ['Lives', 'ライブ'],
       ['Tags', 'タグ'],

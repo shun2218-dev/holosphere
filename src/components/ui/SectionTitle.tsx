@@ -37,7 +37,7 @@ export interface SectionTitleProps {
 }
 
 /**
- * The title of a main section, for `PageHeader` (#650): 「Music 楽曲」, or "Music" on the
+ * The title of a main section, for `PageHeader` (#650): 「Music 歌」, or "Music" on the
  * English site. Both words are in the `<h1>`, so both are read out.
  */
 export function SectionTitle({ section, locale, label }: SectionTitleProps) {

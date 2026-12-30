@@ -165,8 +165,8 @@ test('changing the view moves neither the title nor the search', async ({ page }
 
 /** The main sections, and how each page's heading reads on the Japanese site (#650). */
 const SECTIONS = [
-  ['/music', 'Music 楽曲'],
-  ['/music/songs', 'Music 楽曲'],
+  ['/music', 'Music 歌'],
+  ['/music/songs', 'Music 歌'],
   ['/talents', 'Talents タレント'],
   ['/lives', 'Lives ライブ'],
   ['/tags', 'Tags タグ'],

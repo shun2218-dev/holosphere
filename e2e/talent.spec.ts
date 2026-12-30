@@ -440,7 +440,7 @@ test.describe('Talent Detail — the frame (#385)', () => {
     await expect(page.getByRole('heading', { name: '動画はまだ集計していません' })).toBeVisible();
     await expect(page.getByTestId('talent-toc')).toHaveCount(0);
     await expect(page.getByTestId('talent-summary')).toHaveCount(0);
-    await expect(page.getByTestId('talent-celebration')).toContainText('次のお祝い');
+    await expect(page.getByTestId('talent-celebration')).toContainText('次の記念日');
     // The others in her unit.
     await expect(page.getByTestId('talent-mate-suzuna-tsuzuri')).toBeVisible();
     await expect(page.getByTestId('talent-mate-hyakuto-kyoko')).toHaveCount(0);

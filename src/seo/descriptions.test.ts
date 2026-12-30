@@ -11,7 +11,7 @@ describe('talentMusicDescription', () => {
       "Pekora's music page. No covers or original songs yet.",
     );
     expect(talentMusicDescription(ja.meta, 'ぺこら', { covers: 0, originals: 0 }, 'ja')).toBe(
-      'ぺこらの楽曲のページ。歌ってみたとオリジナル曲は、まだありません。',
+      'ぺこらの歌のページ。歌ってみたとオリジナル曲は、まだありません。',
     );
   });
 
@@ -24,7 +24,7 @@ describe('talentMusicDescription', () => {
     expect(
       talentMusicDescription(ja.meta, 'ぺこら', { covers: 0, originals: 0, others: 12 }, 'ja'),
     ).toBe(
-      'ぺこらの楽曲のページ。歌ってみたとオリジナル曲はまだありませんが、Shorts・歌枠・踊ってみたの動画12本があります。',
+      'ぺこらの歌のページ。歌ってみたとオリジナル曲はまだありませんが、Shorts・歌枠・踊ってみたの動画12本があります。',
     );
     // With songs, the others don't change the sentence.
     expect(

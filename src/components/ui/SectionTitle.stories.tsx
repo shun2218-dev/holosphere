@@ -47,7 +47,7 @@ export const Japanese: Story = {
   play: async ({ canvasElement }) => {
     const titles = within(canvasElement).getAllByRole('heading', { level: 1 });
     await expect(titles.map((it) => it.textContent)).toEqual([
-      'Music 楽曲',
+      'Music 歌',
       'Talents タレント',
       'Lives ライブ',
       'Tags タグ',

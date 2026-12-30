@@ -77,7 +77,7 @@ describe('nextCelebration', () => {
     const next = nextCelebration(talent('2021-08-23', '02-29'), '2026-12-03');
     expect(next).toEqual({ date: '2027-03-01', daysUntil: 88, birthday: true, anniversary: null });
     expect(next && formatNextCelebration(next, ja.talent.frame.celebration, 'ja')).toBe(
-      '次のお祝い　誕生日、3月1日（あと88日）',
+      '次の記念日　誕生日、3月1日（あと88日）',
     );
   });
 
@@ -100,7 +100,7 @@ describe('formatNextCelebration', () => {
   it('writes both, as in the design', () => {
     const next = { date: '2027-03-22', daysUntil: 110, birthday: true, anniversary: 9 };
     expect(formatNextCelebration(next, ja_, 'ja')).toBe(
-      '次のお祝い　誕生日とデビュー9周年、3月22日（あと110日）',
+      '次の記念日　誕生日とデビュー9周年、3月22日（あと110日）',
     );
     expect(formatNextCelebration(next, en_, 'en')).toBe(
       'Next celebration: birthday and 9th debut anniversary, March 22 in Japan (in 110 days)',
@@ -128,7 +128,7 @@ describe('formatNextCelebration', () => {
       birthday: true,
       anniversary: null,
     });
-    expect(formatNextCelebration(on(0), ja_, 'ja')).toBe('次のお祝い　誕生日、2月29日（今日）');
+    expect(formatNextCelebration(on(0), ja_, 'ja')).toBe('次の記念日　誕生日、2月29日（今日）');
     expect(formatNextCelebration(on(1), en_, 'en')).toBe(
       'Next celebration: birthday, February 29 in Japan (tomorrow)',
     );

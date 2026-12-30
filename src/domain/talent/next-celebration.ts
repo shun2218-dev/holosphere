@@ -1,5 +1,5 @@
 /**
- * The talent page's 「次のお祝い」 line: their next birthday or debut anniversary.
+ * The talent page's 「次の記念日」 line: their next birthday or debut anniversary.
  *
  * Birthdays and debut dates are dates without a time, kept as they are. "Today" is
  * the date in Japan (hololive's calendar), not UTC: in UTC, from midnight to 9am in
@@ -75,7 +75,7 @@ export interface NextCelebrationLabels {
 const fill = (template: string, vars: Record<string, string | number>) =>
   template.replace(/\{(\w+)\}/g, (_, key) => String(vars[key] ?? ''));
 
-/** 「次のお祝い　誕生日とデビュー9周年、3月22日（あと110日）」 */
+/** 「次の記念日　誕生日とデビュー9周年、3月22日（あと110日）」 */
 export function formatNextCelebration(
   next: NextCelebration,
   labels: NextCelebrationLabels,

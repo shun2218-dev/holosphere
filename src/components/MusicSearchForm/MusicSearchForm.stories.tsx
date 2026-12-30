@@ -72,7 +72,7 @@ export const Localized: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('music-search-form')).toHaveAttribute('action', '/ja/music');
-    await expect(canvas.getByRole('searchbox', { name: '楽曲を検索' })).toHaveValue('フォニイ');
+    await expect(canvas.getByRole('searchbox', { name: '歌を検索' })).toHaveValue('フォニイ');
     await expect(canvas.getByRole('button', { name: '検索' })).toBeInTheDocument();
   },
 };

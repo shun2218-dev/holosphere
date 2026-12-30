@@ -125,14 +125,14 @@ export const Closed: Story = {
     const nav = within(canvas.getByRole('navigation', { name: 'メインメニュー' }));
     await expect(nav.getAllByRole('link').map((it) => it.textContent)).toEqual([
       'HoloSphere',
-      'Music 楽曲',
+      'Music 歌',
       'Talents タレント',
       'Lives ライブ',
       'English',
     ]);
     // The Japanese words are only read out (#650).
-    await expect(nav.getByRole('link', { name: 'Music 楽曲' })).toBeVisible();
-    await expect(nav.getByText('楽曲').getBoundingClientRect().width).toBe(1);
+    await expect(nav.getByRole('link', { name: 'Music 歌' })).toBeVisible();
+    await expect(nav.getByText('歌').getBoundingClientRect().width).toBe(1);
     await expect(nav.getByTestId('nav-music')).toHaveAttribute('aria-current', 'page');
     await expect(dialog).not.toBeVisible();
     await expect(button).toHaveAccessibleName('メニュー');
@@ -192,12 +192,12 @@ export const Open: Story = {
     const { canvas, dialog, menu, button } = found;
     await fits(found, 360);
     // Both words are in the link's name (#650).
-    await expect(menu.getByRole('link', { name: 'Music 楽曲' })).toHaveStyle({ fontSize: '22px' });
+    await expect(menu.getByRole('link', { name: 'Music 歌' })).toHaveStyle({ fontSize: '22px' });
     await expect(menu.getByText('Music')).toHaveAttribute('lang', 'en');
     await expect(menu.getByRole('link', { name: 'コラボ' })).toHaveStyle({ fontSize: '16px' });
     await expect(menu.getAllByRole('link').map((it) => it.textContent)).toEqual([
       'HoloSphere',
-      'Music 楽曲',
+      'Music 歌',
       '曲の一覧',
       'Talents タレント',
       'アクティビティ',
@@ -211,7 +211,7 @@ export const Open: Story = {
       'English',
     ]);
     await expect(menu.getByTestId('menu-brand')).toHaveAttribute('href', '/ja');
-    await expect(marks(dialog)).toEqual({ page: ['Music 楽曲'], accent: ['Music 楽曲'] });
+    await expect(marks(dialog)).toEqual({ page: ['Music 歌'], accent: ['Music 歌'] });
     await expect(button.parentElement).toHaveStyle({ opacity: '0' });
     await expect(canvas.getByTestId('nav-music').closest('.site-header-fade')).toHaveStyle({
       opacity: '0',
@@ -340,7 +340,7 @@ export const Closing: Story = {
     const ways: [string, () => Promise<void> | void][] = [
       ['the ×', () => userEvent.click(menu.getByRole('button', { name: 'メニューを閉じる' }))],
       ['the page behind', () => userEvent.click(dialog)],
-      ['the page shown', () => userEvent.click(menu.getByRole('link', { name: 'Music 楽曲' }))],
+      ['the page shown', () => userEvent.click(menu.getByRole('link', { name: 'Music 歌' }))],
       ['another view', () => userEvent.click(menu.getByRole('link', { name: 'コラボ' }))],
       ['the logo', () => userEvent.click(menu.getByTestId('menu-brand'))],
       ['the browser', () => dialog.close()],

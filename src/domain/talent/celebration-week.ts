@@ -1,5 +1,5 @@
 /**
- * 「今週のお祝い」 on the activity view (#419): who is celebrated first, who in the
+ * 「誕生日・記念日」 on the activity view (#419): who is celebrated first, who in the
  * week after, and who later in the month.
  *
  * Pure: "today" comes in as `referenceDate`. The caller counts it in Japan

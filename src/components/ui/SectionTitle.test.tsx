@@ -13,8 +13,8 @@ describe('SectionTitle', () => {
     render(
       <PageHeader title={<SectionTitle section="music" locale="ja" label={ja.music.title} />} />,
     );
-    const heading = screen.getByRole('heading', { level: 1, name: 'Music 楽曲' });
-    expect(heading.textContent).toBe('Music 楽曲');
+    const heading = screen.getByRole('heading', { level: 1, name: 'Music 歌' });
+    expect(heading.textContent).toBe('Music 歌');
     expect(screen.getByText('Music')).toHaveAttribute('lang', 'en');
   });
 
