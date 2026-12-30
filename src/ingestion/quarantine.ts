@@ -24,7 +24,7 @@
  * Free of `server-only`/`@/db/client` so the poll route and standalone scripts
  * (the manual-override CLI) share one policy.
  */
-import { HttpError } from './retry';
+import { HttpError, isHardCap } from './retry';
 
 /**
  * Recorded content failures before a video is quarantined. If every failure is
@@ -62,8 +62,8 @@ export class UnusableAnswerError extends Error {
  * answer, or an HTTP 422. `extractStreamMetadata` throws 422s for blocked and empty
  * answers. An HTTP 422 from Gemini itself counts too.
  *
- * Nothing else counts, so nothing else has a try limit. 429s, 5xx and network errors
- * are environmental. Other 4xx errors can come from a wrong API key or model name, so
+ * Nothing else counts, so nothing else has a try limit. 402s, 429s, 5xx and network
+ * errors are environmental. Other 4xx errors can come from a wrong API key or model name, so
  * counting them could quarantine good videos. Other errors may be our own bugs.
  * Videos that only have these failures never get a marker. The poll endpoint puts
  * videos without markers first, so 12 of them can keep taking every slot.
@@ -75,10 +75,10 @@ export function isExtractionContentFailure(error: unknown): boolean {
 }
 
 /**
- * A hard-cap Gemini 429 — a daily-quota/billing limit rather than a transient
- * per-minute throttle (those carry a short server-advised `retryAfterMs`).
+ * A hard cap from Gemini (a 402, or a 429 for a daily-quota/billing limit) rather than a
+ * transient per-minute throttle (those carry a short server-advised `retryAfterMs`).
  * Surfaced in the poll summary so the scheduler can alert on quota exhaustion.
  */
 export function isQuotaExhausted(error: unknown): boolean {
-  return error instanceof HttpError && error.status === 429 && error.retryAfterMs === undefined;
+  return isHardCap(error);
 }

@@ -369,6 +369,7 @@ describe('preview', () => {
 
   it.each([
     ['its limit', new GeminiCallBudgetExceededError(3)],
+    ['spent credits', new HttpError(402, 'payment required')],
     ['a spent quota', new HttpError(429, 'per day', undefined, 'daily-quota')],
   ])('stops at %s, and marks everyone it did not finish', async (_, error) => {
     let calls = 0;

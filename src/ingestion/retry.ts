@@ -5,7 +5,7 @@
  */
 
 /**
- * Why a hard-cap 429 happened — the part the operator actually needs, because the
+ * Why a hard cap (see {@link isHardCap}) happened — the part the operator actually needs, because the
  * two causes demand OPPOSITE responses (#276):
  *
  *   - `billing-depleted` — the prepaid credits ran out. This does **not** heal on
@@ -24,12 +24,23 @@ export class HttpError extends Error {
     message: string,
     /** Server-advised wait before retrying (e.g. a 429 `retryDelay`), in ms. */
     readonly retryAfterMs?: number,
-    /** Set when this is a hard-cap 429 — see {@link HardCapReason}. */
+    /** Set when this is a hard cap — see {@link HardCapReason}. */
     readonly hardCapReason?: HardCapReason,
   ) {
     super(message);
     this.name = 'HttpError';
   }
+}
+
+/**
+ * Whether Gemini refused because an allowance is spent, which a retry can't fix: a 429
+ * with no server-advised delay (daily quota or billing), or any 402. Google moved
+ * depleted prepaid credits from 429 to 402 in 2026 (#645). This is the only place that
+ * decides it.
+ */
+export function isHardCap(error: unknown): error is HttpError {
+  if (!(error instanceof HttpError)) return false;
+  return error.status === 402 || (error.status === 429 && error.retryAfterMs === undefined);
 }
 
 /**
@@ -59,16 +70,17 @@ export function classifyHardCap(body: string): HardCapReason {
 }
 
 /**
- * The hard-cap reason for an error, or `null` when it is not a hard-cap 429
- * (a transient throttle carries a server-advised `retryAfterMs`).
+ * The hard-cap reason for an error, or `null` when it is not a hard cap
+ * (a transient throttle carries a server-advised `retryAfterMs`). A 402 means
+ * "payment required", so it is always the billing, whatever its body says.
  *
  * Falls back to classifying the error MESSAGE when no reason was attached, so a
  * throw site that predates {@link classifyHardCap} — or one in another client —
  * still reports something useful: the message embeds the start of the body.
  */
 export function hardCapReasonOf(error: unknown): HardCapReason | null {
-  if (!(error instanceof HttpError)) return null;
-  if (error.status !== 429 || error.retryAfterMs !== undefined) return null;
+  if (!isHardCap(error)) return null;
+  if (error.status === 402) return 'billing-depleted';
   return error.hardCapReason ?? classifyHardCap(error.message);
 }
 
