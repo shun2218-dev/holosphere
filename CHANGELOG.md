@@ -11,6 +11,12 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Fixed
+
+- **`repair-phantom-mates.ts --apply`** also refuses a plan when a video's length changed since the
+  preview, or when a mate's new video is one that YouTube's description linked to then. A video of both
+  Fuwawa and Mococo now speaks for each of them. Plans made before this can't be applied (#663).
+
 ## [1.38.0] - 2026-12-30
 
 ### Added
@@ -65,9 +71,6 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   video from the same time names the host or shows the same event. It leaves alone a video whose saved
   start or length isn't the one YouTube has. A list with nothing to remove no
   longer gives a reason. Plans made before this can't be applied (#336).
-- **`repair-phantom-mates.ts --apply`** also refuses a plan when a video's length changed since the
-  preview, or when a mate's new video is one that YouTube's description linked to then. A video of both
-  Fuwawa and Mococo now speaks for each of them. Plans made before this can't be applied (#663).
 
 ## [1.37.0] - 2026-12-30
 
