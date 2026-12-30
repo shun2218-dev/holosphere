@@ -43,8 +43,9 @@ export function buildTalentLives(
 }
 
 /**
- * The lives to come with someone from a branch in them, soonest first. As on a talent's
- * page, a tour that they only joined for some stops is over after the last of those.
+ * The lives to come with someone from a branch in them, soonest first. Of a tour, only the
+ * stops that aren't over and that they join count: for its dates, its place in the list and
+ * who is in it.
  */
 export function buildBranchLives(
   lives: readonly Live[],
@@ -52,10 +53,14 @@ export function buildBranchLives(
   today: string,
 ): BranchLive[] {
   const theirs = lives.flatMap((live) => {
+    const left = live.stops?.filter((stop) => livePhase(stop, today) !== 'past');
     const talentIds = everyoneIn(live).filter(
-      (one): one is string => typeof one === 'string' && isInBranch(one),
+      (one): one is string =>
+        typeof one === 'string' &&
+        isInBranch(one) &&
+        (!left || onTheirDays(live, one).stops?.some((stop) => left.includes(stop)) === true),
     );
-    return talentIds.length === 0 ? [] : [{ ...onDaysOf(live, talentIds), talentIds }];
+    return talentIds.length === 0 ? [] : [{ ...onDaysOf(live, talentIds, left), talentIds }];
   });
   return splitByPhase(theirs, today).upcoming;
 }
@@ -110,12 +115,11 @@ function toTalentLive(live: Live, talentId: string): TalentLive | null {
   return { ...onDaysOf(live, [talentId]), isGuest };
 }
 
-/** The whole live, or the stops that any of them joined, when those aren't all of it. */
-function onDaysOf(live: Live, talentIds: readonly string[]): ListedLive {
-  const all = live.stops ?? [];
+/** The whole live, or the stops among these that any of them joined, when not all of it. */
+function onDaysOf(live: Live, talentIds: readonly string[], among = live.stops ?? []): ListedLive {
   const joined = new Set(talentIds.flatMap((id) => onTheirDays(live, id).stops ?? []));
-  const stops = all.filter((stop) => joined.has(stop));
-  if (stops.length === 0 || stops.length === all.length) return wholeLive(live);
+  const stops = among.filter((stop) => joined.has(stop));
+  if (stops.length === 0 || stops.length === live.stops?.length) return wholeLive(live);
   return { live, days: stops.map(daysOnly), cities: stops.map(({ city }) => city) };
 }
 

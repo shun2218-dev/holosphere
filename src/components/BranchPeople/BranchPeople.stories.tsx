@@ -1,15 +1,23 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 
+import {
+  checkPendingAvatar,
+  inDimmedPage,
+  shownOpacity,
+} from '@/components/LinkPendingRing/pending-avatar-checks';
 import { LIST_PAGE } from '@/components/ui/list-page';
+import { TALENTS } from '@/data/hololive';
 
 import { BranchPeople } from './BranchPeople';
 import { endedOfBranch, groupsOfBranch, linesOf, NO_PICTURE } from './branch-fixtures';
 
+/** The active members and the people who graduated. */
 const everyone = (locale: 'ja' | 'en') =>
-  (['JP', 'EN', 'ID'] as const).flatMap((branch) =>
-    groupsOfBranch(branch, locale).flatMap(({ members }) => members),
-  );
+  (['JP', 'EN', 'ID'] as const).flatMap((branch) => [
+    ...groupsOfBranch(branch, locale).flatMap(({ members }) => members),
+    ...endedOfBranch(branch, locale),
+  ]);
 /** Once each: Fubuki is in two groups. */
 const unique = (locale: 'ja' | 'en') => [
   ...new Map(everyone(locale).map((one) => [one.id, one])).values(),
@@ -68,7 +76,10 @@ export const Wide: Story = { args: { people: endedOfBranch('JP', 'ja'), wide: tr
 export const EveryNameOnAPhone: Story = {
   globals: SMALL_PHONE,
   args: { people: unique('ja') },
-  play: async ({ canvasElement }) => namesAreWhole(canvasElement),
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getAllByRole('link')).toHaveLength(TALENTS.length);
+    await namesAreWhole(canvasElement);
+  },
 };
 
 export const EveryEnglishNameOnAPhone: Story = {
@@ -76,6 +87,22 @@ export const EveryEnglishNameOnAPhone: Story = {
   args: { people: unique('en') },
   play: async ({ canvasElement }) => namesAreWhole(canvasElement),
 };
+
+/** Pressed (#524): a dark veil and a ring cover the アバター, and only that person stays bright. */
+export const Pending: Story = {
+  ...inDimmedPage,
+  play: async ({ canvasElement }) => {
+    const [pressed, other] = within(canvasElement).getAllByRole('link');
+    const person = await checkPendingAvatar(pressed);
+    await expect(shownOpacity(pressed)).toBe(1);
+    await waitFor(() => expect(shownOpacity(other)).toBeCloseTo(0.55, 2));
+    // As square as the アバター under it.
+    const veil = person.querySelector('.link-pending-avatar') as HTMLElement;
+    await expect(getComputedStyle(veil).borderRadius).toBe('0px');
+  },
+};
+
+export const PendingPhone: Story = { ...Pending, globals: PHONE };
 
 /** Someone without a アバター, who isn't real, has a square in their colour. */
 export const SomeoneWithoutPicture: Story = {

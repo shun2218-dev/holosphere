@@ -9,7 +9,7 @@ export const shownOpacity = (element: Element | null): number =>
 
 /**
  * Presses `link` and checks the mark on that person's アバター: the veil covers the whole
- * circle, and the ring is 40% as wide, in the middle. Nobody else is marked.
+ * picture, and the ring is 40% as wide, in the middle. Nobody else is marked.
  */
 export async function checkPendingAvatar(link: HTMLElement) {
   const person = link.closest('[data-nav-person]') as HTMLElement;

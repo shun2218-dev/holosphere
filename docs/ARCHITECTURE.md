@@ -408,9 +408,10 @@ Known limits, not fixed by #393:
   more than about 30 days, the 90-day window reaches back past that and a busy video's
   oldest in-window readings can again be cut.
 
-Still reading the whole table, deliberately: `/tags/{tag}` and `/talents?view=collab` (the
-orbit graph) at request time. Those are their own problem, not this one. `/branches/{branch}`
-reads one sum per host instead (`getHostTotals`, #651).
+Still reading the whole table, deliberately: `/tags/{tag}`, at request time. That is its own
+problem, not this one. `/talents?view=collab` (the orbit graph) reads the nightly snapshot
+(#490), and the whole table only when no snapshot row fits the current roster.
+`/branches/{branch}` reads one sum per host instead (`getHostTotals`, #651).
 
 ### 4.6 Build-time guarantee
 

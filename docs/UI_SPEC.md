@@ -329,15 +329,17 @@ and a list with thin lines. From the top:
    アバター in a row, 132px on a PC. The groups are in roster order and the year is the first debut
    of anyone who was ever in it. Fubuki is in both groups and counted once (#654).
 3. **ライブ:** the next three with someone from the branch, in the rows of `/lives` (`LiveFaceRow`).
-   The faces and 「ほかN人」 are only the branch's people.
+   The faces and 「ほかN人」 are only the branch's people. Of a tour, only the stops still to come
+   that they join count, for its dates, its order and who is shown.
 4. **歌:** the newest of what `/music?branch=` lists, six on a PC and four on a phone, without views.
 5. **誕生日・記念日** of active members within 30 days, by date.
 6. **卒業・活動終了**, then the branch's totals, small, with the note of §1.5.
 
 - A section with nothing in it isn't shown, and neither is its link.
 - Below 1024px the members are under the group's name. Under an アバター, a name breaks at a space or
-  「・」 first, and its last two letters stay together, so no line is a single letter
-  (`BranchPeople`; a story checks every name at 320px in both languages).
+  「・」 first, and then only between groups of two to four letters, so no line is a single letter
+  (`BranchPeople`; a story checks every name, also of the people who graduated, at 320px in
+  both languages).
 - "Today" is the day in Japan when the page is opened, so a live that has ended doesn't stay.
 - On `/talents`, a branch's heading (「JP 43人」) leads here. The tabs still filter.
 
@@ -390,7 +392,8 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
   The numbers are 44px high, and close together on phones so that they stay on one row. The
   line below says only the page (「5/100ページ」): the count is above the list.
 - While the next page loads, the アバター someone pressed gets a dark veil (`#0b1226`, 65%)
-  and a ring 40% as wide in the middle (`LinkPendingRing`, `avatar`). That person stays
+  and a ring 40% as wide in the middle (`LinkPendingRing`, `avatar`; `square` over the square
+  ones of a branch's page, #651). That person stays
   bright while the rest of the page dims (`data-nav-person`), and no line shows through
   the dimmed faces (`data-nav-solid`) (#524).
 - A search is sent with a filled square (`SearchButton`). Its box (`SearchField`) has an

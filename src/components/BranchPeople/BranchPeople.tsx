@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Fragment } from 'react';
 
+import { LinkPendingRing } from '@/components/LinkPendingRing/LinkPendingRing';
 import { TalentAvatar, type TalentAvatarProps } from '@/components/TalentAvatar/TalentAvatar';
 import { talentNameColor } from '@/domain/talent/talent-theme';
 import { cn } from '@/utils/cn';
@@ -41,14 +42,17 @@ export function BranchPeople({ people, wide = false, labelledBy }: BranchPeopleP
       )}
     >
       {people.map(({ id, name, color, picture, href }) => (
-        <li key={id} className="min-w-0">
+        <li key={id} data-nav-person="" className="min-w-0">
           <Link
             href={href}
             // The name is in pieces, which some screen readers would read apart.
             aria-label={name}
             className="group block focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2"
           >
-            <TalentAvatar picture={picture} color={color} size="squareFill" />
+            <span className="relative block">
+              <TalentAvatar picture={picture} color={color} size="squareFill" />
+              <LinkPendingRing placement="square" />
+            </span>
             <span
               className="mt-1.5 block text-xs leading-[1.4] tracking-[-0.02em] max-[359px]:tracking-[-0.05em] md:mt-2 md:text-sm"
               style={{ color: talentNameColor(color) ?? undefined }}
