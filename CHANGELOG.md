@@ -28,7 +28,8 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 - **`repair-phantom-mates.ts`** also keeps everyone when a line of only that video, such as "Starring:",
   "Talents:", "Performers:" or "Line up", is anywhere in the description, and keeps someone whose own
-  video from the same time names the host or shows the same event. A list with nothing to remove no
+  video from the same time names the host or shows the same event. It leaves alone a video whose saved
+  start or length isn't the one YouTube has. A list with nothing to remove no
   longer gives a reason. Plans made before this can't be applied (#336).
 
 ## [1.37.0] - 2026-12-30
