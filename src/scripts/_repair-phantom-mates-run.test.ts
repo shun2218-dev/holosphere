@@ -10,6 +10,7 @@ import {
   YouTubeCallBudgetExceededError,
 } from '@/ingestion/youtube';
 
+import type { OwnVideo } from './_phantom-mate-overlap';
 import {
   decideFromList,
   fingerprint,
@@ -76,12 +77,23 @@ const details = (stream: SavedStream, change: Partial<VideoDetails> = {}): Video
 
 const STREAMS = Array.from({ length: 8 }, (_, i) => saved(i));
 
+/** A video on Sana's channel at the same time as video `n`. */
+const own = (n: number, change: Partial<OwnVideo> = {}): OwnVideo => ({
+  id: `own${n}`,
+  hostId: SANA,
+  title: 'Painting the stars',
+  description: null,
+  startedAt: saved(n).startedAt,
+  durationMin: 90,
+  ...change,
+});
+
 function run(change: Partial<PreviewInput> = {}, streams = STREAMS) {
   const ask = vi.fn(async (_video: VideoDetails, hostId: string) => [hostId]);
   const fetchBatch = vi.fn(async (ids: string[]) =>
     streams.filter(({ id }) => ids.includes(id)).map((stream) => details(stream)),
   );
-  const input = { streams, roster: ROSTER, fetchBatch, ask, ...change };
+  const input = { streams, roster: ROSTER, ownVideos: [], fetchBatch, ask, ...change };
   return { ask, fetchBatch, result: preview(input) };
 }
 const reasons = (decisions: Array<{ streamId: string; reason: string }>) =>
@@ -141,6 +153,40 @@ describe('preview', () => {
       v0: 'title-names-them',
       v1: 'description-names-them',
     });
+  });
+
+  it('keeps someone whose own video shows it, and then everyone, without asking Gemini', async () => {
+    const streams = STREAMS.map((s) => ({ ...s, participantIds: [FAUNA, KRONII, SANA] }));
+    const ownVideos = [own(0, { title: 'Skyrim with Kronii' }), own(1), own(2, { hostId: FAUNA })];
+    const { ask, result } = run({ ownVideos }, streams);
+    const { decisions } = await result;
+    const of = (id: string, talent: string) =>
+      decisions.find((d) => d.streamId === id && d.talentId === talent);
+    expect(of('v0', SANA)).toMatchObject({ reason: 'overlap-names-host' });
+    expect(of('v0', SANA)?.note).toContain('watch?v=own0');
+    expect(of('v0', FAUNA)).toMatchObject({ reason: 'overlap-unclear' });
+    expect(of('v0', FAUNA)?.note).toContain('ほかの同期の動画: ');
+    // About something else: it changes nothing, but the owner sees it.
+    expect(of('v1', SANA)).toMatchObject({ reason: 'removed' });
+    expect(of('v1', SANA)?.note).toContain('watch?v=own1「Painting the stars」');
+    expect(of('v2', SANA)?.note).not.toContain('own2');
+    expect(of('v2', FAUNA)?.note).toContain('own2');
+    expect(ask).toHaveBeenCalledTimes(14);
+  });
+
+  it('never removes someone because their own video was about something else', async () => {
+    const ownVideos = STREAMS.map((_, i) => own(i));
+    const ask = async () => [KRONII, SANA];
+    const { decisions } = await run({ ask, ownVideos }).result;
+    expect(new Set(decisions.map(({ reason }) => reason))).toEqual(new Set(['gemini-names-them']));
+  });
+
+  it('reads a link to her video in the description that YouTube has now', async () => {
+    const fetchBatch = async () =>
+      STREAMS.map((s) => details(s, s.id === 'v0' ? { description: 'See own-video-1' } : {}));
+    const ownVideos = [own(0, { id: 'own-video-1' })];
+    const { decisions } = await run({ fetchBatch, ownVideos }).result;
+    expect(reasons(decisions)).toMatchObject({ v0: 'overlap-same-event', v1: 'removed' });
   });
 
   it('decides about every generation-mate separately', async () => {
@@ -218,7 +264,7 @@ describe('preview', () => {
       else expect([reason, detail]).toEqual(['title-collab-word', 'minecraft']);
     }
     expect(ask).toHaveBeenCalledTimes(16);
-    expect(estimate(streams, ROSTER).geminiRequests).toBe(16);
+    expect(estimate(streams, ROSTER, []).geminiRequests).toBe(16);
   });
 
   it('leaves alone a video Gemini blocks or answers badly, in either run', async () => {
@@ -327,13 +373,22 @@ describe('preview', () => {
 describe('estimate', () => {
   it('counts without asking anyone, and leaves out what the title already decides', () => {
     const streams = [...STREAMS, saved(8, { title: 'Collab' }), saved(9, { hostId: 'gawr-gura' })];
-    expect(estimate(streams, ROSTER)).toEqual({
+    expect(estimate(streams, ROSTER, [])).toEqual({
       videos: 10,
       withMates: 9,
       people: 9,
       youtubeUnits: 1,
       geminiRequests: 16,
     });
+  });
+
+  it('leaves out a video that her own one already decides', () => {
+    expect(estimate(STREAMS, ROSTER, [own(0, { title: 'Skyrim with Kronii' })])).toMatchObject({
+      people: 8,
+      geminiRequests: 14,
+    });
+    // One about something else saves nothing.
+    expect(estimate(STREAMS, ROSTER, [own(0)]).geminiRequests).toBe(16);
   });
 });
 
@@ -596,13 +651,16 @@ describe("a plan from the owner's list", () => {
     }),
   );
   const approved = (veto?: string) =>
-    approvedChanges({ apply: 'plan', veto: veto && 'veto' }, 'here', (path) =>
-      path === 'plan' ? plan : (veto ?? ''),
+    approvedChanges(
+      { apply: 'plan', veto: veto && 'veto', number: JSON.parse(plan).id },
+      'here',
+      (path) => (path === 'plan' ? plan : (veto ?? '')),
     ).repairs;
 
   // A run with older rules can always be undone.
   it.each([
     RULES_VERSION,
+    5,
     4,
   ])('is applied and undone through its files, rules %i', async (rules) => {
     const db = fakeDb(rows);
@@ -656,14 +714,51 @@ describe('readSelection', () => {
       ['fuwawa-abyssgard', 'mococo-abyssgard'],
       '2022-08-01T00:00:00+09:00',
       [],
+      null,
     ]);
     // With the owner's list: those videos too, and the shared channel's.
     calls.length = 0;
     await readSelection(client, { talentId: SANA, from: '2022-07-31', listed: ['v1'] });
     expect(calls[0][0]).toContain('READ ONLY');
-    expect(calls[2][1]).toEqual([SANA, [], '2022-07-31T00:00:00+09:00', ['v1']]);
+    expect(calls[2][1]).toEqual([SANA, [], '2022-07-31T00:00:00+09:00', ['v1'], null]);
+    expect(calls.some(([sql]) => sql.includes('FROM streams o'))).toBe(false);
     await expect(readSelection(client, { talentId: 'nobody', from: '2022-08-01' })).rejects.toThrow(
       'nobody',
     );
+  });
+
+  it('ends after the last day in Japan, and reads all their own videos in one query', async () => {
+    const calls: Array<[string, unknown[]]> = [];
+    const streams = STREAMS.map((s) => ({ ...s, participantIds: [FAUNA, KRONII, SANA] }));
+    const client: DbClient = {
+      async query(sql, params = []) {
+        calls.push([sql, params]);
+        if (sql.includes('FROM talents')) return { rows: ROSTER };
+        if (sql.includes('current_database')) return { rows: [{ db: 'app' }] };
+        if (sql.includes('FROM streams o')) {
+          return { rows: [{ ...own(0), startedAt: new Date(own(0).startedAt) }] };
+        }
+        if (sql.includes('FROM streams s')) return { rows: streams };
+        return { rows: [] };
+      },
+    };
+    const window = { talentId: SANA, from: '2021-08-22', to: '2022-07-31' };
+    const found = await readSelection(client, window);
+    expect(found.ownVideos).toEqual([own(0)]);
+    const main = calls.find(([sql]) => sql.includes('FROM streams s'));
+    expect(main?.[0]).toContain('s.started_at < $5');
+    expect(main?.[1][2]).toBe('2021-08-22T00:00:00+09:00');
+    expect(main?.[1][4]).toBe('2022-07-31T15:00:00.000Z');
+    const theirs = calls.filter(([sql]) => sql.includes('FROM streams o'));
+    expect(theirs).toHaveLength(1);
+    // Only those who can be removed, 60 days around the first and the last video.
+    expect(theirs[0][1]).toEqual([
+      [FAUNA, SANA],
+      '2022-11-02T00:00:00.000Z',
+      '2023-04-20T00:00:00.000Z',
+    ]);
+    expect(theirs[0][0]).not.toContain('stream_participants');
+    expect(calls[0][0]).toContain('READ ONLY');
+    expect(calls.at(-1)?.[0]).toBe('ROLLBACK');
   });
 });

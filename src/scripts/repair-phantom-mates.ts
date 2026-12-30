@@ -7,8 +7,12 @@
  *      database, and asks neither YouTube nor Gemini.
  *   2. `--preview`: asks both, and writes a plan file and a list for the owner.
  *   3. The owner reads the list, and writes what must stay in a veto file.
- *   4. `--apply <plan file> [--veto <file>]` makes exactly the changes that are left.
+ *   4. `--apply <plan file> --number <its number> [--veto <file>]` makes exactly the
+ *      changes that are left. The number is at the top of the list the owner read.
  *   5. `--revert <apply file>` undoes them, if ever needed.
+ *
+ * `--measure` writes tables to label by hand, from the database alone, and `--score` tells
+ * how a plan does against them. The latter doesn't even connect.
  *
  * `--preview-list <file>` makes the plan of step 2 from the owner's own list of videos
  * instead, for Tsukumo Sana alone. It only reads the database.
@@ -37,6 +41,16 @@ import { fetchVideoDetailsBatch, YouTubeCallBudget } from '@/ingestion/youtube';
 import { isLocalHost, urlFromEnvFile } from './_db-env';
 import { AFTER_GRADUATION } from './_phantom-mate-names';
 import {
+  entriesOf,
+  likelyReal,
+  measureReport,
+  parseLabels,
+  randomSample,
+  sampleTable,
+  scorePlan,
+  scoreReport,
+} from './_phantom-mate-sample';
+import {
   countDetails,
   countReasons,
   decideFromList,
@@ -50,6 +64,7 @@ import {
   REASONS,
 } from './_repair-phantom-mates';
 import {
+  applyHint,
   approvedChanges,
   HELP,
   type Options,
@@ -57,6 +72,7 @@ import {
   safeError,
   safeWarning,
   targetOf,
+  windowLabel,
 } from './_repair-phantom-mates-cli';
 import {
   applyPlan,
@@ -73,7 +89,7 @@ const readText = (path: string): string => readFileSync(path, 'utf8');
 const createdNow = () => new Date().toISOString();
 
 /** `phantom-mates-*` is in .gitignore. The time and process id keep runs apart. */
-const fileName = (label: string, createdAt: string, extension: 'json' | 'txt'): string =>
+const fileName = (label: string, createdAt: string, extension: 'json' | 'txt' | 'tsv'): string =>
   `phantom-mates-${label}.${createdAt.replace(/[:.]/g, '-')}.${process.pid}.${extension}`;
 
 /** 'wx' never writes over the file of another run. */
@@ -95,12 +111,14 @@ async function withClient<T>(url: string, work: (client: DbClient) => Promise<T>
 
 async function countOrPreview(options: Options, url: string): Promise<number> {
   const { selection, maxYoutube, maxGemini, env } = options;
-  const { streams, roster, tables } = await withClient(url, (client) =>
+  const { streams, roster, tables, ownVideos } = await withClient(url, (client) =>
     readSelection(client, selection),
   );
-  const cost = estimate(streams, roster);
+  const cost = estimate(streams, roster, ownVideos);
+  const { from, to } = selection;
+  const days = to === undefined ? `since ${from}` : `from ${from} to ${to}`;
   console.log(
-    `${cost.videos} video(s) since ${selection.from} have ${selection.talentId} but another host. ` +
+    `${cost.videos} video(s) ${days} have ${selection.talentId} but another host. ` +
       `${cost.withMates} have a generation-mate of their host: ${cost.people} people to check.`,
   );
   console.log(
@@ -112,6 +130,34 @@ async function countOrPreview(options: Options, url: string): Promise<number> {
     console.log(
       'A limit may stop the preview, and then nothing of it can be applied. Raise that limit.',
     );
+  }
+  if (options.measure) {
+    const createdAt = createdNow();
+    const entries = entriesOf(streams, roster, ownVideos);
+    const real = likelyReal(entries);
+    const random = randomSample(entries, options.sampleSize, options.seed);
+    const report = [
+      `対象: ${windowLabel(selection)}に、${selection.talentId} が参加者として登録された、ほかの人の動画`,
+      `プレビューの Gemini の回数: 多くて${cost.geminiRequests}回（再試行は別）`,
+      ...measureReport(entries, roster),
+      `無作為の見本: ${random.length}件（--seed ${options.seed} --sample ${options.sampleSize}）`,
+    ];
+    const paths = {
+      real: fileName('measure-overlap', createdAt, 'tsv'),
+      random: fileName('measure-random', createdAt, 'tsv'),
+      counts: fileName('measure', createdAt, 'txt'),
+    };
+    save(paths.real, sampleTable('overlap', real, roster));
+    save(paths.random, sampleTable('random', random, roster));
+    save(paths.counts, `${report.join('\n')}\n`);
+    console.log(
+      `\n${report.join('\n')}\n\nLikely real collabs (${real.length}): ${paths.real}\n` +
+        `Random sample (${random.length}):       ${paths.random}\n` +
+        `These counts:              ${paths.counts}\n` +
+        'Neither YouTube nor Gemini was asked. Nothing was written to the database. ' +
+        'Label with real, wrong or unclear, then: --score <plan file> --labels <file>',
+    );
+    return 0;
   }
   if (!options.preview) {
     console.log('Neither YouTube nor Gemini was asked. Add --preview to do it.');
@@ -138,6 +184,7 @@ async function countOrPreview(options: Options, url: string): Promise<number> {
   const { decisions, stopped } = await preview({
     streams,
     roster,
+    ownVideos,
     fetchBatch: (ids) => fetchVideoDetailsBatch(ids, youtubeKey, { budget: youtube }),
     // `stopOnBlock`: else a blocked prompt is sent again without the description, and that
     // answer says nothing about it. `strictParticipants`: else an entry in a wrong form is
@@ -176,7 +223,7 @@ async function countOrPreview(options: Options, url: string): Promise<number> {
   save(
     listPath,
     ownerList(record, roster, [
-      `対象: ${selection.from}以降に、${selection.talentId} が参加者として登録された、ほかの人の動画`,
+      `対象: ${windowLabel(selection)}に、${selection.talentId} が参加者として登録された、ほかの人の動画`,
       `モデル: ${model}`,
       ...usage,
     ]),
@@ -195,14 +242,12 @@ async function countOrPreview(options: Options, url: string): Promise<number> {
     console.log(`It stopped before the end, and this file can't be applied. ${stopped}`);
     return 1;
   }
-  console.log(
-    `Nothing was written. Once the owner approves the list: --apply ${planPath} [--veto <file>]`,
-  );
+  console.log(applyHint(env, planPath, record.id));
   return 0;
 }
 
 /** The same plan and list as a preview, from the owner's own list of videos. */
-async function previewList(path: string, url: string): Promise<number> {
+async function previewList(path: string, url: string, env: string): Promise<number> {
   const ids = parseVideoList(readText(path));
   const { talentId, lastDay } = AFTER_GRADUATION;
   // From the last day itself: `decideFromList` leaves out what is too early.
@@ -232,8 +277,7 @@ async function previewList(path: string, url: string): Promise<number> {
   console.log([count, '', ...report].join('\n'));
   console.log(
     `\nThe list to read: ${listPath}\nThe plan file:    ${planPath}\nIts number:       ${record.id}\n` +
-      'Neither YouTube nor Gemini was asked. Nothing was written. ' +
-      `Once the owner approves the list: --apply ${planPath} [--veto <file>]`,
+      `Neither YouTube nor Gemini was asked. ${applyHint(env, planPath, record.id)}`,
   );
   return 0;
 }
@@ -306,6 +350,16 @@ async function revert(options: Options, url: string): Promise<number> {
   return 0;
 }
 
+/** How a plan does against a table that a person labelled. Doesn't connect to anything. */
+function score(planPath: string, labelsPath: string): number {
+  const plan = parseMateRecord(readText(planPath), 'preview', null);
+  const labels = parseLabels(readText(labelsPath));
+  console.log(
+    [`計画の番号: ${plan.id}`, ...scoreReport(scorePlan(plan.decisions, labels))].join('\n'),
+  );
+  return 0;
+}
+
 let databaseUrl = '';
 
 async function main(): Promise<number> {
@@ -314,6 +368,7 @@ async function main(): Promise<number> {
     console.log(HELP);
     return 0;
   }
+  if (options.score !== undefined) return score(options.score, options.labels as string);
   const url = urlFromEnvFile(options.env, true);
   databaseUrl = url;
   targetOf(url); // stops at a URL we can't read
@@ -324,7 +379,9 @@ async function main(): Promise<number> {
   );
   if (options.apply !== undefined) return apply(options, url);
   if (options.revert !== undefined) return revert(options, url);
-  if (options['preview-list'] !== undefined) return previewList(options['preview-list'], url);
+  if (options['preview-list'] !== undefined) {
+    return previewList(options['preview-list'], url, options.env);
+  }
   return countOrPreview(options, url);
 }
 

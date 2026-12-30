@@ -19,9 +19,17 @@ import {
 } from '@/ingestion/youtube';
 
 import {
+  type OverlapSign,
+  type OwnVideo,
+  overlapNote,
+  overlapSigns,
+} from './_phantom-mate-overlap';
+import { entriesOf } from './_phantom-mate-sample';
+import {
   answerNames,
   type ComparedVideo,
   compareWithNow,
+  DAY_MS,
   type Decision,
   type DescriptionSign,
   descriptionSign,
@@ -71,6 +79,8 @@ export interface Selection {
   talentId: string;
   /** "YYYY-MM-DD" in Japan. It only selects videos, and never decides anything. */
   from: string;
+  /** The last day, also in Japan. Without it there is no end. */
+  to?: string;
   /**
    * The videos on the owner's list. They are read whatever they are, so that each can be
    * accounted for. The shared channel then isn't left out of the others either.
@@ -78,14 +88,53 @@ export interface Selection {
   listed?: readonly string[];
 }
 
+/** Midnight in Japan at the start of a day. */
+const startOfDay = (day: string): number => Date.parse(`${day}T00:00:00+09:00`);
+
+/** So many days around the selected videos, to compare descriptions with enough others. */
+const OWN_VIDEO_DAYS = 60;
+
 /**
- * The selected videos and the roster, from a transaction that Postgres itself keeps
- * read-only. It ends before any API call, so it holds nothing open meanwhile.
+ * The videos on the channels of everyone who may be removed, from around that time. One
+ * query for all of them. Which of them overlap is decided in `_phantom-mate-overlap`.
+ */
+async function readOwnVideos(
+  client: DbClient,
+  streams: readonly SavedStream[],
+  roster: readonly RosterTalent[],
+): Promise<OwnVideo[]> {
+  const mates = new Set(streams.flatMap((stream) => matesOn(stream, roster).map(({ id }) => id)));
+  if (mates.size === 0) return [];
+  const times = streams.map(({ startedAt }) => Date.parse(startedAt));
+  const day = (time: number): string => new Date(time).toISOString();
+  const first = times.reduce((a, b) => Math.min(a, b));
+  const last = times.reduce((a, b) => Math.max(a, b));
+  const { rows } = await client.query(
+    `SELECT o.id, o.host_id AS "hostId", o.title, o.description,
+            o.started_at AS "startedAt", o.duration_min AS "durationMin"
+       FROM streams o
+      WHERE o.host_id = ANY($1::text[])
+        AND o.started_at BETWEEN $2::timestamptz AND $3::timestamptz
+      ORDER BY o.started_at, o.id`,
+    [[...mates].sort(), day(first - OWN_VIDEO_DAYS * DAY_MS), day(last + OWN_VIDEO_DAYS * DAY_MS)],
+  );
+  return rows.map((row) => ({ ...row, startedAt: new Date(row.startedAt).toISOString() }));
+}
+
+/**
+ * The selected videos, the roster and the mates' own videos, from a transaction that
+ * Postgres itself keeps read-only. It ends before any API call, so it holds nothing open meanwhile.
  */
 export async function readSelection(
   client: DbClient,
-  { talentId, from, listed }: Selection,
-): Promise<{ streams: SavedStream[]; roster: RosterTalent[]; tables: string }> {
+  { talentId, from, to, listed }: Selection,
+): Promise<{
+  streams: SavedStream[];
+  roster: RosterTalent[];
+  /** Empty for the owner's list, which doesn't use the rules. */
+  ownVideos: OwnVideo[];
+  tables: string;
+}> {
   await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   try {
     const { rows: roster } = await client.query(
@@ -97,7 +146,7 @@ export async function readSelection(
     }
     const { rows } = await client.query(
       `SELECT s.id, s.title, s.description, s.host_id AS "hostId", s.kind,
-              s.started_at AS "startedAt",
+              s.started_at AS "startedAt", s.duration_min AS "durationMin",
               ARRAY(SELECT sp.talent_id FROM stream_participants sp
                      WHERE sp.stream_id = s.id ORDER BY sp.talent_id) AS "participantIds"
          FROM streams s
@@ -105,15 +154,28 @@ export async function readSelection(
            OR (s.host_id <> $1
                AND s.host_id <> ALL($2::text[])
                AND s.started_at >= $3::timestamptz
+               AND ($5::timestamptz IS NULL OR s.started_at < $5::timestamptz)
                AND EXISTS (SELECT 1 FROM stream_participants sp
                             WHERE sp.stream_id = s.id AND sp.talent_id = $1))
         ORDER BY s.started_at DESC, s.id`,
-      [talentId, listed ? [] : [...SHARED_CHANNEL.owners], `${from}T00:00:00+09:00`, listed ?? []],
+      [
+        talentId,
+        listed ? [] : [...SHARED_CHANNEL.owners],
+        `${from}T00:00:00+09:00`,
+        listed ?? [],
+        // The day after it, not included. Japan has no summer time.
+        to === undefined ? null : new Date(startOfDay(to) + DAY_MS).toISOString(),
+      ],
     );
+    const streams: SavedStream[] = rows.map((row) => ({
+      ...row,
+      startedAt: new Date(row.startedAt).toISOString(),
+    }));
     return {
       tables: await readTables(client),
       roster,
-      streams: rows.map((row) => ({ ...row, startedAt: new Date(row.startedAt).toISOString() })),
+      streams,
+      ownVideos: listed ? [] : await readOwnVideos(client, streams, roster),
     };
   } finally {
     await client.query('ROLLBACK');
@@ -136,19 +198,17 @@ export interface Estimate {
 export function estimate(
   streams: readonly SavedStream[],
   roster: readonly RosterTalent[],
+  ownVideos: readonly OwnVideo[],
 ): Estimate {
   const withMates = streams.filter((stream) => matesOn(stream, roster).length > 0);
-  const open = withMates.filter((stream) =>
-    matesOn(stream, roster).some(
-      (mate) => hasNicknames(mate.id) && titleSign(stream, mate, roster).reason === null,
-    ),
-  );
+  const entries = entriesOf(withMates, roster, ownVideos);
+  const open = new Set(entries.filter((entry) => entry.open).map(({ stream }) => stream.id));
   return {
     videos: streams.length,
     withMates: withMates.length,
-    people: withMates.reduce((sum, stream) => sum + matesOn(stream, roster).length, 0),
+    people: entries.length,
     youtubeUnits: Math.ceil(withMates.length / IDS_PER_CALL),
-    geminiRequests: open.length * GEMINI_RUNS,
+    geminiRequests: open.size * GEMINI_RUNS,
   };
 }
 
@@ -157,6 +217,8 @@ export function estimate(
 export interface PreviewInput {
   streams: readonly SavedStream[];
   roster: readonly RosterTalent[];
+  /** The mates' own videos: see `readSelection`. */
+  ownVideos: readonly OwnVideo[];
   /** One `videos.list` call. Throws when it fails. */
   fetchBatch: (ids: string[]) => Promise<VideoDetails[]>;
   /** One answer from Gemini that read the description, or an error. */
@@ -175,12 +237,12 @@ const kindOf = (error: unknown): string =>
   error instanceof HttpError ? `HTTP ${error.status}` : 'no answer';
 
 /**
- * Decide about every person, cheapest checks first: the title, then the description,
- * and Gemini only for those still open. A spent limit or quota ends it; the people not
- * reached are `stopped`, and the result can't be applied.
+ * Decide about every person, cheapest checks first: the title, their own videos from that
+ * time, then the description, and Gemini only for those still open. A spent limit or quota
+ * ends it; the people not reached are `stopped`, and the result can't be applied.
  */
 export async function preview(input: PreviewInput): Promise<PreviewResult> {
-  const { roster, fetchBatch, ask, log = () => undefined } = input;
+  const { roster, ownVideos, fetchBatch, ask, log = () => undefined } = input;
   const streams = input.streams.filter((stream) => matesOn(stream, roster).length > 0);
   const found = new Map<string, VideoDetails>();
   const failed = new Set<string>();
@@ -226,10 +288,27 @@ export async function preview(input: PreviewInput): Promise<PreviewResult> {
       continue;
     }
 
+    const overlaps = overlapSigns(
+      {
+        ...stream,
+        titles: [video.title, stream.title],
+        descriptions: [video.description, stream.description],
+      },
+      mates,
+      roster,
+      ownVideos,
+    );
     const open: Array<{ mate: RosterTalent; note: string }> = [];
     for (const mate of mates) {
       const others = byHost.get(stream.hostId) ?? [];
-      const { reason, note, detail } = signOf(stream, video, mate, roster, others);
+      const { reason, note, detail } = signOf(
+        stream,
+        video,
+        mate,
+        roster,
+        others,
+        overlaps.get(mate.id) ?? null,
+      );
       if (reason) decide(mate, reason, note, detail);
       else open.push({ mate, note });
     }
@@ -293,7 +372,7 @@ function videoProblem(
 }
 
 /**
- * The first two checks, on what YouTube has now and on what we saved at ingestion: the
+ * The checks before Gemini, on what YouTube has now and on what we saved at ingestion: the
  * uploader may have edited either, and one sign that they took part is enough.
  */
 function signOf(
@@ -302,6 +381,7 @@ function signOf(
   mate: RosterTalent,
   roster: readonly RosterTalent[],
   others: readonly ComparedVideo[],
+  overlap: OverlapSign | null,
 ): DescriptionSign {
   if (!hasNicknames(mate.id)) return { reason: 'no-nicknames', note: '' };
   let ignored: string | undefined;
@@ -310,13 +390,16 @@ function signOf(
     if (sign.reason) return { reason: sign.reason, note: '', detail: sign.detail };
     ignored ??= sign.ignored;
   }
+  if (overlap?.reason) {
+    return { reason: overlap.reason, note: overlapNote(overlap), detail: overlap.detail };
+  }
   const check = (description: string): DescriptionSign => {
     const sign = descriptionSign({ ...stream, description }, mate, stream.hostId, roster, others);
     if (sign.reason || ignored === undefined) return sign;
     // The owner must see where the rule for one person decided.
     return { ...sign, note: `${sign.note}。題名の「${ignored}」は、卒業後の動画なので数えない` };
   };
-  const now = check(video.description);
+  const now = withOverlap(check(video.description), overlap);
   if (now.reason) return now;
   // The prompt cuts the description there, so an answer says nothing about the rest.
   if (video.description.length > MAX_DESCRIPTION_CHARS) {
@@ -326,6 +409,10 @@ function signOf(
   const saved = check(stream.description);
   return saved.reason ? saved : now;
 }
+
+/** The owner must see it when they were live with something else, but it decides nothing. */
+const withOverlap = (sign: DescriptionSign, overlap: OverlapSign | null): DescriptionSign =>
+  sign.reason || !overlap ? sign : { ...sign, note: `${sign.note}。${overlapNote(overlap)}` };
 
 /** The lines about a run's cost, for the screen and the owner's list. */
 export const usageLines = (youtube: YouTubeCallBudget, gemini: GeminiCallBudget): string[] => [

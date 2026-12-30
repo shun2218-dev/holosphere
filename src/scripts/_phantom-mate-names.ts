@@ -425,11 +425,20 @@ export function descriptionCollabWord(line: string): string | null {
   return wordIn(rest, [GROUP, PARTICIPATION, COMPANY, CALL]);
 }
 
-const INTRODUCES = /(?<![a-z])(?:voices?|appearing|starring|the gang)(?![a-z])/;
+/**
+ * Words that introduce the people below or next to them. "Talents" only as a heading: a
+ * sentence about "our talents" is in many descriptions.
+ */
+const INTRODUCES =
+  /(?<![a-z])(?:voices?|appearing|starring|the gang|performers?|line[ -]?up)(?![a-z])|(?<![a-z])talents?(?=\s*:|[^\p{L}\p{N}]*$)/u;
+
+/** The word in a line that introduces people, or `null`. */
+export const introducingWord = (line: string): string | null =>
+  wordIn(foldText(line), [INTRODUCES]);
 
 /** Whether a line above a list may say that the people in it take part. */
 export const introducesPeople = (line: string): boolean =>
-  descriptionCollabWord(line) !== null || saysOccasion(line) || INTRODUCES.test(foldText(line));
+  descriptionCollabWord(line) !== null || saysOccasion(line) || introducingWord(line) !== null;
 
 const PLATFORM_OR_LINK = new Set(
   (

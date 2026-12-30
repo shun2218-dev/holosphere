@@ -63,6 +63,7 @@ shared-channel-repair-plan.*.json
 wrong-hosts.*.json
 phantom-mates-*.json
 phantom-mates-*.txt
+phantom-mates-*.tsv
 tag-repair-plan.*.json
 tag-repair-*.txt
 normalize-*.log
