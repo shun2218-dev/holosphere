@@ -61,6 +61,7 @@ describe('isRetryableError', () => {
   it('retries 5xx but not other 4xx', () => {
     expect(isRetryableError(new HttpError(503, 'down'))).toBe(true);
     expect(isRetryableError(new HttpError(400, 'bad'))).toBe(false);
+    expect(isRetryableError(new HttpError(402, 'credits gone'))).toBe(false);
     expect(isRetryableError(new HttpError(403, 'quota'))).toBe(false);
     expect(isRetryableError(new HttpError(404, 'gone'))).toBe(false);
   });
@@ -113,7 +114,14 @@ describe('hardCapReasonOf', () => {
     );
   });
 
-  it('is null for a transient throttle and for non-429s', () => {
+  it('is always the billing for a 402, whatever its body says (#645)', () => {
+    expect(hardCapReasonOf(new HttpError(402, `Gemini HTTP 402 — ${BILLING_BODY}`))).toBe(
+      'billing-depleted',
+    );
+    expect(hardCapReasonOf(new HttpError(402, 'Gemini HTTP 402'))).toBe('billing-depleted');
+  });
+
+  it('is null for a transient throttle and for other statuses', () => {
     expect(hardCapReasonOf(new HttpError(429, 'slow down', 30_000))).toBeNull();
     expect(hardCapReasonOf(new HttpError(503, 'down'))).toBeNull();
     expect(hardCapReasonOf(new Error('socket hang up'))).toBeNull();

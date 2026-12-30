@@ -25,7 +25,7 @@
  *   - On `--apply`, all writes run in ONE transaction (all-or-nothing).
  *   - Idempotent: re-running re-extracts, but an already-repaired row plans as
  *     `unchanged`/`music-kept-conservative` and is not rewritten.
- *   - Gemini hard-cap 429s abort the sweep early (quota guard, as in
+ *   - Gemini hard caps (402, or 429) abort the sweep early (quota guard, as in
  *     seed-historical). `--max-calls` caps the Gemini HTTP requests themselves,
  *     block-ladder attempts and HTTP retries included (#356).
  *   - A row is skipped, counted in `geminiFailed` and left unchanged if its answer
@@ -78,7 +78,7 @@ import {
   GeminiCallBudget,
   GeminiCallBudgetExceededError,
 } from '@/ingestion/extract';
-import { describeHardCap, type HardCapReason, HttpError, hardCapReasonOf } from '@/ingestion/retry';
+import { describeHardCap, type HardCapReason, hardCapReasonOf, isHardCap } from '@/ingestion/retry';
 
 import { describe, urlFromEnvFile } from './_db-env';
 import {
@@ -112,7 +112,7 @@ DRY-RUN by default; --apply to write (tags AND raw_tags, one transaction).
   --help              Show this help.
 `;
 
-/** Hard-cap Gemini 429s tolerated before concluding the run cannot continue. */
+/** Hard-cap Gemini errors tolerated before concluding the run cannot continue. */
 const QUOTA_ABORT_THRESHOLD = 15;
 
 const DEFAULT_CONCURRENCY = 4;
@@ -439,18 +439,14 @@ async function main(): Promise<void> {
           return;
         }
         counts.geminiFailed += 1;
-        if (
-          error instanceof HttpError &&
-          error.status === 429 &&
-          error.retryAfterMs === undefined
-        ) {
+        if (isHardCap(error)) {
           counts.quotaExhausted += 1;
           // First diagnosis wins — a later `unknown` must not overwrite a specific one.
           hardCapReason ??= hardCapReasonOf(error);
           if (counts.quotaExhausted >= QUOTA_ABORT_THRESHOLD && !aborted) {
             aborted = true;
             console.error(
-              `\n[abort] ${counts.quotaExhausted} hard-cap Gemini 429s — ` +
+              `\n[abort] ${counts.quotaExhausted} hard-cap Gemini errors — ` +
                 `${describeHardCap(hardCapReason ?? 'unknown')}. ` +
                 'Planning stops here; the audit file covers the rows processed so far.',
             );

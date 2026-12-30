@@ -15,7 +15,7 @@ import {
   resolveGeminiModel,
 } from './extract';
 import { isExtractionContentFailure, UnusableAnswerError } from './quarantine';
-import { HttpError } from './retry';
+import { HttpError, hardCapReasonOf } from './retry';
 
 const roster = new Map([
   ['pekora', 'Usada Pekora'],
@@ -925,6 +925,21 @@ describe('extractStreamMetadata (title-only fallback on content block)', () => {
     expect((error as HttpError).hardCapReason).toBe('billing-depleted');
     // Behaviour is unchanged: still a hard cap, still not retried.
     expect((error as HttpError).retryAfterMs).toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes a 402 as depleted credits, and does not retry it (#645)', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 402,
+      statusText: 'Payment Required',
+      text: async () => '{"error":{"code":402,"message":"Your prepayment credits are depleted."}}',
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const error = await extractStreamMetadata(video, 'pekora', roster, opts).catch((e) => e);
+
+    expect(hardCapReasonOf(error)).toBe('billing-depleted');
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
