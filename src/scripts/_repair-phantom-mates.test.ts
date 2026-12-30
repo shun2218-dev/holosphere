@@ -861,6 +861,60 @@ describe('descriptionSign', () => {
     });
   });
 
+  describe('a line of only this video that introduces people', () => {
+    const SUPPORT = ['↓↓↓ Support holoh3ro ↓↓↓', ...PROFILES];
+    const HOST_LINKS = ['Twitter', 'https://twitter.com/ceresfauna', '@ceresfauna'];
+    const GENERATION = ['tsukumo sana', 'ouro kronii', 'nanashi mumei', 'hakos baelz'].flatMap(
+      (name) => [name, `[Twitter] https://twitter.com/${name.replace(' ', '')}`],
+    );
+    type List = [name: string, links: string[], mateId: string, hostId: string];
+    const lists: List[] = [
+      ['below a heading', SUPPORT, ZETA, KOBO],
+      ['of the whole generation', [...HOST_LINKS, ...GENERATION], SANA, 'ceres-fauna'],
+    ];
+    const USUAL = ['Art: #example', 'Be kind', 'Rules', 'No spam', 'Have fun'];
+    const reasonOf = (list: List, above: string[], repeated: string[], below: string[] = []) => {
+      const [, links, mateId, hostId] = list;
+      const block = [...repeated, ...links, 'Thanks for reading', 'See you'];
+      return sign(
+        [...above, ...block, ...below],
+        mateId,
+        weekly(10, () => block),
+        hostId,
+      );
+    };
+
+    describe.each(lists)('with a list %s', (...list) => {
+      it.each([
+        'Starring:',
+        'Voices:',
+        'Appearing',
+        'The gang',
+        'Talents:',
+        '【Talents】',
+        'Performers:',
+        'Line up',
+        'Lineup:',
+        'Line-up',
+      ])('keeps everyone for "%s", however far above or below', (line) => {
+        for (const count of [1, 4, 5]) {
+          expect(reasonOf(list, [line], USUAL.slice(0, count))).toBe('description-collab-word');
+        }
+        expect(reasonOf(list, [], USUAL, [line])).toBe('description-collab-word');
+      });
+
+      it.each([
+        'Building a house by the sea',
+        'Our talents work hard, so be nice',
+        // Only a reason right above a list, where it says when the people take part.
+        'Tonight I build a house',
+      ])('does not keep them for "%s"', (line) => {
+        expect(reasonOf(list, [line], USUAL)).toBeNull();
+        expect(reasonOf(list, [], USUAL, [line])).toBeNull();
+      });
+    });
+  });
+
   it('ignores the "with" of a rights notice, and no other word', () => {
     for (const line of [
       'This game is being streamed and monetized after confirming with Example Games.',
@@ -1321,6 +1375,15 @@ describe('ownerList', () => {
     expect(examples).toHaveLength(20);
     expect(examples.map(({ streamId }) => streamId)).toContain('m1');
     expect(examples.map(({ streamId }) => streamId)).not.toContain('s1');
+  });
+
+  it('has no reason for removing anyone when nobody is removed', () => {
+    const kept = [decision('t1', SANA, 'title-collab-word')];
+    const plan = { id: 'p', complete: true, decisions: kept, repairs: [] };
+    const text = ownerList(plan, ROSTER, []);
+    expect(text).toContain('外す人（動画 0本、0件）\nなし');
+    expect(text).not.toContain('どれも');
+    expect(text).not.toContain(REASONS.removed.text);
   });
 
   it('counts the finer causes under their reason', () => {

@@ -19,9 +19,19 @@ import {
 } from '@/ingestion/youtube';
 
 import {
+  asHostVideo,
+  type OverlapSign,
+  OWN_VIDEO_DAYS,
+  type OwnVideo,
+  overlapNote,
+  overlapSigns,
+} from './_phantom-mate-overlap';
+import { entriesOf } from './_phantom-mate-sample';
+import {
   answerNames,
   type ComparedVideo,
   compareWithNow,
+  DAY_MS,
   type Decision,
   type DescriptionSign,
   descriptionSign,
@@ -71,6 +81,8 @@ export interface Selection {
   talentId: string;
   /** "YYYY-MM-DD" in Japan. It only selects videos, and never decides anything. */
   from: string;
+  /** The last day, also in Japan. Without it there is no end. */
+  to?: string;
   /**
    * The videos on the owner's list. They are read whatever they are, so that each can be
    * accounted for. The shared channel then isn't left out of the others either.
@@ -78,26 +90,67 @@ export interface Selection {
   listed?: readonly string[];
 }
 
+/** Midnight in Japan at the start of a day. */
+const startOfDay = (day: string): number => Date.parse(`${day}T00:00:00+09:00`);
+
+async function readRoster(client: DbClient): Promise<RosterTalent[]> {
+  const { rows } = await client.query(
+    `SELECT id, name, name_jp AS "nameJp", generation, youtube_channel_id AS "channelId"
+       FROM talents ORDER BY id`,
+  );
+  return rows;
+}
+
 /**
- * The selected videos and the roster, from a transaction that Postgres itself keeps
- * read-only. It ends before any API call, so it holds nothing open meanwhile.
+ * The videos on the channels of everyone who may be removed, from around that time. One
+ * query for all of them. Which of them overlap is decided in `_phantom-mate-overlap`.
+ */
+async function readOwnVideos(
+  client: DbClient,
+  streams: ReadonlyArray<Pick<SavedStream, 'hostId' | 'participantIds' | 'startedAt'>>,
+  roster: readonly RosterTalent[],
+): Promise<OwnVideo[]> {
+  const mates = new Set(streams.flatMap((stream) => matesOn(stream, roster).map(({ id }) => id)));
+  if (mates.size === 0) return [];
+  const times = streams.map(({ startedAt }) => Date.parse(startedAt));
+  const day = (time: number): string => new Date(time).toISOString();
+  const first = times.reduce((a, b) => Math.min(a, b));
+  const last = times.reduce((a, b) => Math.max(a, b));
+  const { rows } = await client.query(
+    `SELECT o.id, o.host_id AS "hostId", o.title, o.description,
+            o.started_at AS "startedAt", o.duration_min AS "durationMin"
+       FROM streams o
+      WHERE o.host_id = ANY($1::text[])
+        AND o.started_at BETWEEN $2::timestamptz AND $3::timestamptz
+      ORDER BY o.started_at, o.id`,
+    [[...mates].sort(), day(first - OWN_VIDEO_DAYS * DAY_MS), day(last + OWN_VIDEO_DAYS * DAY_MS)],
+  );
+  return rows.map((row) => ({ ...row, startedAt: new Date(row.startedAt).toISOString() }));
+}
+
+/**
+ * The selected videos, the roster and the mates' own videos, from a transaction that
+ * Postgres itself keeps read-only. It ends before any API call, so it holds nothing open meanwhile.
  */
 export async function readSelection(
   client: DbClient,
-  { talentId, from, listed }: Selection,
-): Promise<{ streams: SavedStream[]; roster: RosterTalent[]; tables: string }> {
+  { talentId, from, to, listed }: Selection,
+): Promise<{
+  streams: SavedStream[];
+  roster: RosterTalent[];
+  /** Empty for the owner's list, which doesn't use the rules. */
+  ownVideos: OwnVideo[];
+  tables: string;
+}> {
   await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   try {
-    const { rows: roster } = await client.query(
-      `SELECT id, name, name_jp AS "nameJp", generation, youtube_channel_id AS "channelId"
-         FROM talents ORDER BY id`,
-    );
+    const roster = await readRoster(client);
     if (!roster.some(({ id }) => id === talentId)) {
       throw new Error(`There is no talent "${talentId}" in the database.`);
     }
     const { rows } = await client.query(
       `SELECT s.id, s.title, s.description, s.host_id AS "hostId", s.kind,
-              s.started_at AS "startedAt",
+              s.started_at AS "startedAt", s.duration_min AS "durationMin",
               ARRAY(SELECT sp.talent_id FROM stream_participants sp
                      WHERE sp.stream_id = s.id ORDER BY sp.talent_id) AS "participantIds"
          FROM streams s
@@ -105,15 +158,28 @@ export async function readSelection(
            OR (s.host_id <> $1
                AND s.host_id <> ALL($2::text[])
                AND s.started_at >= $3::timestamptz
+               AND ($5::timestamptz IS NULL OR s.started_at < $5::timestamptz)
                AND EXISTS (SELECT 1 FROM stream_participants sp
                             WHERE sp.stream_id = s.id AND sp.talent_id = $1))
         ORDER BY s.started_at DESC, s.id`,
-      [talentId, listed ? [] : [...SHARED_CHANNEL.owners], `${from}T00:00:00+09:00`, listed ?? []],
+      [
+        talentId,
+        listed ? [] : [...SHARED_CHANNEL.owners],
+        `${from}T00:00:00+09:00`,
+        listed ?? [],
+        // The day after it, not included. Japan has no summer time.
+        to === undefined ? null : new Date(startOfDay(to) + DAY_MS).toISOString(),
+      ],
     );
+    const streams: SavedStream[] = rows.map((row) => ({
+      ...row,
+      startedAt: new Date(row.startedAt).toISOString(),
+    }));
     return {
       tables: await readTables(client),
       roster,
-      streams: rows.map((row) => ({ ...row, startedAt: new Date(row.startedAt).toISOString() })),
+      streams,
+      ownVideos: listed ? [] : await readOwnVideos(client, streams, roster),
     };
   } finally {
     await client.query('ROLLBACK');
@@ -136,19 +202,17 @@ export interface Estimate {
 export function estimate(
   streams: readonly SavedStream[],
   roster: readonly RosterTalent[],
+  ownVideos: readonly OwnVideo[],
 ): Estimate {
   const withMates = streams.filter((stream) => matesOn(stream, roster).length > 0);
-  const open = withMates.filter((stream) =>
-    matesOn(stream, roster).some(
-      (mate) => hasNicknames(mate.id) && titleSign(stream, mate, roster).reason === null,
-    ),
-  );
+  const entries = entriesOf(withMates, roster, ownVideos);
+  const open = new Set(entries.filter((entry) => entry.open).map(({ stream }) => stream.id));
   return {
     videos: streams.length,
     withMates: withMates.length,
-    people: withMates.reduce((sum, stream) => sum + matesOn(stream, roster).length, 0),
+    people: entries.length,
     youtubeUnits: Math.ceil(withMates.length / IDS_PER_CALL),
-    geminiRequests: open.length * GEMINI_RUNS,
+    geminiRequests: open.size * GEMINI_RUNS,
   };
 }
 
@@ -157,6 +221,8 @@ export function estimate(
 export interface PreviewInput {
   streams: readonly SavedStream[];
   roster: readonly RosterTalent[];
+  /** The mates' own videos: see `readSelection`. */
+  ownVideos: readonly OwnVideo[];
   /** One `videos.list` call. Throws when it fails. */
   fetchBatch: (ids: string[]) => Promise<VideoDetails[]>;
   /** One answer from Gemini that read the description, or an error. */
@@ -175,12 +241,12 @@ const kindOf = (error: unknown): string =>
   error instanceof HttpError ? `HTTP ${error.status}` : 'no answer';
 
 /**
- * Decide about every person, cheapest checks first: the title, then the description,
- * and Gemini only for those still open. A spent limit or quota ends it; the people not
- * reached are `stopped`, and the result can't be applied.
+ * Decide about every person, cheapest checks first: the title, their own videos from that
+ * time, then the description, and Gemini only for those still open. A spent limit or quota
+ * ends it; the people not reached are `stopped`, and the result can't be applied.
  */
 export async function preview(input: PreviewInput): Promise<PreviewResult> {
-  const { roster, fetchBatch, ask, log = () => undefined } = input;
+  const { roster, ownVideos, fetchBatch, ask, log = () => undefined } = input;
   const streams = input.streams.filter((stream) => matesOn(stream, roster).length > 0);
   const found = new Map<string, VideoDetails>();
   const failed = new Set<string>();
@@ -226,10 +292,33 @@ export async function preview(input: PreviewInput): Promise<PreviewResult> {
       continue;
     }
 
+    const different = timesDiffer(stream, video);
+    if (different !== null) {
+      for (const mate of mates) decide(mate, 'times-differ', '', different);
+      continue;
+    }
+
+    const overlaps = overlapSigns(
+      {
+        ...asHostVideo(stream),
+        titles: [video.title, stream.title],
+        descriptions: [video.description, stream.description],
+      },
+      mates,
+      roster,
+      ownVideos,
+    );
     const open: Array<{ mate: RosterTalent; note: string }> = [];
     for (const mate of mates) {
       const others = byHost.get(stream.hostId) ?? [];
-      const { reason, note, detail } = signOf(stream, video, mate, roster, others);
+      const { reason, note, detail } = signOf(
+        stream,
+        video,
+        mate,
+        roster,
+        others,
+        overlaps.get(mate.id) ?? null,
+      );
       if (reason) decide(mate, reason, note, detail);
       else open.push({ mate, note });
     }
@@ -293,7 +382,29 @@ function videoProblem(
 }
 
 /**
- * The first two checks, on what YouTube has now and on what we saved at ingestion: the
+ * How far the saved start and length may be from what YouTube says now. Lengths are saved in
+ * whole minutes, so two readings of one video can be a minute apart, and YouTube cuts a
+ * little off some archives. Next to the hour that `timingOf` allows, this is nothing.
+ */
+export const TIME_TOLERANCE_MIN = 5;
+
+/**
+ * What is different, or `null`. Then nobody knows when the video really ran, so nobody can
+ * tell what else ran at that time, neither now nor when `--apply` looks again.
+ */
+export function timesDiffer(
+  saved: Pick<SavedStream, 'startedAt' | 'durationMin'>,
+  now: Pick<VideoDetails, 'startedAt' | 'durationMin'>,
+): string | null {
+  const start = Math.abs(Date.parse(saved.startedAt) - Date.parse(now.startedAt)) / 60_000;
+  if (Number.isNaN(start)) return '開始時刻がどちらかにない';
+  if (start > TIME_TOLERANCE_MIN) return '開始時刻が違う';
+  if (!saved.durationMin || !now.durationMin) return '長さがどちらかにない';
+  return Math.abs(saved.durationMin - now.durationMin) > TIME_TOLERANCE_MIN ? '長さが違う' : null;
+}
+
+/**
+ * The checks before Gemini, on what YouTube has now and on what we saved at ingestion: the
  * uploader may have edited either, and one sign that they took part is enough.
  */
 function signOf(
@@ -302,13 +413,20 @@ function signOf(
   mate: RosterTalent,
   roster: readonly RosterTalent[],
   others: readonly ComparedVideo[],
+  overlap: OverlapSign | null,
 ): DescriptionSign {
   if (!hasNicknames(mate.id)) return { reason: 'no-nicknames', note: '' };
+  // The rule for after a graduation needs both dates to be after it, so take the earlier.
+  const startedAt =
+    Date.parse(video.startedAt) < Date.parse(stream.startedAt) ? video.startedAt : stream.startedAt;
   let ignored: string | undefined;
   for (const title of new Set([video.title, stream.title])) {
-    const sign = titleSign({ ...stream, title }, mate, roster);
+    const sign = titleSign({ ...stream, startedAt, title }, mate, roster);
     if (sign.reason) return { reason: sign.reason, note: '', detail: sign.detail };
     ignored ??= sign.ignored;
+  }
+  if (overlap?.reason) {
+    return { reason: overlap.reason, note: overlapNote(overlap), detail: overlap.detail };
   }
   const check = (description: string): DescriptionSign => {
     const sign = descriptionSign({ ...stream, description }, mate, stream.hostId, roster, others);
@@ -316,7 +434,7 @@ function signOf(
     // The owner must see where the rule for one person decided.
     return { ...sign, note: `${sign.note}。題名の「${ignored}」は、卒業後の動画なので数えない` };
   };
-  const now = check(video.description);
+  const now = withOverlap(check(video.description), overlap);
   if (now.reason) return now;
   // The prompt cuts the description there, so an answer says nothing about the rest.
   if (video.description.length > MAX_DESCRIPTION_CHARS) {
@@ -327,6 +445,10 @@ function signOf(
   return saved.reason ? saved : now;
 }
 
+/** The owner must see it when they were live with something else, but it decides nothing. */
+const withOverlap = (sign: DescriptionSign, overlap: OverlapSign | null): DescriptionSign =>
+  sign.reason || !overlap ? sign : { ...sign, note: `${sign.note}。${overlapNote(overlap)}` };
+
 /** The lines about a run's cost, for the screen and the owner's list. */
 export const usageLines = (youtube: YouTubeCallBudget, gemini: GeminiCallBudget): string[] => [
   `使った量: YouTube ${youtube.used}単位（上限 ${youtube.limit}）、Gemini ${gemini.used}回（上限 ${gemini.limit}）`,
@@ -334,13 +456,14 @@ export const usageLines = (youtube: YouTubeCallBudget, gemini: GeminiCallBudget)
 
 // ---- Writing ------------------------------------------------------------------------
 
-type Row = Pick<SavedStream, 'id' | 'title' | 'description' | 'startedAt'> & Credits;
+type Row = Pick<SavedStream, 'id' | 'title' | 'description' | 'startedAt' | 'durationMin'> &
+  Credits;
 
 /** Read the videos, with the transaction that last wrote each `streams` row. */
 async function readRows(client: DbClient, ids: string[]): Promise<Array<Row & { xmin: string }>> {
   const { rows } = await client.query(
     `SELECT s.id, s.title, s.description, s.started_at AS "startedAt", s.host_id AS "hostId",
-            s.kind, s.xmin::text AS xmin,
+            s.duration_min AS "durationMin", s.kind, s.xmin::text AS xmin,
             ARRAY(SELECT sp.talent_id FROM stream_participants sp
                    WHERE sp.stream_id = s.id ORDER BY sp.talent_id) AS "participantIds"
        FROM streams s
@@ -430,21 +553,57 @@ async function checkWritten(client: DbClient, repairs: readonly MateRepair[]): P
 type SaveFirst = (repairs: MateRepair[], transaction: string) => void;
 
 /**
+ * The videos on which someone's own videos now speak against a removal. The preview looked
+ * at the same, but a length, a title or a new video can have been saved since, and none of
+ * that is in the plan. Whoever can't be checked counts too. `rows` are the videos as they
+ * were before the removal.
+ */
+async function refuseProtected(
+  client: DbClient,
+  repairs: readonly MateRepair[],
+  rows: readonly Row[],
+): Promise<void> {
+  const roster = await readRoster(client);
+  const ownVideos = await readOwnVideos(client, rows, roster);
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const kept = repairs
+    .filter(({ streamId, removed }) => {
+      const row = byId.get(streamId);
+      if (!row) return true;
+      const signs = overlapSigns(asHostVideo(row), matesOn(row, roster), roster, ownVideos);
+      return removed.some((id) => !signs.has(id) || Boolean(signs.get(id)?.reason));
+    })
+    .map(({ streamId }) => streamId);
+  if (kept.length === 0) return;
+  throw new Error(
+    `On ${kept.length} video(s) someone's own video now shows that they may have taken part, ` +
+      `so nothing was written: ${listOf(kept)}. Do another preview and have it reviewed.`,
+  );
+}
+
+const listOf = (ids: readonly string[]): string =>
+  `${ids.slice(0, 20).join(', ')}${ids.length > 20 ? ', …' : ''}`;
+
+/**
  * Write approved changes in ONE transaction. It writes nothing at all if any of the
- * videos changed since the preview, or if they were already written.
+ * videos changed since the preview, or if they were already written. With `checkOverlap`,
+ * nor if anyone's own video now speaks for them. Only a plan from the owner's list goes
+ * without: that person chose the videos by hand, and the rules were never used.
  */
 export async function applyPlan(
   client: DbClient,
   repairs: MateRepair[],
   tables: string,
   saveFirst: SaveFirst,
+  { checkOverlap }: { checkOverlap: boolean },
 ): Promise<MateRepair[]> {
   if (repairs.length === 0) return [];
   await begin(client, true);
   try {
     await checkTables(client, tables);
     await lock(client, idsOf(repairs));
-    const { changed, done } = compareWithNow(repairs, await readRows(client, idsOf(repairs)));
+    const rows = await readRows(client, idsOf(repairs));
+    const { changed, done } = compareWithNow(repairs, rows);
     if (done.length === repairs.length) {
       await client.query('ROLLBACK');
       return [];
@@ -453,13 +612,16 @@ export async function applyPlan(
     if (different.length > 0) {
       throw new Error(
         `${different.length} video(s) changed since the preview, so nothing was written: ` +
-          `${different.slice(0, 20).join(', ')}${different.length > 20 ? ', …' : ''}. ` +
-          'Do another preview and have it reviewed.',
+          `${listOf(different)}. Do another preview and have it reviewed.`,
       );
     }
+    if (checkOverlap) await refuseProtected(client, repairs, rows);
     saveFirst(repairs, await transactionOf(client));
     await write(client, repairs);
     await checkWritten(client, repairs);
+    // Their own videos aren't locked, so another job may have saved one since. Only what is
+    // saved between this and the commit is missed.
+    if (checkOverlap) await refuseProtected(client, repairs, rows);
     await client.query('COMMIT');
     return repairs;
   } catch (error) {

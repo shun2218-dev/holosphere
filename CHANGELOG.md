@@ -11,10 +11,28 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Added
+
+- **`repair-phantom-mates.ts --to <date>`** ends the selected days, and `--measure` writes three tables
+  to label by hand from the database alone: likely real collabs, a random sample of all, and one of
+  those that a preview could still remove. `--score` compares a plan with the labelled tables, one
+  sample at a time, and says when there is too little to prove anything (#336).
+
 ### Changed
 
 - **The pager** no longer shows a dim icon where there is no page to go to: the first page has no "<"
   and the last page has no ">". Both ends now have three numbers, such as "1 … 98 99 100" (#639).
+- **`repair-phantom-mates.ts --apply`** needs `--number`, the number printed on the list that was read,
+  and not shown on the screen. It looks at the mates' own videos again before it writes, and refuses
+  the whole plan if one now speaks for someone it would remove (#336).
+
+### Fixed
+
+- **`repair-phantom-mates.ts`** also keeps everyone when a line of only that video, such as "Starring:",
+  "Talents:", "Performers:" or "Line up", is anywhere in the description, and keeps someone whose own
+  video from the same time names the host or shows the same event. It leaves alone a video whose saved
+  start or length isn't the one YouTube has. A list with nothing to remove no
+  longer gives a reason. Plans made before this can't be applied (#336).
 
 ## [1.37.0] - 2026-12-30
 
