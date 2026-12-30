@@ -157,6 +157,9 @@ describe('overlapSign', () => {
     // Also when it only started soon after.
     const later = own({ title: 'A collab', startedAt: '2022-02-01T04:40:11.000Z' });
     expect(sign([later])).toMatchObject({ reason: 'overlap-unclear', timing: 'near' });
+    // The hashtag is also on streams alone (#336).
+    expect(sign([own({ title: 'Council time' })])).toMatchObject({ reason: 'overlap-unclear' });
+    expect(sign([own({ title: 'A quiet evening #holoCouncil' })])).toMatchObject({ reason: null });
   });
 
   it('never lets a weak sign hide a strong one, for her or for the others', () => {
