@@ -90,7 +90,7 @@ npx tsx src/scripts/repair-shared-channel.ts --revert <apply file>
 1. 題名に名前（愛称も）がなく、グループやコラボを表す言葉も、ほかのタレントの名前（どの期でも、愛称も）もない。
    - いっしょに遊ぶことの多いゲーム（Minecraft、HoloCure、Rust、Overwatch など）、サーバー、open VC、holoEN や EN、歌やカバー、お披露目なども、コラボを表す言葉として数える。迷う言葉は、人を残すために足す。
    - **佐命だけの規則:** 佐命は2022年7月31日に卒業した。8月1日（日本時間）からの動画では、題名の「with」、誕生日、ゲームやサーバーの言葉だけは、佐命を残す理由にしない。期やユニット、歌やカバー、周年、デビュー、コラボ、ゲスト、佐命の名前は、今までどおり残す（前に録った声が、あとから出ることがあるため）。説明文と Gemini の条件も変わらない。日付と理由は `_phantom-mate-names.ts` の `AFTER_GRADUATION` にあり、ほかの人には使わない。この規則で外れる人には、一覧に、数えなかった言葉を出す。
-   - **本人の動画:** 同じころに本人のチャンネルにあった動画も、データベースだけで調べる（見るのは `streams` の題名、説明文、開始時刻、長さ）。その題名か、説明文の定型文ではない所に配信者の名前があるとき、どちらかの説明文にもう一方へのリンクがあるとき、時間が重なる動画の題名で、かっこの中（ゲーム名など）が同じときは残す。「collab」などの言葉しかないとき、定型文か分からないときも、判断できないので変えない。1人でも本人の動画から出演したと分かれば、その動画のほかの同期も変えない（題名にほかの人の名前があるときと同じ）。「同じころ」は前後1時間までで、長さが分からない動画は12時間、時刻がちょうど0時（日本時間か UTC）の動画は前後1日まで広く見る。
+   - **本人の動画:** 同じころに本人のチャンネルにあった動画も、データベースだけで調べる（見るのは `streams` の題名、説明文、開始時刻、長さ）。その題名か、説明文の定型文ではない所に配信者の名前があるとき、どちらかの説明文にもう一方へのリンクがあるとき、時間が重なる動画の題名で、かっこの中（ゲーム名など）が同じときは残す。「collab」などの言葉しかないとき、定型文か分からないときも、判断できないので変えない。1人でも本人の動画から出演したと分かれば、その動画のほかの同期も変えない（題名にほかの人の名前があるときと同じ）。「同じころ」は前後1時間まで（ちょうど1時間も入る）で、長さが分からない動画は12時間、時刻がちょうど0時（日本時間か UTC）の動画は前後1日まで広く見る。配信者の動画の開始時刻と長さは、保存した値と YouTube の今の値の両方で調べ、どちらかで手がかりがあれば残す。
    - 本人の動画がないことや、別の内容だったことは、**外す理由にはしない**。別の内容の動画は、一覧の根拠に出すだけにする。本人の動画に登録された参加者は、同じまちがいがあるので使わない。
 2. 説明文に名前がないか、同じ配信者のほかの動画でもくり返される、**リンクの一覧の中にだけ**ある。
    - くり返しと見なすのは、日付の近い対象動画（最大20本）のうち5本以上、かつ半分以上に、14日以上にわたって、続いた3行以上がまったく同じ形であるときだけです。
@@ -119,8 +119,7 @@ npx tsx src/scripts/repair-phantom-mates.ts --env .env.production --preview --ma
 #    phantom-mates-veto.txt, one a line: "<video id>" or "<video id> <talent id>".
 
 # 4. Approval: write to production. Exactly the reviewed plan, minus the veto list.
-#    <plan number>: from the top of the list you read in step 3. Step 2 also ends with
-#    this whole command, without --veto.
+#    <plan number>: from the top of the list you read in step 3. The screen never shows it.
 npx tsx src/scripts/repair-phantom-mates.ts --env .env.production \
   --apply phantom-mates-plan.<…>.json --number <plan number> --veto phantom-mates-veto.txt
 
@@ -129,7 +128,7 @@ npx tsx src/scripts/repair-phantom-mates.ts --env .env.production --revert phant
 npx tsx src/scripts/repair-phantom-mates.ts --env .env.production --revert phantom-mates-apply.<…>.json --write
 ```
 
-`--apply` には、読んだ一覧のいちばん上にある「計画の番号」を `--number` で渡します。番号がないとき、計画のファイルと違うときは、データベースにつなぐ前に止まります。別の計画をまちがって書き込まないためです。
+`--apply` には、読んだ一覧のいちばん上にある「計画の番号」を `--number` で渡します。番号がないとき、計画のファイルと違うときは、データベースにつなぐ前に止まります。別の計画をまちがって書き込まないためです。番号は画面には出さず、一覧にだけ書きます。
 
 残したい人がいなければ、`--veto` を付けずに実行します。一覧に、計画にない動画や人が書かれていると、書きまちがいと見て止まります。だれも書かれていない一覧や、空の `--veto` でも止まります。
 
@@ -142,18 +141,29 @@ npx tsx src/scripts/repair-phantom-mates.ts --env .env.production --revert phant
 npx tsx src/scripts/repair-phantom-mates.ts --env .env.production \
   --from 2021-08-22 --to 2022-07-31 --measure
 
-# 2. No command: open the two .tsv files, watch the videos, and fill in the "label" column:
+# 2. No command: open the three .tsv files, watch the videos, and fill in the "label" column:
 #    real (took part), wrong (didn't), unclear (can't tell). Empty means not looked at yet.
+#    Start with measure-open: it shows best how many real collabs would be lost.
 
-# 3. No approval needed: after a --preview of the same days. Reads only these two files.
+# 3. No approval needed: after a --preview of the same days. Reads only these files.
 npx tsx src/scripts/repair-phantom-mates.ts \
-  --score phantom-mates-plan.<…>.json --labels phantom-mates-measure-random.<…>.tsv
+  --score phantom-mates-plan.<…>.json \
+  --labels phantom-mates-measure-open.<…>.tsv \
+  --labels phantom-mates-measure-random.<…>.tsv \
+  --labels phantom-mates-measure-overlap.<…>.tsv
 ```
 
 - **`phantom-mates-measure-overlap.….tsv`:** 本人の動画から、本当のコラボらしいと分かったものすべて。根拠と、題名に本人の名前があるか（`title_names_mate`）も出します。
-- **`phantom-mates-measure-random.….tsv`:** 全体から無作為に選んだ100件（`--sample`）。1件は、1本の動画の1人です。どの件も同じ確率で選び、配信者と月にはそれぞれの割合で散らばります。同じ `--seed`（ふつうは `336`）とデータなら、いつも同じ見本になります。先入観を持たないように、道具の判断は書きません。
+- **`phantom-mates-measure-random.….tsv`:** 全体から無作為に選んだ100件（`--sample`）。1件は、1本の動画の1人です。どの件も同じ確率で選び、配信者と月にはそれぞれの割合で散らばります。同じ `--seed`（ふつうは `336`）とデータなら、いつも同じ見本になります。先入観を持たないように、1件ごとの道具の判断は書きません。
+- **`phantom-mates-measure-open.….tsv`:** データベースだけの確認（題名と本人の動画）では決まらないものから、無作為に選んだ100件。外される可能性があるのはこの中だけなので、**本当のコラボをどれだけ消すかは、これで測ります**。列は上の表と同じです。
 - **`phantom-mates-measure.….txt`:** 配信者ごと、同期ごとの件数と、プレビューで使う Gemini の回数の上限。画面にも出ます。
-- **`--score`:** 本当のコラボを消す件数、誤りを消す件数と残す件数、直す前と後の誤りの割合を出します。割合は無作為の見本でだけ計算します。題名に名前があるコラボと、本人の動画から残したコラボは、必ず残るので別に数えます。説明文の規則と Gemini の証拠になるのは「それ以外」の件数だけです。
+- **`--score`:** 見本ごとに分けて出し、合わせた割合は出しません。`--labels` は表の数だけ付けます。
+  - **本当のコラボを消す割合:** 説明文の規則か Gemini まで進んだ本当のコラボだけで計算します。題名や本人の動画で残ったもの、動画を調べられなかったものは、別の行に数えます。件数（n）と、95%の上限（片側、Clopper-Pearson）も出します。n が30より少ないと「証拠として足りない」と出ます。1件も消していなくても、n が30なら、本当の割合は9.5%まであり得ます。同じ動画の人どうしは結果が似るので、実際の証拠はこれより少し弱くなります。
+  - 本人の動画から選んだ見本（overlap）は、選んだ手がかりそのもので残るので、割合を出しません。
+  - **誤りの割合:** 全体からの見本（random）でだけ計算します。直す前は、ラベルを付けた全部が対象です。計画にないものがあると、直したあとは「不完全」と出ます。
+  - **「unclear」なのに外すもの**の件数も出します。0件でなければ、1件ずつ見直します。
+  - ラベルを付けたものの半分より多くが計画にないとき、見本と計画のタレントか期間が違うときは、最初に注意を出します。
+  - 同じ件が2つの見本にあれば、それぞれで1回ずつ数えます。片方だけにラベルがあっても、もう片方には写しません。ラベルが食い違うときは止まります。
 - 表計算ソフトで開いたら、タブ区切り（TSV）のまま保存します。列の名前は変えません。
 
 #### オーナーの一覧から佐命だけを外す
@@ -182,7 +192,7 @@ npx tsx src/scripts/repair-phantom-mates.ts --env .env.production \
 
 - **上限:** YouTube は50単位（`--max-youtube`）、Gemini は1,000回（`--max-gemini`）で、再試行も数えます。Gemini には、題名と説明文で決まらなかった動画1本につき2回聞きます。手順1の回数が1,000に近いか超えるときは、`--max-gemini` を上げます。足りないと途中で止まり、使った分はむだになります。上限か割り当てに達すると止まります。そのときのファイルは名前に `PARTIAL-not-for-apply` が付き、`--apply` に渡しても断られます。
 - **計画の版:** 計画には規則の版（`RULES_VERSION`）が入ります。規則を変える前に作った計画は `--apply` で断られるので、プレビューからやり直します。書き込んだあとの `--revert` は、版に関係なく使えます。
-- **書き込み:** 1つのトランザクションで書きます。その間は、ほかの処理がその動画と参加者を変えられません。オーナーが見た一覧と中身が違う計画、あとから書きかえられた計画、別のデータベースやテーブルの計画は断ります。題名、配信日時、保存してある説明文、配信者、参加者、`kind` のどれかがプレビューのあとで1本でも変わっていたら、何も書かずに止まります。配信者だけが残る動画は `solo` になります。
+- **書き込み:** 1つのトランザクションで書きます。その間は、ほかの処理がその動画と参加者を変えられません。オーナーが見た一覧と中身が違う計画、あとから書きかえられた計画、別のデータベースやテーブルの計画は断ります。題名、配信日時、保存してある説明文、配信者、参加者、`kind` のどれかがプレビューのあとで1本でも変わっていたら、何も書かずに止まります。書く直前に、本人の動画の手がかりもデータベースから読み直し、外す人を残す理由（判断できない、も含む）が1件でも見つかれば、何も書かずに止まります。プレビューからやり直します。`--preview-list` の計画だけは、この読み直しをしません。オーナーが卒業後の動画を1本ずつ選んだもので、もともと規則を使っていないためです。配信者だけが残る動画は `solo` になります。
 - **元に戻す:** 書き込む前に、変更の前と後の値を `phantom-mates-apply.….json` に残します。このファイルはあとから変えません。`--revert` は、その実行が最後に書いた行だけを戻します。書き込みが完了しなかったときや、あとで `streams` の行が更新された動画（タグの正規化なども含む）は、そのまま残して一覧に出します。
 - **同時に動かさない:** `--apply` と `--revert --write` は、`copy-local-to-prod.ts` や、参加者を変えるほかの直し（`repair-collab.ts`、`repair-shared-channel.ts` など）と同時に動かしません。同じ動画を変えると、互いに待ち合って片方が取り消されること（デッドロック）があります。
 - **`--revert` の限界:** 戻すなら、書き込みのあと早めに行い、`--write` を付けない実行の一覧を先に見ます。次の2つは見分けられません。

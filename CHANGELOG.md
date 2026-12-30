@@ -13,14 +13,16 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ### Added
 
-- **`repair-phantom-mates.ts --to <date>`** ends the selected days, and `--measure` writes two tables to
-  label by hand from the database alone: likely real collabs, and a random sample. `--score` compares
-  a plan with a labelled table (#336).
+- **`repair-phantom-mates.ts --to <date>`** ends the selected days, and `--measure` writes three tables
+  to label by hand from the database alone: likely real collabs, a random sample of all, and one of
+  those that a preview could still remove. `--score` compares a plan with the labelled tables, one
+  sample at a time, and says when there is too little to prove anything (#336).
 
 ### Changed
 
-- **`repair-phantom-mates.ts --apply`** needs `--number`, the number printed on the list that was read
-  (#336).
+- **`repair-phantom-mates.ts --apply`** needs `--number`, the number printed on the list that was read,
+  and not shown on the screen. It looks at the mates' own videos again before it writes, and refuses
+  the whole plan if one now speaks for someone it would remove (#336).
 
 ### Fixed
 
