@@ -7,6 +7,7 @@ import {
   inDimmedPage,
   shownOpacity,
 } from '@/components/LinkPendingRing/pending-avatar-checks';
+import { checkSearchFocus, checkSearchSize } from '@/components/ui/search-line-checks';
 import { TALENTS } from '@/data/hololive';
 import { ROSTER_ORDER } from '@/data/roster-order';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
@@ -266,3 +267,20 @@ export const Cleared: Story = {
     await expect(canvas.getByRole('searchbox')).toHaveFocus();
   },
 };
+
+/** Typing: as tall as every other search field, with a thicker line. */
+export const FocusedSearch: Story = {
+  play: async ({ canvasElement }) => {
+    const form = within(canvasElement).getByRole('search');
+    await checkSearchSize(form);
+    await checkSearchFocus(form);
+  },
+};
+
+export const FocusedSearchPhone: Story = {
+  ...FocusedSearch,
+  globals: { viewport: { value: 'mobile1' } },
+};
+
+/** Beside the empty map, the search is the same size. */
+export const FocusedSearchCompact: Story = { ...FocusedSearch, args: { compact: true } };

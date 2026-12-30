@@ -203,10 +203,10 @@
     },
     "pagination": {
       "aria": "Catalog pages",
-      "previous": "Previous",
-      "next": "Next",
+      "previous": "Previous page",
+      "next": "Next page",
       "pageAria": "Page {page}",
-      "status": "Page {page} of {total}, {count} results"
+      "status": "Page {page} of {total}"
     },
     "footer": {
       "dataAsOf": "Latest view-count update across all music: {date}",
@@ -776,6 +776,7 @@
     "metaDescription": "hololive solo lives, fes., group lives and tours, past and upcoming: dates, venues and performers, searchable by performer.",
     "filter": {
       "label": "Filter by performer",
+      "placeholder": "Performer name",
       "submit": "Search",
       "clearText": "Clear the text",
       "matchesAria": "Matching performers",

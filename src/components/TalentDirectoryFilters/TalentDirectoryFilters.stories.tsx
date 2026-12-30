@@ -3,6 +3,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { showLinkPending } from '@/components/LinkPendingRing/show-pending';
 import { boxesAreRoomy, boxOf } from '@/components/ui/focus-box-checks';
+import { checkSearchFocus, checkSearchSize } from '@/components/ui/search-line-checks';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import { TalentDirectoryFilters } from './TalentDirectoryFilters';
@@ -222,5 +223,20 @@ export const Cleared: Story = {
 
 export const LongSearchPhone: Story = {
   args: { filter: { q: 'Hoshimachi Suisei and everyone else' } },
+  globals: { viewport: { value: 'mobile1' } },
+};
+
+/** Typing: as tall as every other search field, with a thicker line. */
+export const FocusedSearch: Story = {
+  args: { lang: 'ja', locale: 'ja' as const, labels: ja.talents.filters },
+  play: async ({ canvasElement }) => {
+    const form = within(canvasElement).getByTestId('talent-search-form');
+    await checkSearchSize(form);
+    await checkSearchFocus(form);
+  },
+};
+
+export const FocusedSearchPhone: Story = {
+  ...FocusedSearch,
   globals: { viewport: { value: 'mobile1' } },
 };

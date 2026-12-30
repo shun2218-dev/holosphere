@@ -11,6 +11,30 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.37.0] - 2026-12-30
+
+### Added
+
+- **`repair-phantom-mates.ts --preview-list <file>`** plans to take Tsukumo Sana, and nobody else, off
+  the videos on a list the owner checked, all from after her graduation. It only reads the database,
+  and also shows what it left out and which videos with her aren't on the list (#336).
+
+### Changed
+
+- **The search fields** on the home page, `/music`, `/talents` and the collab picker are now the size of
+  the one on `/lives`. While someone types, the underline gets thicker instead of a box showing. The
+  field on `/lives` says "Performer name", and the one in a talent's song list has larger text and a
+  clear focus ring (#632).
+- **The pager of `/music` and `/music/songs`** has icons for the previous and the next page, and no
+  longer repeats the count that is above the list. On phones its numbers stay on one row at 390px
+  (#630).
+
+### Fixed
+
+- **`repair-phantom-mates.ts`** keeps everyone when a line of only that video, such as "Starring:",
+  introduces people just above a repeated list of links (with at most three repeated lines between
+  them). Plans made before this can't be applied (#336).
+
 ## [1.36.0] - 2026-12-30
 
 ### Added

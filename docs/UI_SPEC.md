@@ -306,6 +306,11 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
 - Every icon the site draws is in `Icon` and in the UI/Icon story, never an `<svg>` or a
   text symbol inside a component (#526). A link's words end with → (`arrow-right`), and a
   count that is a link has › on its right (`caret-right`).
+- The pager (`MusicPagination`) also uses ‹ and › (`caret-left`, `caret-right`), alone, for
+  the previous and the next page (#630). Each is 44px square with no background, and named
+  for screen readers. At the first and the last page the icon stays, dim, and isn't a link.
+  The numbers are 44px high, and close together on phones so that they stay on one row. The
+  line below says only the page (「5/100ページ」): the count is above the list.
 - While the next page loads, the アバター someone pressed gets a dark veil (`#0b1226`, 65%)
   and a ring 40% as wide in the middle (`LinkPendingRing`, `avatar`). That person stays
   bright while the rest of the page dims (`data-nav-person`), and no line shows through
@@ -313,6 +318,13 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
 - A search is sent with a filled square (`SearchButton`). Its box (`SearchField`) has an
   × while there is text. The same × takes out a chosen person (`ClearChoiceLink`). All are
   at least 44px each way (#525).
+- The underlined search fields have one size, from `search-line.ts` (#632): 28px text in a
+  64px field from `md`, 20px in 54px on a phone, and a 44px button, on the home page too.
+  While someone types, the underline goes from 2px to 5px, with no box round the text and
+  nothing moving; the × and the button keep their own rings, and the line stays thin. The
+  placeholder names what is searched (「曲名・タレント名」, 「出演者名」). The small box in a
+  talent's song list has 16px text (an iPhone zooms in below that) and a 2px ring in the
+  focus colour. Forced colours show an outline on each.
 - A plain text link that can be narrower than 44px uses `focus-box` (#521), not
   `min-w-11`: the link stays as wide as its text, so a row still starts at the page's left
   edge, and the box to tap and the focus ring are centred on the text.

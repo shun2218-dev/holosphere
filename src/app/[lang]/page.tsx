@@ -198,7 +198,7 @@ export default async function Home({ params }: PageParams) {
       <h1 className="sr-only">{t.heading}</h1>
 
       <div className="mx-auto w-full max-w-[1280px] px-5 pt-9 pb-7 md:px-10 md:pt-12 md:pb-8">
-        <MusicSearchForm lang={locale} labels={dict.music.search} size="lg" />
+        <MusicSearchForm lang={locale} labels={dict.music.search} />
         <nav aria-label={t.groupsAria} className="mt-3">
           <ul className="flex flex-wrap gap-x-7 tabular-nums">
             {groups.map((group) => (

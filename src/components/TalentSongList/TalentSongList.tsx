@@ -9,6 +9,7 @@ import { ErrorBand } from '@/components/ui/ErrorBand';
 import { Icon } from '@/components/ui/Icon';
 import { LiveMessage } from '@/components/ui/LiveMessage';
 import { SearchField } from '@/components/ui/SearchField';
+import { SEARCH_BOX } from '@/components/ui/search-line';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
 import type { Locale } from '@/i18n/config';
 import { cn } from '@/utils/cn';
@@ -157,7 +158,7 @@ export function TalentSongList({
       role="search"
       id={phone ? 'talent-songs-search-phone' : undefined}
       data-testid={phone ? 'talent-songs-search-phone' : 'talent-songs-search'}
-      className="flex items-center gap-2 border border-white/25 pl-3 focus-within:border-white/60 lg:w-[280px]"
+      className={cn(SEARCH_BOX, 'lg:w-[280px]')}
     >
       {search.hidden.map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
@@ -171,7 +172,7 @@ export function TalentSongList({
         aria-label={search.label}
         clearLabel={search.clearText}
         result={search.result}
-        className="min-h-11 text-sm placeholder:text-muted focus:outline-none"
+        boxed
       />
       <button
         type="submit"

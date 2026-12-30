@@ -8,10 +8,11 @@ import { MusicPagination } from './MusicPagination';
 const meta = {
   title: 'Music/MusicPagination',
   component: MusicPagination,
-  parameters: { nextjs: { appDirectory: true } },
+  parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
   decorators: [
     (Story) => (
-      <div className="p-8">
+      // The site's side margin on phones, so a story has the same room.
+      <div className="px-5 py-8">
         <Story />
       </div>
     ),
@@ -21,7 +22,6 @@ const meta = {
     filter: {},
     page: 5,
     totalPages: 14,
-    totalCount: 322,
     locale: 'en' as const,
   },
 } satisfies Meta<typeof MusicPagination>;
@@ -56,41 +56,93 @@ export const Default: Story = {
       'href',
       '/en/music?type=cover&page=6',
     );
-    await expect(canvas.getByTestId('pagination-status')).toHaveTextContent(
-      'Page 5 of 14, 322 results',
-    );
+    await expect(canvas.getByTestId('pagination-status').textContent).toBe('Page 5 of 14');
   },
 };
 
 /** Empty: a single page renders nothing at all — no degenerate one-button pager. */
 export const Empty: Story = {
-  args: { page: 1, totalPages: 1, totalCount: 12 },
+  args: { page: 1, totalPages: 1 },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.queryByTestId('music-pagination')).not.toBeInTheDocument();
   },
 };
 
-/** Edge cases: the first page disables Previous; the last page disables Next. */
-export const EdgeCaseEnds: Story = {
-  args: { page: 1, totalPages: 3, totalCount: 60 },
+/** First page: the previous icon stays, dim, but isn't a link. */
+export const FirstPage: Story = {
+  args: { page: 1, totalPages: 3 },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // Previous is a disabled span, not a link.
-    await expect(canvas.queryByTestId('pagination-previous')).not.toBeInTheDocument();
-    await expect(canvas.getByTestId('pagination-next')).toHaveAttribute('href', '/en/music?page=2');
+    await expect(canvas.queryByRole('link', { name: 'Previous page' })).not.toBeInTheDocument();
+    const disabled = canvas.getByTestId('pagination-previous-disabled');
+    await expect(disabled).toHaveTextContent('Previous page');
+    await expect(canvas.getByRole('link', { name: 'Next page' })).toHaveAttribute(
+      'href',
+      '/en/music?page=2',
+    );
     // Short ranges list every page — no ellipsis.
     await expect(canvasElement.textContent).not.toContain('…');
   },
 };
 
-/** Japanese labels + status template. */
-export const Localized: Story = {
-  args: { lang: 'ja', locale: 'ja', labels: ja.music.pagination, page: 2, totalPages: 4 },
+/** Last page: the next icon stays, dim, but isn't a link. */
+export const LastPage: Story = {
+  args: { page: 100, totalPages: 100 },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('pagination-previous')).toHaveTextContent('前へ');
-    await expect(canvas.getByTestId('pagination-previous')).toHaveAttribute('href', '/ja/music');
-    await expect(canvas.getByTestId('pagination-status')).toHaveTextContent('2/4ページ、322件');
+    await expect(canvas.queryByRole('link', { name: 'Next page' })).not.toBeInTheDocument();
+    await expect(canvas.getByTestId('pagination-next-disabled')).toHaveTextContent('Next page');
+    await expect(canvas.getByRole('link', { name: 'Previous page' })).toHaveAttribute(
+      'href',
+      '/en/music?page=99',
+    );
   },
+};
+
+const japanese = { lang: 'ja', locale: 'ja', labels: ja.music.pagination } as const;
+
+/** Japanese names and status line. */
+export const Localized: Story = {
+  args: { ...japanese, page: 5, totalPages: 100 },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const previous = canvas.getByRole('link', { name: '前のページ' });
+    await expect(previous).toHaveAttribute('href', '/ja/music?page=4');
+    await expect(previous).toHaveAttribute('title', '前のページ');
+    await expect(canvas.getByRole('link', { name: '次のページ' })).toBeVisible();
+    await expect(canvas.getByTestId('pagination-status').textContent).toBe('5/100ページ');
+  },
+};
+
+/** Every slot on one row, big enough to tap, and nothing past the edge. */
+async function expectOneRow(canvasElement: HTMLElement) {
+  const slots = [...canvasElement.querySelectorAll('li')].map((li) => li.getBoundingClientRect());
+  await expect(new Set(slots.map((box) => Math.round(box.top + box.height / 2))).size).toBe(1);
+  for (const link of canvasElement.querySelectorAll('a')) {
+    const { width, height } = link.getBoundingClientRect();
+    await expect(height).toBeGreaterThanOrEqual(44);
+    const isIcon = link.querySelector('svg') !== null;
+    await expect(width).toBeGreaterThanOrEqual(isIcon ? 44 : 24);
+  }
+  await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+}
+
+const viewports = {
+  phone390: { name: '390px', styles: { width: '390px', height: '844px' }, type: 'mobile' },
+  phone320: { name: '320px', styles: { width: '320px', height: '568px' }, type: 'mobile' },
+} as const;
+
+/** Three-digit pages at 390px: one row (#630). */
+export const Phone: Story = {
+  args: { ...japanese, page: 50, totalPages: 100 },
+  parameters: { viewport: { options: viewports } },
+  globals: { viewport: { value: 'phone390' } },
+  play: async ({ canvasElement }) => expectOneRow(canvasElement),
+};
+
+/** The same at 320px: still one row, nothing past the edge. */
+export const PhoneNarrow: Story = {
+  ...Phone,
+  globals: { viewport: { value: 'phone320' } },
 };
