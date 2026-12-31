@@ -118,15 +118,15 @@ export interface TalentJsonLdInput {
    * graduated or ended their activities: they are no longer a member.
    */
   branch: string | null;
-  /** Their YouTube channel, which the page links to. */
-  channelUrl: string | null;
+  /** Their YouTube channel and X accounts, which the page links to. */
+  profileUrls: readonly string[];
 }
 
 /**
  * A talent's page: a `ProfilePage` about a `Person`. Only their name, their branch
- * (while they are a member) and their channel, which the page's header shows.
+ * (while they are a member) and their accounts, which the page's header shows.
  */
-export function buildTalentJsonLd({ siteUrl, path, name, branch, channelUrl }: TalentJsonLdInput) {
+export function buildTalentJsonLd({ siteUrl, path, name, branch, profileUrls }: TalentJsonLdInput) {
   const url = `${originOf(siteUrl)}${path}`;
   return {
     '@context': CONTEXT,
@@ -138,7 +138,7 @@ export function buildTalentJsonLd({ siteUrl, path, name, branch, channelUrl }: T
       name,
       url,
       ...(branch ? { memberOf: { '@type': 'Organization', name: branch } } : {}),
-      ...(channelUrl ? { sameAs: [channelUrl] } : {}),
+      ...(profileUrls.length > 0 ? { sameAs: [...profileUrls] } : {}),
     },
   };
 }

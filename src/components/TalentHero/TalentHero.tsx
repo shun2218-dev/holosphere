@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Fragment, type ReactNode } from 'react';
 
 import { SectionLink } from '@/components/SectionLink/SectionLink';
+import { BrandLogo } from '@/components/ui/BrandLogo';
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { Icon } from '@/components/ui/Icon';
 import { SummaryText } from '@/components/ui/SummaryText';
@@ -57,6 +58,11 @@ export interface TalentHeroProps {
     href: string;
     newTab: string;
   } | null;
+  /** Their X accounts, under the buttons: the main one, then a second one if they have it. */
+  x?: {
+    accounts: readonly { handle: string; href: string; note?: string }[];
+    newTab: string;
+  } | null;
   /** Two vertical pictures, one picture, or none. */
   art: readonly { videoId: string; vertical: boolean }[];
   /**
@@ -88,6 +94,7 @@ export function TalentHero({
   back,
   songs,
   channel = null,
+  x = null,
   art,
   portrait = null,
   stats,
@@ -181,13 +188,14 @@ export function TalentHero({
                   className={cn(
                     BUTTON,
                     songs
-                      ? 'px-[22px] shadow-[inset_0_0_0_1px_rgb(255_255_255/0.5)]'
+                      ? // Both buttons fit on one line on a phone.
+                        'px-3 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.5)] sm:px-[22px]'
                       : 'bg-accent px-[26px] font-medium text-on-accent',
                   )}
                 >
+                  <BrandLogo name={songs ? 'youtube' : 'youtube-black'} className="mr-2.5" />
                   {songs ? (
                     <>
-                      {/* Both buttons fit on one line on a phone, as in the design. */}
                       <span className="sm:hidden">{channel.shortLabel}</span>
                       <span className="max-sm:hidden">{channel.label}</span>
                     </>
@@ -199,6 +207,28 @@ export function TalentHero({
                 </a>
               ) : null}
             </div>
+          ) : null}
+          {x ? (
+            <ul data-testid="talent-x" className="mt-2 flex flex-wrap gap-x-7">
+              {x.accounts.map(({ handle, href, note }) => (
+                <li key={handle}>
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-11 items-center gap-2.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+                  >
+                    <BrandLogo name="x" />
+                    <span className="sr-only">X </span>
+                    <span className="underline decoration-white/40 underline-offset-4">
+                      @{handle}
+                    </span>
+                    {note ? <span className="text-muted text-sm">{note}</span> : null}
+                    <span className="sr-only">{x.newTab}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
           ) : null}
         </div>
       </header>

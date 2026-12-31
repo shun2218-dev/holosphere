@@ -272,6 +272,18 @@ it("lists the others in the unit, and the talent's YouTube channel", async () =>
   );
 });
 
+it('links to their X accounts, and tells search engines about them', async () => {
+  const withSub = await htmlOf('ja', 'fubuki');
+  expect(withSub).toContain('href="https://x.com/shirakamifubuki"');
+  expect(withSub).toContain('href="https://x.com/fubuchandayo"');
+  expect(withSub).toContain('>サブ<');
+  expect(withSub).toMatch(/"sameAs":\[[^\]]*"https:\/\/x\.com\/shirakamifubuki"/);
+  const mainOnly = await htmlOf('en', 'achichi-mela');
+  expect(mainOnly).toContain('href="https://x.com/achichi_mela"');
+  expect(mainOnly.match(/href="https:\/\/x\.com\//g)).toHaveLength(1);
+  expect(mainOnly).not.toContain('>Sub<');
+});
+
 /** The sections on the page, in order. The table of contents must link to just these. */
 const sectionsOf = (html: string) => {
   const sections = [...html.matchAll(/data-testid="talent-section-([^"]+)"/g)].map(([, id]) => id);

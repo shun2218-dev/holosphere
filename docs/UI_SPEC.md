@@ -382,8 +382,9 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
 - Text that only narrows a list can stay plain text with an underline, the chosen one in the
   accent (`/lives`, the branches). Views are switched with `ViewSwitch` (§1.0.1).
 - Every icon the site draws is in `Icon` and in the UI/Icon story, never an `<svg>` or a
-  text symbol inside a component (#526). One exception: the menu button's three lines
-  (`MenuLines`), which move one by one. A link's words end with → (`arrow-right`), and a
+  text symbol inside a component (#526). Two exceptions: the menu button's three lines
+  (`MenuLines`), which move one by one, and the official YouTube and X logos (`BrandLogo`,
+  #670), whose shape and colours must not change. A link's words end with → (`arrow-right`), and a
   count that is a link has › on its right (`caret-right`).
 - The pager (`MusicPagination`) also uses ‹ and › (`caret-left`, `caret-right`), alone, for
   the previous and the next page (#630). Each is 44px square with no background, and named

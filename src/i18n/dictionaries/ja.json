@@ -428,6 +428,7 @@
       "noteJoin": "・",
       "channel": "YouTubeチャンネル",
       "channelShort": "YouTube",
+      "xSub": "サブ",
       "newTab": "（新しいタブで開きます）",
       "celebration": {
         "line": "次の記念日　{what}、{date}（{when}）",
