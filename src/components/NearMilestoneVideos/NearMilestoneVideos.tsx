@@ -190,7 +190,6 @@ function MilestoneTile({
         target="_blank"
         rel="noopener noreferrer"
         className="line-clamp-2 text-sm leading-[1.55] [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
-        data-testid={`near-milestone-link-${row.video.id}`}
       >
         {row.video.title}
       </a>
