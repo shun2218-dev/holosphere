@@ -1,37 +1,35 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { Breadcrumb } from './Breadcrumb';
 
+const CRUMBS = [
+  { name: 'ホーム', path: '/ja' },
+  { name: '歌', path: '/ja/music' },
+  { name: '曲の一覧', path: '/ja/music/songs' },
+  { name: 'アイドル', path: '/ja/music/songs/アイドル' },
+];
+
 describe('<Breadcrumb />', () => {
-  it('links to the parent collection', () => {
-    render(<Breadcrumb href="/ja/talents" label="タレント一覧に戻る" navLabel="パンくずリスト" />);
-    expect(screen.getByRole('link', { name: 'タレント一覧に戻る' })).toHaveAttribute(
-      'href',
-      '/ja/talents',
-    );
+  it('links every step above the page, from home down', () => {
+    render(<Breadcrumb crumbs={CRUMBS} navLabel="パンくずリスト" />);
+    const nav = screen.getByRole('navigation', { name: 'パンくずリスト' });
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((link) => [link.textContent, link.getAttribute('href')]),
+    ).toEqual([
+      ['ホーム', '/ja'],
+      ['歌', '/ja/music'],
+      ['曲の一覧', '/ja/music/songs'],
+    ]);
   });
 
-  it('exposes itself as a breadcrumb landmark', () => {
-    render(<Breadcrumb href="/en/music" label="Back to Music" navLabel="Breadcrumb" />);
-    expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument();
-  });
-
-  it('carries the page-specific test id so existing page tests keep resolving', () => {
-    render(
-      <Breadcrumb
-        href="/en/talents"
-        label="Back to talents"
-        navLabel="Breadcrumb"
-        testId="back-to-talents"
-      />,
-    );
-    expect(screen.getByTestId('back-to-talents')).toBeInTheDocument();
-  });
-
-  it('omits the link test id when a page does not ask for one', () => {
-    render(<Breadcrumb href="/en/talents" label="Back" navLabel="Breadcrumb" />);
-    // The arrow Icon keeps its own id; only the link's is opt-in.
-    expect(screen.getByRole('link', { name: 'Back' })).not.toHaveAttribute('data-testid');
+  it('ends with the page itself, which is not a link', () => {
+    render(<Breadcrumb crumbs={CRUMBS} navLabel="パンくずリスト" />);
+    const current = screen.getByText('アイドル');
+    expect(current).toHaveAttribute('aria-current', 'page');
+    expect(current.closest('a')).toBeNull();
+    expect(screen.getAllByRole('listitem')).toHaveLength(4);
   });
 });

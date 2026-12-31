@@ -39,7 +39,8 @@ import type { Dictionary } from '@/i18n/types';
 import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
-import { getSiteUrl, SITE_NAME } from '@/site';
+import { pageTrail } from '@/seo/page-trail';
+import { getSiteUrl } from '@/site';
 import { cn } from '@/utils/cn';
 import { fillTemplate } from '@/utils/template';
 import { ActivityView } from './_views/ActivityView';
@@ -178,10 +179,10 @@ async function SelectedView({ locale, dict, searchParams }: ViewProps) {
   return (
     <>
       <JsonLd
-        data={buildBreadcrumbJsonLd(getSiteUrl(), [
-          { name: SITE_NAME, path: `/${locale}` },
-          { name: dict.meta.talentsTitle, path: talentsHref(locale) },
-        ])}
+        data={buildBreadcrumbJsonLd(
+          getSiteUrl(),
+          pageTrail(locale, dict, { name: dict.meta.talentsTitle, path: talentsHref(locale) }),
+        )}
       />
       <Backdrop art={[TALENTS_BACKDROP]} />
       <TalentDirectory locale={locale} dict={dict} filter={parseTalentSearchParams(sp)} />

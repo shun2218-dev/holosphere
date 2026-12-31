@@ -151,7 +151,10 @@ test.describe('Branch view', () => {
 
   test('leads back to the roster', async ({ page }) => {
     await page.goto('/en/branches/jp');
-    await expect(page.getByTestId('back-to-talents')).toHaveAttribute('href', '/en/talents');
+    await expect(page.getByTestId('breadcrumb').getByRole('link').last()).toHaveAttribute(
+      'href',
+      '/en/talents',
+    );
   });
 
   test('an id outside the closed vocabulary not-founds', async ({ page }) => {

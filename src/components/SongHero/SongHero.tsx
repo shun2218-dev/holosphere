@@ -1,4 +1,3 @@
-import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { SummaryText } from '@/components/ui/SummaryText';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
 import type { Summary } from '@/domain/summary/summary';
@@ -12,7 +11,6 @@ export interface SongHeroProps {
   /** The picture of the video that `watch` opens. */
   art: { videoId: string; vertical: boolean } | null;
   watch: { videoId: string; label: string } | null;
-  back: { href: string; label: string; navLabel: string };
 }
 
 /**
@@ -20,21 +18,12 @@ export interface SongHeroProps {
  * (`pickSongHero`, #616). The picture is decorative: the button and the list below name the
  * video. Without a file it is the usual placeholder.
  */
-export function SongHero({ name, summary, art, watch, back }: SongHeroProps) {
+export function SongHero({ name, summary, art, watch }: SongHeroProps) {
   return (
     <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:gap-12">
       <header className="flex min-w-0 flex-1 flex-col items-start">
-        <Breadcrumb
-          href={back.href}
-          label={back.label}
-          navLabel={back.navLabel}
-          testId="back-to-music"
-        />
         <h1
-          className={cn(
-            'mt-5 font-light text-accent [overflow-wrap:anywhere]',
-            displayTitleClass(name),
-          )}
+          className={cn('font-light text-accent [overflow-wrap:anywhere]', displayTitleClass(name))}
           data-testid="song-hub-title"
         >
           {name}

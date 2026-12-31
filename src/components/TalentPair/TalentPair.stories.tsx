@@ -227,7 +227,7 @@ function view(
   locale: Locale = 'ja',
 ): Omit<
   TalentPairProps,
-  'first' | 'second' | 'importedThrough' | 'labels' | 'breadcrumbLabel' | 'summaryLabels' | 'locale'
+  'first' | 'second' | 'importedThrough' | 'labels' | 'summaryLabels' | 'locale'
 > {
   const data = buildPairData(facts, pair);
   const small = isSmallPair(data.summary);
@@ -266,7 +266,6 @@ const meta = {
     ...view(STREAMS, SUISEI_MIKO_PAIR),
     importedThrough: '2026-12-04T10:00:00Z',
     labels: ja.talent.pair,
-    breadcrumbLabel: ja.nav.breadcrumb,
     summaryLabels: ja.summary.pair,
     locale: 'ja' as const,
   },
@@ -722,7 +721,6 @@ export const FromThePartnersPage: Story = {
     await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent(
       'さくらみこ と 星街すいせい',
     );
-    await expect(canvas.getByTestId('pair-back')).toHaveAttribute('href', '/ja/talents/miko');
     const filter = within(canvas.getByTestId('pair-filter')).getAllByRole('link');
     await expect(filter[1]).toHaveTextContent('さくらみこの配信168回');
     // The same rows as from Suisei's page (#448): a collab on both channels shows the
@@ -767,7 +765,6 @@ const IN_ENGLISH = {
   first: ENGLISH.first,
   second: ENGLISH.second,
   labels: en.talent.pair,
-  breadcrumbLabel: en.nav.breadcrumb,
   summaryLabels: en.summary.pair,
   locale: 'en',
 } satisfies Partial<TalentPairProps>;

@@ -27,6 +27,7 @@ import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { TalentToc } from '@/components/TalentToc/TalentToc';
 import { TalentUnitMates } from '@/components/TalentUnitMates/TalentUnitMates';
 import { TalentViews } from '@/components/TalentViews/TalentViews';
+import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { ENDED_ACTIVITIES } from '@/data/ended-activities';
 import { LIVE_SETLISTS } from '@/data/live-setlists';
@@ -98,7 +99,8 @@ import type { Dictionary } from '@/i18n/types';
 import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd, buildTalentJsonLd } from '@/seo/json-ld';
 import { fullTitle, pageMetadata } from '@/seo/page-metadata';
-import { getSiteUrl, SITE_NAME } from '@/site';
+import { pageTrail } from '@/seo/page-trail';
+import { getSiteUrl } from '@/site';
 import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 import NotFound from '../../not-found';
@@ -434,6 +436,13 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
     ? sharedChannelNote(f.notCollab, roster, locale, talentId)
     : null;
 
+  const path = talentPath(locale, talentId);
+  const trail = pageTrail(
+    locale,
+    dict,
+    { name: dict.meta.talentsTitle, path: talentsHref(locale) },
+    { name: talent.name, path },
+  );
   const hero = {
     name: talent.name,
     // Who they are (#445): the branch and the unit stay links (the unit's to the rest
@@ -473,8 +482,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
     celebrationLocal: next ? (
       <CelebrationLocalTime date={next.date} template={f.celebration.local} locale={locale} />
     ) : null,
-    // "Back" returns to the Talents directory, the parent of every talent (epic #222).
-    back: { label: t.backToTalents, href: talentsHref(locale), navLabel: dict.nav.breadcrumb },
+    trail: <Breadcrumb crumbs={trail} navLabel={dict.nav.breadcrumb} />,
     songs:
       entry === null
         ? null
@@ -513,7 +521,6 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   // The person, their branch and channel as the header shows them, and where the
   // page sits. Search and AI engines read these (#440, #441).
   const siteUrl = getSiteUrl();
-  const path = talentPath(locale, talentId);
   const structuredData = (
     <>
       <JsonLd
@@ -532,13 +539,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
               ],
         })}
       />
-      <JsonLd
-        data={buildBreadcrumbJsonLd(siteUrl, [
-          { name: SITE_NAME, path: `/${locale}` },
-          { name: dict.meta.talentsTitle, path: talentsHref(locale) },
-          { name: talent.name, path },
-        ])}
-      />
+      <JsonLd data={buildBreadcrumbJsonLd(siteUrl, trail)} />
     </>
   );
 

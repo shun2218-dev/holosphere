@@ -16,11 +16,14 @@ test.describe('Two talents’ streams (#400)', () => {
     await tile.click();
 
     await expect(page).toHaveURL(/\/en\/talents\/pekora\/with\/marine$/);
-    // Pekora first, and the way back is to her.
+    // Pekora first. The trail is the canonical page's, through Marine (#701).
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       /^Usada Pekora.*Houshou Marine$/,
     );
-    await expect(page.getByTestId('pair-back')).toHaveAttribute('href', '/en/talents/pekora');
+    await expect(page.getByTestId('breadcrumb').getByRole('link').last()).toHaveAttribute(
+      'href',
+      '/en/talents/marine',
+    );
     await expect(page.getByTestId('pair-count')).toContainText('3');
     const rows = page.getByTestId('pair-rows').getByRole('listitem');
     await expect(rows).toHaveCount(3);
@@ -58,7 +61,10 @@ test.describe('Two talents’ streams (#400)', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       /^Houshou Marine.*Usada Pekora$/,
     );
-    await expect(page.getByTestId('pair-back')).toHaveAttribute('href', '/en/talents/marine');
+    await expect(page.getByTestId('breadcrumb').getByRole('link').last()).toHaveAttribute(
+      'href',
+      '/en/talents/marine',
+    );
     await expect(page.getByTestId('pair-rows').getByRole('listitem')).toHaveCount(3);
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
       'href',

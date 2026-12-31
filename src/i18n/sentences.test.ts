@@ -4,7 +4,7 @@ import en from './dictionaries/en.json';
 import ja from './dictionaries/ja.json';
 import { findJoinedSentences, joinSentences, sentenceGap, storyJoinedSentences } from './sentences';
 
-/** Every string in a dictionary, with its key: `lives.detail.back`. */
+/** Every string in a dictionary, with its key: `lives.detail.header`. */
 const entries = (value: unknown, key = ''): [string, string][] =>
   typeof value === 'string'
     ? [[key, value]]

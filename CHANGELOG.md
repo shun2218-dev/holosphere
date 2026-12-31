@@ -11,6 +11,17 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Changed
+
+- Every page below a list has a breadcrumb trail right under the nav, always at the same place, such
+  as 「ホーム › タレント › 兎田ぺこら › 歌」, in place of a "back" link whose place and wording
+  differed from page to page. A song's page now leads to the list of songs too (#701).
+
+### Fixed
+
+- The four pictures at the top of a talent's music page no longer have a gap between the two rows on
+  a PC (#701).
+
 ## [1.40.1] - 2027-01-01
 
 ### Changed

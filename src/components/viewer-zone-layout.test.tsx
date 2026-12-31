@@ -119,7 +119,7 @@ const hero: Draw = (timeZone) => (
         timeZone={timeZone}
       />
     }
-    back={{ label: 'Back to all talents', href: '/en/talents', navLabel: 'Breadcrumb' }}
+    trail={null}
     songs={{ label: 'See her songs', href: '/en/talents/miko/music' }}
     art={[
       { videoId: 'XZvQ8YB01UM', vertical: true },

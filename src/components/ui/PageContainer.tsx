@@ -1,4 +1,4 @@
-import type { ElementType, HTMLAttributes } from 'react';
+import type { ElementType, HTMLAttributes, ReactNode } from 'react';
 
 import { cn } from '@/utils/cn';
 
@@ -16,6 +16,8 @@ export interface PageContainerProps extends HTMLAttributes<HTMLElement> {
   as?: ElementType;
   /** Vertical rhythm between top-level sections. */
   gap?: PageGap;
+  /** The page's `Breadcrumb`: right under the nav, in place of the space there. */
+  trail?: ReactNode;
   /** Allow `data-*` passthrough. */
   [dataAttribute: `data-${string}`]: string | number | boolean | undefined;
 }
@@ -29,6 +31,7 @@ export interface PageContainerProps extends HTMLAttributes<HTMLElement> {
 export function PageContainer({
   as: Tag = 'main',
   gap = 'lg',
+  trail,
   className,
   children,
   ...rest
@@ -38,10 +41,12 @@ export function PageContainer({
       className={cn(
         'mx-auto flex w-full max-w-[1280px] flex-1 flex-col px-5 py-8 text-ink sm:py-12 md:px-10',
         GAP[gap],
+        trail != null && 'pt-0 sm:pt-0',
         className,
       )}
       {...rest}
     >
+      {trail}
       {children}
     </Tag>
   );

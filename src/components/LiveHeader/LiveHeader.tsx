@@ -43,7 +43,7 @@ export function LiveHeader({
   return (
     <header
       className={cn(
-        'mt-3.5 grid gap-5 md:gap-12',
+        'mt-6 grid gap-5 md:mt-3.5 md:gap-12',
         withPicture && 'md:grid-cols-[minmax(0,1fr)_280px] md:items-end',
       )}
       data-testid="live-header"

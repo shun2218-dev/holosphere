@@ -46,7 +46,8 @@ import { localizedTalentName, videoOwnerNames } from '@/i18n/talent-name';
 import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd, buildItemListJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
-import { getSiteUrl, SITE_NAME } from '@/site';
+import { pageTrail } from '@/seo/page-trail';
+import { getSiteUrl } from '@/site';
 import { formatDuration, formatVideoDate } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
@@ -157,15 +158,16 @@ async function BranchTop({ branch, locale }: BranchProps) {
   );
   const siteUrl = getSiteUrl();
 
+  const trail = pageTrail(
+    locale,
+    dict,
+    { name: dict.meta.talentsTitle, path: talentsHref(locale) },
+    { name: `hololive ${label}`, path: branchPath(locale, branch) },
+  );
+
   return (
     <>
-      <JsonLd
-        data={buildBreadcrumbJsonLd(siteUrl, [
-          { name: SITE_NAME, path: `/${locale}` },
-          { name: dict.meta.talentsTitle, path: talentsHref(locale) },
-          { name: `hololive ${label}`, path: branchPath(locale, branch) },
-        ])}
-      />
+      <JsonLd data={buildBreadcrumbJsonLd(siteUrl, trail)} />
       {members.length > 0 ? (
         <JsonLd
           // Everyone active once, in roster order, so `numberOfItems` is the number in the
@@ -185,14 +187,7 @@ async function BranchTop({ branch, locale }: BranchProps) {
       <PageHeader
         title={`hololive ${label}`}
         views={<BranchSwitch current={branch} locale={locale} label={t.switchAria} />}
-        back={
-          <Breadcrumb
-            href={talentsHref(locale)}
-            label={t.backToTalents}
-            navLabel={dict.nav.breadcrumb}
-            testId="back-to-talents"
-          />
-        }
+        trail={<Breadcrumb crumbs={trail} navLabel={dict.nav.breadcrumb} />}
         intro={
           summary.length > 0 ? (
             <span data-testid="branch-summary">

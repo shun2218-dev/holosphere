@@ -4,6 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { putBack } from '@/components/SectionLink/put-back';
 import { TalentStatRow } from '@/components/TalentSummary/TalentSummary';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
+import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { ENDED_ACTIVITIES } from '@/data/ended-activities';
 import { TALENTS } from '@/data/hololive';
@@ -16,6 +17,7 @@ import { affiliationParts } from '@/i18n/affiliation-label';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 import { sharedChannelNote } from '@/i18n/talent-name';
+import { pageTrail } from '@/seo/page-trail';
 
 import { CelebrationLocalTime } from './CelebrationLocalTime';
 import { TalentHero } from './TalentHero';
@@ -105,7 +107,23 @@ const expectTwoLines = async (canvasElement: HTMLElement) => {
   await expect(first.top).toBeGreaterThanOrEqual(before.getBoundingClientRect().bottom - 1);
 };
 
+const trailOf = (name: string, lang: 'ja' | 'en') => {
+  const dict = lang === 'ja' ? ja : en;
+  return (
+    <Breadcrumb
+      crumbs={pageTrail(
+        lang,
+        dict,
+        { name: dict.meta.talentsTitle, path: `/${lang}/talents` },
+        { name, path: `/${lang}/talents/id` },
+      )}
+      navLabel={dict.nav.breadcrumb}
+    />
+  );
+};
+
 const meta = {
+  render: (args) => <TalentHero {...args} trail={args.trail ?? trailOf(args.name, 'ja')} />,
   title: 'Talent/TalentHero',
   component: TalentHero,
   parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
@@ -116,7 +134,7 @@ const meta = {
       partner: { name: '星街すいせい', sessions: 120 },
     }),
     penlight: '公式ペンライト：ライトピンク（hololive\u00a07th\u00a0fes.）',
-    back: { label: 'タレント一覧に戻る', href: '/ja/talents', navLabel: 'パンくずリスト' },
+    trail: null,
     songs: { label: '歌った曲を見る', href: '/ja/talents/miko/music' },
     art: [
       { videoId: 'XZvQ8YB01UM', vertical: true },
@@ -342,7 +360,7 @@ export const LongPenlightInEnglish: Story = {
     name: 'Aki Rosenthal',
     intro: introOf('en', 'aki-rosenthal'),
     penlight: 'Official penlight: Light green (hololive\u00a07th\u00a0fes.)',
-    back: { label: 'Back to talents', href: '/en/talents', navLabel: 'Breadcrumb' },
+    trail: trailOf('Aki Rosenthal', 'en'),
     songs: { label: 'See their songs', href: '/en/talents/aki-rosenthal/music' },
   },
   play: wrapsBetweenParts,
@@ -479,7 +497,7 @@ export const LongGenerationInEnglish: Story = {
     ...NewTalent.args,
     name: 'Suzuna Tsuzuri',
     intro: introOf('en', 'suzuna-tsuzuri'),
-    back: { label: 'Back to talents', href: '/en/talents', navLabel: 'Breadcrumb' },
+    trail: trailOf('Suzuna Tsuzuri', 'en'),
   },
   play: async ({ canvasElement }) => {
     const hero = within(canvasElement).getByTestId('talent-hero');
@@ -516,7 +534,7 @@ export const TwoGroupsInEnglishOnAPhone: Story = {
   args: {
     name: 'Shirakami Fubuki',
     intro: introOf('en', 'fubuki'),
-    back: { label: 'Back to talents', href: '/en/talents', navLabel: 'Breadcrumb' },
+    trail: trailOf('Shirakami Fubuki', 'en'),
   },
   play: async ({ canvasElement }) => {
     const hero = within(canvasElement).getByTestId('talent-hero');
@@ -537,7 +555,7 @@ export const EnglishLongIntro: Story = {
       partner: { name: 'Gigi Murin', sessions: 147 },
     }),
     penlight: 'Official penlight: Red (hololive 7th fes.)',
-    back: { label: 'Back to talents', href: '/en/talents', navLabel: 'Breadcrumb' },
+    trail: trailOf('Elizabeth Rose Bloodflame', 'en'),
     songs: { label: 'See their songs', href: '/en/talents/elizabeth-rose-bloodflame/music' },
     art: [],
   },
@@ -790,7 +808,7 @@ const ENGLISH_CELEBRATION = {
   intro: introOf('en', 'pekora'),
   penlight: 'Official penlight: Light blue (hololive 7th fes.)',
   celebration: 'Next celebration: birthday, January 12 in Japan (in 39 days)',
-  back: { label: 'Back to talents', href: '/en/talents', navLabel: 'Breadcrumb' },
+  trail: trailOf('Usada Pekora', 'en'),
   songs: { label: 'See their songs', href: '/en/talents/pekora/music' },
   channel: { ...CHANNEL, label: 'YouTube channel', newTab: '(opens in a new tab)' },
   x: {

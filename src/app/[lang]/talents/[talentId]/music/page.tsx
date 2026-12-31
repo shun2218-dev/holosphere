@@ -12,6 +12,7 @@ import {
   type TalentSongListProps,
 } from '@/components/TalentSongList/TalentSongList';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
+import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { Icon } from '@/components/ui/Icon';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
@@ -43,7 +44,8 @@ import { talentMusicDescription } from '@/seo/descriptions';
 import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
-import { getSiteUrl, SITE_NAME } from '@/site';
+import { pageTrail } from '@/seo/page-trail';
+import { getSiteUrl } from '@/site';
 import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 import NotFound from '../../../not-found';
@@ -146,22 +148,16 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
 
   const name = localizedTalentName(talent, locale);
   const format = formatters(locale);
-  const back = {
-    label: fillTemplate(t.backToTalent, { name }),
-    href: talentPath(locale, talentId),
-    navLabel: dict.nav.breadcrumb,
-  };
   const title = fillTemplate(t.title, { name });
-  const breadcrumb = (
-    <JsonLd
-      data={buildBreadcrumbJsonLd(getSiteUrl(), [
-        { name: SITE_NAME, path: `/${locale}` },
-        { name: dict.meta.talentsTitle, path: talentsHref(locale) },
-        { name, path: talentPath(locale, talentId) },
-        { name: dict.meta.musicTitle, path: musicTalentPath(locale, talentId) },
-      ])}
-    />
+  const trail = pageTrail(
+    locale,
+    dict,
+    { name: dict.meta.talentsTitle, path: talentsHref(locale) },
+    { name, path: talentPath(locale, talentId) },
+    { name: dict.meta.musicTitle, path: musicTalentPath(locale, talentId) },
   );
+
+  const breadcrumb = <JsonLd data={buildBreadcrumbJsonLd(getSiteUrl(), trail)} />;
   const catalogLink = (
     <Link
       href={musicCatalogHref(locale)}
@@ -195,7 +191,12 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
           {picture ? (
             <Backdrop art={[{ videoId: picture.videoId, vertical: false }]} tone="faint" />
           ) : null}
-          <TalentMusicHeader title={title} back={back} art={[]} portrait={picture} />
+          <TalentMusicHeader
+            title={title}
+            trail={<Breadcrumb crumbs={trail} navLabel={dict.nav.breadcrumb} />}
+            art={[]}
+            portrait={picture}
+          />
           <TalentMusicEmpty
             heading={t.empty.heading}
             body={
@@ -259,7 +260,7 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
         {breadcrumb}
         <TalentMusicHeader
           title={title}
-          back={back}
+          trail={<Breadcrumb crumbs={trail} navLabel={dict.nav.breadcrumb} />}
           count={
             counts.songs > 0 ? { value: format.number(counts.songs), unit: t.countUnit } : null
           }

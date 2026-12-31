@@ -15,7 +15,8 @@ import { getDictionary } from '@/i18n/get-dictionary';
 import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
-import { getSiteUrl, SITE_NAME } from '@/site';
+import { pageTrail } from '@/seo/page-trail';
+import { getSiteUrl } from '@/site';
 import { formatPeriod } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
@@ -77,10 +78,10 @@ export default async function TagsPage({ params }: PageProps) {
   return (
     <main className={LIST_PAGE}>
       <JsonLd
-        data={buildBreadcrumbJsonLd(getSiteUrl(), [
-          { name: SITE_NAME, path: `/${locale}` },
-          { name: dict.tags.title, path: `/${locale}/tags` },
-        ])}
+        data={buildBreadcrumbJsonLd(
+          getSiteUrl(),
+          pageTrail(locale, dict, { name: dict.tags.title, path: `/${locale}/tags` }),
+        )}
       />
       <GradientBackdrop />
       <PageHeader
