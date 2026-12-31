@@ -233,7 +233,7 @@ export function TalentHero({
         <div
           aria-hidden="true"
           data-testid="talent-hero-portrait"
-          className="-order-1 w-full shrink-0 max-lg:mt-3.5 lg:order-none lg:w-[36%] xl:w-[450px]"
+          className="-order-1 w-full shrink-0 max-lg:mt-6 lg:order-none lg:w-[36%] xl:w-[450px]"
         >
           <VideoArt
             videoId={portrait.videoId}

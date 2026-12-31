@@ -85,7 +85,7 @@ export function TalentMusicHeader({
           data-testid="talent-music-art"
           className={cn(
             // `content-start`: two rows of pictures touch each other beside a taller header.
-            '-order-1 grid w-full shrink-0 content-start max-lg:mt-3.5 lg:order-none lg:w-[44%] xl:w-[560px]',
+            '-order-1 grid w-full shrink-0 content-start max-lg:mt-6 lg:order-none lg:w-[44%] xl:w-[560px]',
             art.length > 1 && 'grid-cols-2',
           )}
         >
