@@ -222,7 +222,7 @@ export function TalentHero({
                     <span className="sr-only">X </span>
                     <span className="underline decoration-white/40 underline-offset-4">
                       @{handle}
-                    </span>
+                    </span>{' '}
                     {note ? <span className="text-muted text-sm">{note}</span> : null}
                     <span className="sr-only">{x.newTab}</span>
                   </a>

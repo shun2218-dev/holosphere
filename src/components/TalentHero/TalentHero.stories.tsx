@@ -632,7 +632,7 @@ export const WithTwoXAccounts: Story = {
     const canvas = within(canvasElement);
     const [main, sub] = within(canvas.getByTestId('talent-x')).getAllByRole('link');
     await expect(main).toHaveAccessibleName(/^X @sakuramiko35 ?（新しいタブで開きます）$/);
-    await expect(sub).toHaveAccessibleName(/^X @mikochisub ?サブ ?（新しいタブで開きます）$/);
+    await expect(sub).toHaveAccessibleName(/^X @mikochisub サブ ?（新しいタブで開きます）$/);
     for (const link of [main, sub]) {
       await expect(link).toHaveAttribute('target', '_blank');
       await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
