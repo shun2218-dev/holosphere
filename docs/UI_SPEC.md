@@ -461,7 +461,7 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
 - "Nothing matches", an empty list and the 404 page aren't failures, and don't look like one.
 - The band says what failed, in one sentence. The button says what it does next: only
   「もう一度読み込む」, with no count.
-- Put it in a `LiveMessage` that is on the page before anything fails and is never hidden,
+- Put it in a `StatusMessage` that is on the page before anything fails and is never hidden,
   with a new `turn` for each result. A screen reader then reads a second failure too.
 - Focus stays on the button when it fails and while it tries again. The page scrolls by the
   band's height, so the button doesn't move from under the finger. On success, focus goes

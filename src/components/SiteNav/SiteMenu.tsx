@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { type CSSProperties, type MouseEvent, useId } from 'react';
 
-import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
 import { dialogCommand, type HeaderMenu } from '@/hooks/useHeaderMenu';
 import type { Locale } from '@/i18n/config';
 import { cn } from '@/utils/cn';
@@ -114,14 +114,14 @@ export function SiteMenu({ id, lang, labels, pathname, query, menu }: SiteMenuPr
       <div className="site-menu-bar pointer-events-none absolute inset-x-0 top-0 z-10">
         <div className="mx-auto flex h-19 w-full max-w-[1280px] items-center justify-end px-5 md:px-10">
           <div className="site-menu-close pointer-events-auto -mr-2">
-            <Button
+            <IconButton
               ref={menu.closeRef}
               aria-label={labels.closeMenu}
               onClick={menu.onCloseClick}
               {...dialogCommand(id, 'close')}
             >
               <MenuLines />
-            </Button>
+            </IconButton>
           </div>
         </div>
       </div>

@@ -12,7 +12,7 @@ import {
 import { cn } from '@/utils/cn';
 
 import { Icon } from './Icon';
-import { LiveMessage } from './LiveMessage';
+import { StatusMessage } from './StatusMessage';
 import { SEARCH_INPUT, SEARCH_INPUT_BOXED } from './search-line';
 
 export interface SearchFieldProps
@@ -140,9 +140,9 @@ export function SearchField({
         </button>
       ) : null}
       {result === undefined ? null : (
-        <LiveMessage turn={news.turn} className="sr-only" data-testid="search-result">
+        <StatusMessage turn={news.turn} className="sr-only" data-testid="search-result">
           {news.text ?? null}
-        </LiveMessage>
+        </StatusMessage>
       )}
     </div>
   );

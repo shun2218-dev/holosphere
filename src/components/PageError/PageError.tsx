@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
-import { LiveMessage } from '@/components/ui/LiveMessage';
+import { StatusMessage } from '@/components/ui/StatusMessage';
 import type { Locale } from '@/i18n/config';
 
 /**
@@ -75,7 +75,7 @@ export function PageError({ lang, onRetry }: PageErrorProps) {
     <main className="mx-auto flex min-h-[60vh] w-full max-w-[1280px] flex-1 flex-col items-center justify-center gap-4 px-5 py-12 text-center text-ink md:px-10">
       <Icon name="warning" size="xl" className="text-error forced-colors:text-[CanvasText]" />
       <h1 className="font-medium text-2xl tracking-tight">{copy.heading}</h1>
-      <LiveMessage turn={turn} busy={!said}>
+      <StatusMessage turn={turn} busy={!said}>
         <p className="max-w-md text-muted">
           {/* A line each, so no line ends in the middle of a word. */}
           {copy.body.map((sentence) => (
@@ -84,7 +84,7 @@ export function PageError({ lang, onRetry }: PageErrorProps) {
             </span>
           ))}
         </p>
-      </LiveMessage>
+      </StatusMessage>
       <button
         ref={button}
         type="button"

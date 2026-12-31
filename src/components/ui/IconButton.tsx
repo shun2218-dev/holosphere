@@ -2,7 +2,7 @@ import type { ComponentPropsWithRef } from 'react';
 
 import { cn } from '@/utils/cn';
 
-export type ButtonProps = ComponentPropsWithRef<'button'>;
+export type IconButtonProps = ComponentPropsWithRef<'button'>;
 
 /**
  * A square icon button (the header menu's, and its ×) with the shared focus ring and no
@@ -11,7 +11,7 @@ export type ButtonProps = ComponentPropsWithRef<'button'>;
  * uses it inside the client `SiteNav`). Defaults `type="button"` to avoid
  * accidental form submits.
  */
-export function Button({ type = 'button', className, ...rest }: ButtonProps) {
+export function IconButton({ type = 'button', className, ...rest }: IconButtonProps) {
   return (
     <button
       type={type}

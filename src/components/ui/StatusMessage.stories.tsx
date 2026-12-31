@@ -5,13 +5,13 @@ import { expect, userEvent, within } from 'storybook/test';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import { ErrorBand } from './ErrorBand';
-import { LiveMessage } from './LiveMessage';
+import { StatusMessage } from './StatusMessage';
 
 const failed = ja.talentMoments.copyFailed;
 
 const meta = {
-  title: 'UI/LiveMessage',
-  component: LiveMessage,
+  title: 'UI/StatusMessage',
+  component: StatusMessage,
   args: { turn: 0, children: null },
   decorators: [
     (Story) => (
@@ -20,7 +20,7 @@ const meta = {
       </div>
     ),
   ],
-} satisfies Meta<typeof LiveMessage>;
+} satisfies Meta<typeof StatusMessage>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -47,9 +47,9 @@ export const SameResultTwice: Story = {
         >
           失敗させる
         </button>
-        <LiveMessage turn={turn}>
+        <StatusMessage turn={turn}>
           {turn > 0 ? <ErrorBand size="sm">{failed}</ErrorBand> : null}
-        </LiveMessage>
+        </StatusMessage>
       </>
     );
   },

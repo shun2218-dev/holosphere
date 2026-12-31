@@ -3,7 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { useId, useState } from 'react';
 
-import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
 import { dialogCommand, useHeaderMenu } from '@/hooks/useHeaderMenu';
 import { DEFAULT_LOCALE, type Locale } from '@/i18n/config';
 
@@ -95,7 +95,7 @@ export function SiteNav({ lang = DEFAULT_LOCALE, labels = DEFAULT_LABELS }: Site
             </div>
             {/* Not every browser could open it without scripts; the footer has every section. */}
             <div className="site-header-swap -mr-2 noscript:hidden">
-              <Button
+              <IconButton
                 ref={triggerRef}
                 aria-label={labels.menu}
                 aria-haspopup="dialog"
@@ -105,7 +105,7 @@ export function SiteNav({ lang = DEFAULT_LOCALE, labels = DEFAULT_LABELS }: Site
                 {...dialogCommand(menuId, 'show-modal')}
               >
                 <MenuLines />
-              </Button>
+              </IconButton>
             </div>
           </div>
         </div>
