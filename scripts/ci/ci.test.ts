@@ -14,11 +14,14 @@ const RUN = {
 };
 const [YML, SCRIPTS] = CI_FILES;
 const CI = { [YML]: 'yml1', [SCRIPTS]: 'dir1' };
-/** The API's folder listings, for a commit with these CI files. */
-const listing = (files: Record<string, string>) => [
-  { path: 'scripts/other', sha: 'x' },
-  ...Object.entries(files).map(([path, sha]) => ({ path, sha })),
-];
+/** The API's listing of the folder and commit in `url`; only the run's commit is known. */
+const listing = (url: string, files: Record<string, string>) => {
+  const [, folder, ref] = /\/contents\/(.+)\?ref=(.+)$/.exec(url) ?? [];
+  if (ref !== RUN.head_sha) throw new Error(`asked for another commit: ${url}`);
+  return Object.entries({ 'scripts/other': 'x', ...files })
+    .filter(([path]) => path.slice(0, path.lastIndexOf('/')) === folder)
+    .map(([path, sha]) => ({ path, sha }));
+};
 const ARTIFACT = { name: artifactName(TREE), expired: false, workflow_run: { id: 7 } };
 
 const find = (artifact: object, run: object, attempt = 1, tree = TREE, theirs = CI) =>
@@ -28,7 +31,7 @@ const find = (artifact: object, run: object, attempt = 1, tree = TREE, theirs = 
     repo: REPO,
     attempt,
     api: (url: string) => {
-      if (url.includes('/contents/')) return listing(theirs);
+      if (url.includes('/contents/')) return listing(url, theirs);
       return url.includes('/artifacts?') ? { artifacts: [artifact] } : run;
     },
   });
@@ -72,7 +75,7 @@ describe('findVerifiedRun', () => {
 
   it('tries the next artifact when one is not trusted', () => {
     const api = (url: string) => {
-      if (url.includes('/contents/')) return listing(CI);
+      if (url.includes('/contents/')) return listing(url, CI);
       if (url.includes('/artifacts?'))
         return { artifacts: [ARTIFACT, { ...ARTIFACT, workflow_run: { id: 8 } }] };
       return url.endsWith('/7') ? { ...RUN, conclusion: 'cancelled' } : RUN;

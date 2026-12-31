@@ -80,7 +80,7 @@ export function findVerifiedRun({ tree, ciFiles, repo, attempt, api }) {
   // Someone who re-runs CI by hand wants the tests to run.
   if (attempt > 1 || !/^[0-9a-f]{40,64}$/.test(tree)) return null;
   const { artifacts } = api(
-    `repos/${repo}/actions/artifacts?name=${artifactName(tree)}&per_page=20`,
+    `repos/${repo}/actions/artifacts?name=${artifactName(tree)}&per_page=5`,
   );
   for (const artifact of artifacts) {
     if (!isCandidate(artifact, tree)) continue;
@@ -91,9 +91,13 @@ export function findVerifiedRun({ tree, ciFiles, repo, attempt, api }) {
   return null;
 }
 
-/** @param {string} command @param {string[]} args */
+/**
+ * At most 16 calls of 15 seconds, so a slow API can't use up the job's five minutes:
+ * then the job would fail instead of letting every test run.
+ * @param {string} command @param {string[]} args
+ */
 function run(command, args) {
-  return execFileSync(command, args, { encoding: 'utf8' }).trim();
+  return execFileSync(command, args, { encoding: 'utf8', timeout: 15_000 }).trim();
 }
 
 function main() {
