@@ -1,6 +1,7 @@
 import Link from 'next/link';
 
 import { VideoArt } from '@/components/VideoArt/VideoArt';
+import { VideoArtPlaceholder } from '@/components/VideoArt/VideoArtPlaceholder';
 import type { SongArt } from '@/domain/song/song-hero';
 import type { SongRef } from '@/domain/view/refs';
 
@@ -11,7 +12,7 @@ export interface SongRowProps {
   art: SongArt | null;
   /** How widely it was sung: 「動画53本、33人」 (`songReach`). */
   reach?: string;
-  /** One more line, cut at its end: who posted it first. */
+  /** Who posted it first, on two lines at most: a phone cuts one before 「ほか30人」. */
   detail?: string;
   /** Views gained, already formatted, at the right end: 「+64万回」. */
   gain?: string;
@@ -38,7 +39,7 @@ export function SongRow({ song, art, reach, detail, gain }: SongRowProps) {
           <span className="block text-muted text-sm leading-[1.6] tabular-nums">{reach}</span>
         ) : null}
         {detail ? (
-          <span className="block truncate text-muted text-sm leading-[1.6]">{detail}</span>
+          <span className="line-clamp-2 text-muted text-sm leading-[1.6]">{detail}</span>
         ) : null}
       </span>
       {gain ? <span className="shrink-0 text-accent tabular-nums">{gain}</span> : null}
@@ -71,7 +72,16 @@ function RowArt({ art }: { art: SongArt | null }) {
   return (
     <span className="relative block aspect-video overflow-hidden rounded-lg bg-surface">
       <span className="absolute top-[-69%] left-[-108%] block w-[316%]">
-        <VideoArt videoId={art.videoId} shape="wide" fallback={<span />} />
+        <VideoArt
+          videoId={art.videoId}
+          shape="wide"
+          fallback={
+            // Only the part that the row's box shows, so the note isn't zoomed out of it.
+            <span className="absolute top-[21.8%] left-[34.2%] block h-[31.7%] w-[31.7%]">
+              <VideoArtPlaceholder />
+            </span>
+          }
+        />
       </span>
     </span>
   );

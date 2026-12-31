@@ -40,7 +40,6 @@ export type IconName =
   | 'arrow-down' // before a link to a section further down the page
   | 'arrow-up-right' // a link that leaves the site (a YouTube channel)
   | 'check' // selected facet / filter chip
-  | 'caret-up' // trend rising
   | 'caret-down'; // opens and closes what is under it, or a list to choose from
 
 /**
@@ -131,14 +130,9 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
     </>
   ),
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
-  // The trend trio. `caret-up` and `caret-down` are exact mirrors (y → 24−y) and
-  // both are stroked, unlike the ▲/▽ pair they replace — a filled up-triangle
-  // against a hollow down-triangle gave "rising" more visual weight than
-  // "falling", which is editorialising a neutral fact.
   // Ink spans y 8–16 (a third of the box), matching `check` and the arrow heads.
   // A shallower caret shrinks to a ~3px hairline beside 12px text and reads as
-  // weaker than the ▲ it replaces.
-  'caret-up': <path d="M4 16l8-8 8 8" />,
+  // weaker than the words.
   'caret-down': <path d="M4 8l8 8 8-8" />,
   // Exact mirrors (x → 24−x): the pager shows them as a pair (#630).
   'caret-left': <path d="M16 4l-8 8 8 8" />,

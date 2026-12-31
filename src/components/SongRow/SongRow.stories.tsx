@@ -67,15 +67,34 @@ export const Gain: Story = {
   args: { reach: undefined, gain: '+64万回' },
 };
 
-/** 「歌い継がれた曲」: who posted it first, on one line. */
+/** 「歌い継がれた曲」: who posted it first. It takes two lines, so 「ほか30人」 isn't cut off. */
 export const Detail: Story = {
   args: { detail: '星街すいせい、白上フブキ、宝鐘マリン ほか30人' },
   globals: PHONE,
+  play: async ({ canvasElement }) => {
+    const detail = within(canvasElement).getByText(/ほか30人/);
+    await expect(detail.scrollHeight).toBeLessThanOrEqual(detail.clientHeight);
+  },
 };
 
 /** No picture yet, for a song that today's catalog doesn't have: the usual placeholder. */
 export const NoPicture: Story = {
   args: { art: null, reach: '動画1本、1人' },
+};
+
+/** A Short whose picture is gone: the same placeholder, in the middle of the box. */
+export const ShortWithoutPicture: Story = {
+  args: { art: { videoId: '', vertical: true }, reach: '動画1本、1人' },
+  play: async ({ canvasElement }) => {
+    const box = picture(canvasElement);
+    const shown = within(canvasElement)
+      .getByTestId('video-art-placeholder')
+      .getBoundingClientRect();
+    await expect(Math.abs(shown.left - box.left)).toBeLessThan(2);
+    await expect(Math.abs(shown.top - box.top)).toBeLessThan(2);
+    await expect(Math.abs(shown.width - box.width)).toBeLessThan(2);
+    await expect(Math.abs(shown.height - box.height)).toBeLessThan(2);
+  },
 };
 
 /** Boundary: a long name takes two lines and is cut there, and one long word doesn't overflow. */
