@@ -107,13 +107,16 @@ describe('buildItemListJsonLd', () => {
 });
 
 describe('buildTalentJsonLd', () => {
-  it('is a profile page about one person, with their branch and channel', () => {
+  it('is a profile page about one person, with their branch and accounts', () => {
     const node = buildTalentJsonLd({
       siteUrl: BASE,
       path: '/ja/talents/pekora',
       name: '兎田ぺこら',
       branch: 'hololive JP',
-      channelUrl: 'https://www.youtube.com/channel/UC1DCedRgGHBdm81E1llLhOQ',
+      profileUrls: [
+        'https://www.youtube.com/channel/UC1DCedRgGHBdm81E1llLhOQ',
+        'https://x.com/usadapekora',
+      ],
     });
     expect(node['@type']).toBe('ProfilePage');
     expect(node.mainEntity).toEqual({
@@ -121,7 +124,10 @@ describe('buildTalentJsonLd', () => {
       name: '兎田ぺこら',
       url: `${BASE}/ja/talents/pekora`,
       memberOf: { '@type': 'Organization', name: 'hololive JP' },
-      sameAs: ['https://www.youtube.com/channel/UC1DCedRgGHBdm81E1llLhOQ'],
+      sameAs: [
+        'https://www.youtube.com/channel/UC1DCedRgGHBdm81E1llLhOQ',
+        'https://x.com/usadapekora',
+      ],
     });
     expect(node.publisher).toEqual({ '@id': organizationId(BASE) });
   });
@@ -132,7 +138,7 @@ describe('buildTalentJsonLd', () => {
       path: '/ja/talents/kiryu-coco',
       name: '桐生ココ',
       branch: null,
-      channelUrl: null,
+      profileUrls: [],
     });
     expect(node.mainEntity).toEqual({
       '@type': 'Person',
@@ -141,13 +147,13 @@ describe('buildTalentJsonLd', () => {
     });
   });
 
-  it('leaves out a channel the page does not link to', () => {
+  it('leaves out accounts the page does not link to', () => {
     const node = buildTalentJsonLd({
       siteUrl: BASE,
       path: '/en/talents/x',
       name: 'X',
       branch: 'hololive EN',
-      channelUrl: null,
+      profileUrls: [],
     });
     expect(node.mainEntity).not.toHaveProperty('sameAs');
   });

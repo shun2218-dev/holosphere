@@ -428,6 +428,7 @@
       "noteJoin": " · ",
       "channel": "YouTube channel",
       "channelShort": "YouTube",
+      "xSub": "Sub",
       "newTab": " (opens in a new tab)",
       "celebration": {
         "line": "Next celebration: {what}, {date} in Japan ({when})",

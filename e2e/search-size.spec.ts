@@ -119,8 +119,10 @@ for (const [width, text, height] of [
 
     test('the chosen performer is as tall as the field', async ({ page }) => {
       await page.goto('/ja/lives?talent=watame');
-      const box = await page.getByTestId('live-performer-selected').boundingBox();
-      expect(box?.height).toBe(height);
+      const performer = page.getByTestId('live-performer-selected');
+      // The page can finish loading a moment before this part of it is shown.
+      await expect(performer).toBeVisible();
+      expect((await boxOf(performer)).height).toBe(height);
     });
   });
 }

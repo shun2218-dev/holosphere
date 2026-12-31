@@ -619,6 +619,75 @@ export const WithCelebrationAndChannel: Story = {
   },
 };
 
+const X_MAIN = { handle: 'shirakamifubuki', href: 'https://x.com/shirakamifubuki' };
+const X_SUB = { handle: 'fubuchandayo', href: 'https://x.com/fubuchandayo', note: 'サブ' };
+
+/** Two X accounts under the buttons (#670): the second one says it is one. */
+export const WithTwoXAccounts: Story = {
+  args: {
+    ...WithCelebrationAndChannel.args,
+    x: { accounts: [X_MAIN, X_SUB], newTab: CHANNEL.newTab },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const [main, sub] = within(canvas.getByTestId('talent-x')).getAllByRole('link');
+    await expect(main).toHaveAccessibleName(/^X @shirakamifubuki ?（新しいタブで開きます）$/);
+    await expect(sub).toHaveAccessibleName(/^X @fubuchandayo ?サブ ?（新しいタブで開きます）$/);
+    for (const link of [main, sub]) {
+      await expect(link).toHaveAttribute('target', '_blank');
+      await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+      await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    }
+    // Outlined button, so the white icon.
+    await expect(canvas.getByTestId('brand-logo-youtube')).toBeVisible();
+    const hero = canvas.getByTestId('talent-hero');
+    await expect(hero.scrollWidth).toBeLessThanOrEqual(hero.clientWidth);
+  },
+};
+
+/** On a phone both buttons stay on one line. The second account wraps if it doesn't fit. */
+export const TwoXAccountsOnAPhone: Story = {
+  ...WithTwoXAccounts,
+  globals: { viewport: { value: 'mobile2' } },
+  play: async (context) => {
+    await WithTwoXAccounts.play?.(context);
+    const canvas = within(context.canvasElement);
+    const top = (element: HTMLElement) => element.getBoundingClientRect().top;
+    await expect(top(canvas.getByTestId('talent-channel-link'))).toBe(
+      top(canvas.getByTestId('talent-songs-link')),
+    );
+  },
+};
+
+/** The same on the narrowest phone, where the two buttons were on two lines before too. */
+export const TwoXAccountsOnASmallPhone: Story = {
+  ...WithTwoXAccounts,
+  globals: { viewport: { value: 'mobile1' } },
+};
+
+/** Most people have one account. */
+export const WithOneXAccount: Story = {
+  args: {
+    ...WithCelebrationAndChannel.args,
+    x: { accounts: [X_MAIN], newTab: CHANNEL.newTab },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(within(canvasElement).getByTestId('talent-x')).getAllByRole('link'),
+    ).toHaveLength(1);
+  },
+};
+
+/** No channel id: the X link is still there, under the songs button. */
+export const XWithoutAChannel: Story = {
+  args: { x: { accounts: [X_MAIN], newTab: CHANNEL.newTab } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByTestId('talent-channel-link')).toBeNull();
+    await expect(canvas.getByTestId('talent-x')).toBeVisible();
+  },
+};
+
 /** Their birthday is today. */
 export const BirthdayToday: Story = {
   args: {
@@ -684,6 +753,10 @@ export const NewTalentWithPortrait: Story = {
     celebration: '次の記念日　誕生日、6月13日（あと192日）',
     songs: null,
     channel: { ...CHANNEL, label: 'YouTubeチャンネルを開く' },
+    x: {
+      accounts: [{ handle: 'sorashina_sopia', href: 'https://x.com/sorashina_sopia' }],
+      newTab: CHANNEL.newTab,
+    },
     art: [],
     portrait: SOPIA ? { videoId: SOPIA.videoId, crop: SOPIA.crop } : null,
   },
@@ -692,6 +765,8 @@ export const NewTalentWithPortrait: Story = {
     await expect(canvas.getByTestId('talent-hero-portrait')).toBeInTheDocument();
     const channel = canvas.getByTestId('talent-channel-link');
     await expect(channel).not.toHaveStyle({ backgroundColor: 'rgba(0, 0, 0, 0)' });
+    // On the light button, YouTube's black icon.
+    await expect(within(channel).getByTestId('brand-logo-youtube-black')).toBeVisible();
   },
 };
 
@@ -718,6 +793,10 @@ const ENGLISH_CELEBRATION = {
   back: { label: 'Back to talents', href: '/en/talents', navLabel: 'Breadcrumb' },
   songs: { label: 'See their songs', href: '/en/talents/pekora/music' },
   channel: { ...CHANNEL, label: 'YouTube channel', newTab: '(opens in a new tab)' },
+  x: {
+    accounts: [{ handle: 'usadapekora', href: 'https://x.com/usadapekora' }],
+    newTab: '(opens in a new tab)',
+  },
 };
 
 /**
