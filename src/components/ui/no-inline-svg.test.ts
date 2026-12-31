@@ -14,6 +14,7 @@ import { stripComments, uiFiles } from './source-files';
  */
 const ALLOWED: Record<string, string> = {
   'src/components/ui/Icon.tsx': 'the icons',
+  'src/components/ui/BrandLogo.tsx': 'the official YouTube and X logos, listed in UI/BrandLogo',
   'src/components/ui/Logo.tsx': 'the brand mark, listed in UI/Logo',
   'src/components/CollabEgo/CollabEgo.tsx': 'the lines and rings of a map of data',
   'src/components/CollabEntry/CollabEntry.tsx': 'the lines of a drawing in the background',
