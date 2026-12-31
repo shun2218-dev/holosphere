@@ -35,6 +35,7 @@ import { findPenlight } from '@/data/penlight-colors';
 import { channelIdOf, isSharedChannelOwner } from '@/data/shared-channel';
 import { groupsOf, isInGroup } from '@/data/talent-groups';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
+import { X_ACCOUNTS, type XAccounts, xUrl } from '@/data/x-accounts';
 import type { TalentMilestone } from '@/db/mappers';
 import {
   getDevotionIndex,
@@ -421,6 +422,8 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
   const affiliation = affiliationParts(talent.generation, locale);
 
   const channelId = channelIdOf(talent);
+  // Someone in the database but not in the list yet has none.
+  const x: XAccounts | undefined = X_ACCOUNTS[talentId];
   const channelNote = isSharedChannelOwner(talentId)
     ? sharedChannelNote(f.sharedChannel, roster, locale)
     : null;
@@ -493,6 +496,15 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
           newTab: f.newTab,
         }
       : null,
+    x: x
+      ? {
+          accounts: [
+            { handle: x.main, href: xUrl(x.main) },
+            ...(x.sub ? [{ handle: x.sub, href: xUrl(x.sub), note: f.xSub }] : []),
+          ],
+          newTab: f.newTab,
+        }
+      : null,
     art,
   };
 
@@ -509,7 +521,13 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
           name: talent.name,
           // Someone who graduated is no longer a member of the branch.
           branch: ENDED_IDS.has(talentId) ? null : `hololive ${affiliation.branch}`,
-          channelUrl: hero.channel?.href ?? null,
+          // `sameAs` names one person, so not the accounts that two people share.
+          profileUrls: isSharedChannelOwner(talentId)
+            ? []
+            : [
+                ...(hero.channel ? [hero.channel.href] : []),
+                ...(hero.x?.accounts.map(({ href }) => href) ?? []),
+              ],
         })}
       />
       <JsonLd
