@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { Backdrop } from './Backdrop';
 
 const meta = {
-  title: 'Media/Backdrop',
+  title: 'Shared/Backdrop',
   component: Backdrop,
   parameters: { layout: 'fullscreen' },
   decorators: [

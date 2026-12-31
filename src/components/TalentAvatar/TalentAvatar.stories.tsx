@@ -11,7 +11,7 @@ const pictureOf = (id: string) => {
 };
 
 const meta = {
-  title: 'Talents/TalentAvatar',
+  title: 'Shared/TalentAvatar',
   component: TalentAvatar,
   args: { picture: pictureOf('hoshimachi-suisei'), color: '#50E5F9', size: 'md' },
 } satisfies Meta<typeof TalentAvatar>;

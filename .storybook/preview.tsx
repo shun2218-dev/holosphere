@@ -52,21 +52,23 @@ const preview: Preview = {
     }
   },
   parameters: {
-    // The site's pages in the order of its nav, then what they share.
+    // The site's pages in the order of its nav, each list before the page it opens, then the
+    // frame of every page, what several pages share, and the small parts. By name in a group.
     options: {
       storySort: {
+        method: 'alphabetical',
         order: [
           'Home',
           'Music',
           'Talents',
-          'Talent',
-          'Collab',
           'Activity',
+          'Collab',
+          'Talent',
           'Branches',
           'Lives',
           'Tags',
           'Site',
-          'Media',
+          'Shared',
           'UI',
         ],
       },

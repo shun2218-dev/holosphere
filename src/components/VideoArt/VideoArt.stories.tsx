@@ -4,7 +4,7 @@ import { expect } from 'storybook/test';
 import { VideoArt } from './VideoArt';
 
 const meta = {
-  title: 'Media/VideoArt',
+  title: 'Shared/VideoArt',
   component: VideoArt,
   decorators: [
     (Story) => (
