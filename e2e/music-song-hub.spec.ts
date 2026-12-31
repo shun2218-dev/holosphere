@@ -65,7 +65,7 @@ test.describe('Song hub — 404 contract (data-independent)', () => {
 
   test('the ja locale not-founds the same way', async ({ page }) => {
     await page.goto('/ja/music/songs/zz-no-such-song-hub-e2e');
-    await expectNotFound(page, 'ページが見つかりません');
+    await expectNotFound(page, 'ページが見つかりませんでした');
   });
 
   test('sort/toggle params never resurrect an unknown key', async ({ page }) => {

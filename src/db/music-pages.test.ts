@@ -2,9 +2,16 @@ import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TALENTS } from '@/data/hololive';
+import { heroArtOf, pickSongHero } from '@/domain/song/song-hero';
+import { hubVideos } from '@/domain/song/song-hub';
 import type { MusicVideo } from '@/domain/video/music';
 
-import { getBranchSongs, getSongPageData, getTalentMusicPageData } from './music-pages';
+import {
+  getBranchSongs,
+  getSongArts,
+  getSongPageData,
+  getTalentMusicPageData,
+} from './music-pages';
 
 vi.mock('server-only', () => ({}));
 // Outside Next there is no cache to configure.
@@ -64,6 +71,17 @@ describe('getSongPageData', () => {
   it('is null for a song no video has, and for a tag that is not a song', async () => {
     expect(await getSongPageData('no-such-song')).toBeNull();
     expect(await getSongPageData('cover')).toBeNull();
+  });
+});
+
+describe('getSongArts', () => {
+  it('has the picture of every song’s page, under its key', async () => {
+    const arts = await getSongArts();
+    expect(Object.keys(arts).sort()).toEqual(['アイドル', 'ビビデバ', 'フォニイ']);
+    for (const [key, art] of Object.entries(arts)) {
+      const song = await getSongPageData(key);
+      expect(art, key).toEqual(heroArtOf(pickSongHero(song ? hubVideos(song.hub) : [])));
+    }
   });
 });
 

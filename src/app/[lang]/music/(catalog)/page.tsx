@@ -5,8 +5,9 @@ import { MusicFacetBar } from '@/components/MusicFacetBar/MusicFacetBar';
 import { MusicPagination } from '@/components/MusicPagination/MusicPagination';
 import { MusicSearchForm } from '@/components/MusicSearchForm/MusicSearchForm';
 import { PageSuspense } from '@/components/PageLoading/PageSuspense';
+import { SongBoard } from '@/components/SongBoard/SongBoard';
 import { SongMatch, type SongMatchData } from '@/components/SongMatch/SongMatch';
-import { SongRankingCard, type SongRankingRow } from '@/components/SongRankingCard/SongRankingCard';
+import type { SongRowProps } from '@/components/SongRow/SongRow';
 import { TalentMatches } from '@/components/TalentMatches/TalentMatches';
 import { ListCount } from '@/components/ui/ListCount';
 import {
@@ -27,6 +28,7 @@ import { anniversaryBadges } from '@/domain/song/song-anniversary';
 import { heroArtOf, pickSongHero } from '@/domain/song/song-hero';
 import { collectSongHub, firstPostOf, hubVideos } from '@/domain/song/song-hub';
 import { buildPassedDownRows, passedDownSongs } from '@/domain/song/song-ranking';
+import { songReach } from '@/domain/song/song-reach';
 import { searchSongKeys, videoIdsOfSongs } from '@/domain/song/song-search';
 import { groupSongs } from '@/domain/song/song-tags';
 import { songHubHref } from '@/domain/song/song-url';
@@ -44,6 +46,7 @@ import {
   songDisplayKindOf,
 } from '@/domain/video/music';
 import { musicCatalogHref, parseMusicSearchParams } from '@/domain/video/video-url';
+import { songRef } from '@/domain/view/refs';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName, videoOwnerNames } from '@/i18n/talent-name';
@@ -300,19 +303,18 @@ async function MusicCatalog({ locale, dict, searchParams }: CatalogProps) {
     : null;
 
   // Now Rising: Music (#159) — the top rising songs by recent view growth, each linking to its hub
-  // (play is hub → version, within 3 taps). Metric + provenance notes are localized here so the card
+  // (play is hub → version, within 3 taps). The gain and the notes are localized here so the board
   // stays a thin renderer; the "since tracking began" note carries the young-history caveat.
-  const risingRows: SongRankingRow[] = currentRisingSongs(
+  const artOf = (songKey: string) => heroArtOf(pickSongHero(songGroups.get(songKey)?.videos ?? []));
+  const risingRows: SongRowProps[] = currentRisingSongs(
     rankings?.rising7d ?? [],
     canonicalTagForSongKey,
   )
     .slice(0, RISING_BOARD_SIZE)
     .map((entry) => ({
-      songKey: entry.songKey,
-      displayName: entry.displayName,
-      href: songHubHref(locale, entry.songKey),
-      metricIcon: 'caret-up',
-      metric: fillTemplate(dict.music.rising.viewsGained, {
+      song: songRef(entry.songKey, entry.displayName, songHubHref(locale, entry.songKey)),
+      art: artOf(entry.songKey),
+      gain: fillTemplate(dict.music.rising.viewsGained, {
         count: formatCount(entry.viewsGained, locale),
       }),
     }));
@@ -331,7 +333,7 @@ async function MusicCatalog({ locale, dict, searchParams }: CatalogProps) {
   // row lists its first hosts in first-sung order (no rank on any talent, hard gate G3) plus the
   // sample size (N versions · M singers). M counts everyone who took part, like the song pages, and
   // "+N more" is the rest of that same number.
-  const passedRows: SongRankingRow[] = buildPassedDownRows(
+  const passedRows: SongRowProps[] = buildPassedDownRows(
     // Shown on every page without a search, like the rising songs.
     filter.q ? [] : passedDownSongs(songGroups, stoplist, canonicalTagForSongKey),
   ).map((row) => {
@@ -344,13 +346,9 @@ async function MusicCatalog({ locale, dict, searchParams }: CatalogProps) {
       .join(locale === 'ja' ? '、' : ', ');
     const overflow = row.talentCount - visible.length;
     return {
-      songKey: row.songKey,
-      displayName: row.displayName,
-      href: songHubHref(locale, row.songKey),
-      metric: `${fillTemplate(dict.music.passedDown.versions, { count: row.videoCount })}${locale === 'ja' ? '、' : ', '}${fillTemplate(
-        dict.music.passedDown.singers,
-        { count: row.talentCount },
-      )}`,
+      song: songRef(row.songKey, row.displayName, songHubHref(locale, row.songKey)),
+      art: artOf(row.songKey),
+      reach: songReach(dict.songs, row.videoCount, row.talentCount),
       detail:
         overflow > 0
           ? `${shown} ${fillTemplate(dict.music.passedDown.moreSingers, { count: overflow })}`
@@ -444,19 +442,18 @@ async function MusicCatalog({ locale, dict, searchParams }: CatalogProps) {
 
       {/* Discovery boards (#159): only when nothing is searched, below the videos. */}
       {filter.q ? null : (
-        <div className="mt-10 grid gap-6 lg:grid-cols-2">
-          <SongRankingCard
+        <div className="mt-14 grid grid-cols-[minmax(0,1fr)] gap-12 lg:grid-cols-2">
+          <SongBoard
             testId="music-rising"
             heading={dict.music.rising.heading}
             sub={dict.music.rising.sub}
             rows={risingRows}
             emptyText={dict.music.rising.empty}
-            since={risingSince}
-            dataAsOf={risingAsOf}
+            notes={[risingSince, risingAsOf].filter((note) => note !== null)}
             listAria={dict.music.rising.listAria}
             mobileVisible={MOBILE_BOARD_SIZE}
           />
-          <SongRankingCard
+          <SongBoard
             testId="music-passed-down"
             heading={dict.music.passedDown.heading}
             sub={dict.music.passedDown.sub}

@@ -13,6 +13,10 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ### Changed
 
+- The list of songs and the two song lists under the music page show each song with a picture, in rows
+  without boxes. The list of songs has its first song's picture behind it (#652).
+- 「ブランチごとに見る」 on a song's page shows the talents' pictures instead of coloured dots (#652).
+- The page for an unknown address has a blue background, and says 「ページが見つかりませんでした。」 (#652).
 - Every page below a list has a breadcrumb trail right under the nav, always at the same place, such
   as 「ホーム › タレント › 兎田ぺこら › 歌」, in place of a "back" link whose place and wording
   differed from page to page. A song's page now leads to the list of songs too (#701).

@@ -17,6 +17,7 @@ import {
 } from '@/components/SongVideos/SongVideos';
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { PageContainer } from '@/components/ui/PageContainer';
+import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { getSongPageData, songTagStoplist } from '@/db/music-pages';
 import { getTalents } from '@/db/queries';
 import { JAPAN_TIME_ZONE } from '@/domain/japan-year';
@@ -35,7 +36,6 @@ import { buildSongSummary } from '@/domain/summary/song-summary';
 import { talentPath } from '@/domain/talent/talent-url';
 import { BRANCH_LABELS } from '@/domain/types';
 import { isShorts, type MusicVideo, songDisplayKindOf } from '@/domain/video/music';
-import { talentRef } from '@/domain/view/refs';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName, videoOwnerNames } from '@/i18n/talent-name';
@@ -52,6 +52,8 @@ import { fillTemplate } from '@/utils/template';
 import { livePeople } from '../../../lives/live-people';
 import NotFound from '../../../not-found';
 import { songLivesOf } from './song-lives';
+
+const PICTURES = new Map(TALENT_PICTURES.map((picture) => [picture.talentId, picture]));
 
 interface PageProps {
   params: Promise<{ lang: string; songKey: string }>;
@@ -303,11 +305,13 @@ async function SongHubContent({
     versionCount: group.versionCount,
     talents: group.talents.map((entry) => {
       const talent = talentsById.get(entry.id);
-      return talentRef(
-        entry.id,
-        { name: talent ? localizedTalentName(talent, locale) : entry.id, color: entry.color },
-        talentPath(locale, entry.id),
-      );
+      return {
+        id: entry.id,
+        name: talent ? localizedTalentName(talent, locale) : entry.id,
+        color: entry.color,
+        picture: PICTURES.get(entry.id),
+        href: talentPath(locale, entry.id),
+      };
     }),
   }));
 

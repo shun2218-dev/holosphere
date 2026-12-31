@@ -2,7 +2,9 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { Fragment } from 'react';
 
+import { GradientBackdrop } from '@/components/Backdrop/GradientBackdrop';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 
 /**
@@ -14,7 +16,7 @@ import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
  */
 const COPY: Record<Locale, { heading: string; home: string }> = {
   en: { heading: 'This page could not be found.', home: 'Back to home' },
-  ja: { heading: 'ページが見つかりません。', home: 'ホームに戻る' },
+  ja: { heading: 'ページが見つかりませんでした。', home: 'ホームに戻る' },
 };
 
 export default function NotFound() {
@@ -24,7 +26,16 @@ export default function NotFound() {
 
   return (
     <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col items-start gap-6 px-5 py-16 md:px-10">
-      <h1 className="font-light text-4xl leading-tight tracking-[-0.03em]">{copy.heading}</h1>
+      <GradientBackdrop />
+      {/* The Japanese breaks after 「ページが」 first, where it doesn't fit one line. */}
+      <h1 className="break-keep font-light text-[28px] leading-tight tracking-[-0.03em] max-[359px]:text-2xl md:text-4xl">
+        {copy.heading.split(/(?<=ページが)/).map((part, index) => (
+          <Fragment key={part}>
+            {index > 0 ? <wbr /> : null}
+            {part}
+          </Fragment>
+        ))}
+      </h1>
       <Link
         href={`/${lang}`}
         className="inline-flex min-h-12 items-center bg-accent px-6 font-medium text-on-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"

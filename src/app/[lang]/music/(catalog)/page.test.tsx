@@ -118,6 +118,20 @@ it('says the count and the order above the list, once (#650)', async () => {
   expect(found).toContain('動画 3本</h2>');
 });
 
+it('shows 歌い継がれた曲 with the picture of the song’s page and its first posters (#652)', async () => {
+  VIDEOS.push(
+    { ...video('short', ['kanata'], 1), durationMin: 1 },
+    video('full', ['kanata'], 2),
+    video('v3', [FUWAWA], 3),
+    video('v4', [MOCOCO], 4),
+    video('v5', ['pekora'], 5),
+  );
+  const board = (await htmlFor('')).split('data-testid="music-passed-down"')[1];
+  expect(board).toMatch(/data-testid="song-row-[^"]*"[\s\S]*?data-testid="video-art-full"/);
+  expect(board).toContain('動画5本、4人');
+  expect(board).toContain('天音かなた、フワワ・アビスガード、モココ・アビスガード ほか1人');
+});
+
 it('has no count over an empty list (#650)', async () => {
   const html = await htmlFor('');
   expect(html).toContain('data-testid="video-grid-empty"');

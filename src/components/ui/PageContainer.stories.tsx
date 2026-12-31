@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
-import { Card } from './Card';
 import { PageContainer } from './PageContainer';
 
 // Only the children have content, so there is no empty state.
@@ -13,8 +12,8 @@ const meta = {
     'data-testid': 'page',
     children: (
       <>
-        <Card>1つ目のセクション</Card>
-        <Card>2つ目のセクション</Card>
+        <section>1つ目のセクション</section>
+        <section>2つ目のセクション</section>
       </>
     ),
   },
