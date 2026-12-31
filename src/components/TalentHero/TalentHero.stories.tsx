@@ -649,9 +649,19 @@ export const WithTwoXAccounts: Story = {
 export const TwoXAccountsOnAPhone: Story = {
   ...WithTwoXAccounts,
   globals: { viewport: { value: 'mobile2' } },
+  play: async (context) => {
+    await WithTwoXAccounts.play?.(context);
+    const canvas = within(context.canvasElement);
+    const top = (element: HTMLElement) => element.getBoundingClientRect().top;
+    await expect(top(canvas.getByTestId('talent-channel-link'))).toBe(
+      top(canvas.getByTestId('talent-songs-link')),
+    );
+    const [main, sub] = within(canvas.getByTestId('talent-x')).getAllByRole('link');
+    await expect(top(sub)).toBeGreaterThan(top(main));
+  },
 };
 
-/** The same on the narrowest phone. */
+/** The same on the narrowest phone, where the two buttons were on two lines before too. */
 export const TwoXAccountsOnASmallPhone: Story = {
   ...WithTwoXAccounts,
   globals: { viewport: { value: 'mobile1' } },

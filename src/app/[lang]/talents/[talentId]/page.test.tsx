@@ -277,11 +277,18 @@ it('links to their X accounts, and tells search engines about them', async () =>
   expect(withSub).toContain('href="https://x.com/shirakamifubuki"');
   expect(withSub).toContain('href="https://x.com/fubuchandayo"');
   expect(withSub).toContain('>サブ<');
-  expect(withSub).toMatch(/"sameAs":\[[^\]]*"https:\/\/x\.com\/shirakamifubuki"/);
+  expect(withSub).toMatch(
+    /"sameAs":\[[^\]]*"https:\/\/x\.com\/shirakamifubuki","https:\/\/x\.com\/fubuchandayo"\]/,
+  );
+  expect(await htmlOf('en', 'fubuki')).toContain('>Sub<');
   const mainOnly = await htmlOf('en', 'achichi-mela');
   expect(mainOnly).toContain('href="https://x.com/achichi_mela"');
   expect(mainOnly.match(/href="https:\/\/x\.com\//g)).toHaveLength(1);
   expect(mainOnly).not.toContain('>Sub<');
+  // Two people's account: a link on both pages, but it isn't either one's identity.
+  const shared = await htmlOf('ja', 'mococo-abyssgard');
+  expect(shared).toContain('href="https://x.com/fuwamoco_en"');
+  expect(shared).not.toContain('"sameAs"');
 });
 
 /** The sections on the page, in order. The table of contents must link to just these. */

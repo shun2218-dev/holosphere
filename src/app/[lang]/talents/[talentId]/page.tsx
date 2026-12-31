@@ -521,10 +521,13 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
           name: talent.name,
           // Someone who graduated is no longer a member of the branch.
           branch: ENDED_IDS.has(talentId) ? null : `hololive ${affiliation.branch}`,
-          profileUrls: [
-            ...(hero.channel ? [hero.channel.href] : []),
-            ...(hero.x?.accounts.map(({ href }) => href) ?? []),
-          ],
+          // `sameAs` names one person, so not the accounts that two people share.
+          profileUrls: isSharedChannelOwner(talentId)
+            ? []
+            : [
+                ...(hero.channel ? [hero.channel.href] : []),
+                ...(hero.x?.accounts.map(({ href }) => href) ?? []),
+              ],
         })}
       />
       <JsonLd

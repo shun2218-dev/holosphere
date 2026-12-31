@@ -385,7 +385,8 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
   text symbol inside a component (#526). Two exceptions: the menu button's three lines
   (`MenuLines`), which move one by one, and the official YouTube and X logos (`BrandLogo`,
   #670), whose shape and colours must not change. A link's words end with → (`arrow-right`), and a
-  count that is a link has › on its right (`caret-right`).
+  count that is a link has › on its right (`caret-right`). The X links on a talent's page have
+  the logo in front instead of an arrow.
 - The pager (`MusicPagination`) also uses ‹ and › (`caret-left`, `caret-right`), alone, for
   the previous and the next page (#630). Each is 44px square with no background, and named
   for screen readers. The first page has no ‹ and the last page no ›, with no gap left. Both ends have
