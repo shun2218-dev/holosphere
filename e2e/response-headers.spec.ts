@@ -65,14 +65,22 @@ test.describe('Response headers', () => {
 
   test('scripts, styles and fonts have them and still load', async ({ page, request }) => {
     const html = await (await request.get('/ja')).text();
-    for (const extension of ['js', 'css', 'woff2']) {
-      const path = html.match(new RegExp(`/_next/static/[^"]+\\.${extension}`))?.[0];
+    const expectFile = async (path: string | undefined, extension: string) => {
       expect(path, extension).toBeTruthy();
       const res = await request.get(path ?? '');
       expect(res.status()).toBe(200);
       expectHeaders(res);
+    };
+    for (const extension of ['js', 'css']) {
+      await expectFile(
+        html.match(new RegExp(`/_next/static/[^"]+\\.${extension}`))?.[0],
+        extension,
+      );
     }
+    // The page's HTML names no font (#674): the browser finds them in the styles.
+    const font = page.waitForRequest(/\/_next\/static\/.+\.woff2/);
     await page.goto('/ja');
+    await expectFile((await font).url(), 'woff2');
     const plexLoaded = await page.evaluate(async () => {
       await document.fonts.ready;
       return [...document.fonts].some((font) => font.status === 'loaded');
