@@ -25,9 +25,9 @@ import { cn } from '@/utils/cn';
 import { fillNodes } from '@/utils/fill-nodes';
 import { fillTemplate } from '@/utils/template';
 
-export type CelebrationLabels = Dictionary['activity']['celebrations'];
+export type CelebrationsLabels = Dictionary['activity']['celebrations'];
 
-export interface CelebrationCalendarProps {
+export interface CelebrationsProps {
   /**
    * The roster, with names in the page's language: only the fields a celebration
    * needs, as everything passed here is sent to the browser.
@@ -41,7 +41,7 @@ export interface CelebrationCalendarProps {
    * it is read in the browser after the page loads.
    */
   referenceDate?: string;
-  labels: CelebrationLabels;
+  labels: CelebrationsLabels;
   locale: Locale;
   /**
    * For stories and tests: the viewer's time zone instead of the browser's (null for
@@ -75,7 +75,7 @@ function ordinalEn(n: number): string {
 }
 
 /** 「誕生日」, 「デビュー6周年」, or both. */
-function whatLabel(entry: CelebrationEntry, labels: CelebrationLabels, locale: Locale): string {
+function whatLabel(entry: CelebrationEntry, labels: CelebrationsLabels, locale: Locale): string {
   const parts: string[] = [];
   if (entry.birthday) parts.push(labels.birthday);
   if (entry.anniversary !== null) {
@@ -86,7 +86,7 @@ function whatLabel(entry: CelebrationEntry, labels: CelebrationLabels, locale: L
 }
 
 /** 「12月5日・明日」, 「12月6日・土」; "Sat, Dec 5 · Tomorrow", "Sun, Dec 6". */
-function rowDate(entry: CelebrationEntry, labels: CelebrationLabels, locale: Locale): string {
+function rowDate(entry: CelebrationEntry, labels: CelebrationsLabels, locale: Locale): string {
   return fillTemplate(entry.daysUntil === 1 ? labels.dateTomorrow : labels.dateWithDay, {
     date: formatDate(entry.date, locale),
     weekday: formatWeekday(entry.date, locale),
@@ -94,7 +94,7 @@ function rowDate(entry: CelebrationEntry, labels: CelebrationLabels, locale: Loc
 }
 
 /** 「今日・12月4日」, or 「次は12月5日・明日」 when nobody is celebrated today. */
-function leadDate(entry: CelebrationEntry, labels: CelebrationLabels, locale: Locale): string {
+function leadDate(entry: CelebrationEntry, labels: CelebrationsLabels, locale: Locale): string {
   const date = formatDate(entry.date, locale);
   const weekday = formatWeekday(entry.date, locale);
   if (entry.daysUntil === 0) return fillTemplate(labels.today, { date, weekday });
@@ -117,7 +117,7 @@ function localMoment(at: Date, zone: ViewerZone, locale: Locale, short = false):
 }
 
 /** "Your time: New York (EST), 14 hours behind Japan." */
-function zoneSentence(zone: ViewerZone, labels: CelebrationLabels, locale: Locale): string {
+function zoneSentence(zone: ViewerZone, labels: CelebrationsLabels, locale: Locale): string {
   const n = hoursApart(zone);
   const hours = fillTemplate(n === 1 ? labels.hourOne : labels.hourMany, {
     n: new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(n),
@@ -139,7 +139,7 @@ const LINK =
  * "Today" is the date in Japan (`japanToday`), not UTC: from midnight to 9am in Japan,
  * UTC is still on the day before. Every name links to the talent's page.
  */
-export function CelebrationCalendar({
+export function Celebrations({
   talents,
   pictures,
   referenceDate,
@@ -147,7 +147,7 @@ export function CelebrationCalendar({
   locale,
   timeZone,
   className,
-}: CelebrationCalendarProps) {
+}: CelebrationsProps) {
   const headingId = useId();
   // Null in the first HTML: dates are Japan's, and the viewer's time is added after load.
   const zone = useViewerZone(locale, timeZone);
@@ -196,7 +196,7 @@ export function CelebrationCalendar({
     return (
       <section aria-labelledby={headingId} className={className} aria-busy="true">
         {heading}
-        <div className="min-h-[360px]" data-testid="celebration-calendar-loading" />
+        <div className="min-h-[360px]" data-testid="celebrations-loading" />
       </section>
     );
   }
@@ -212,7 +212,7 @@ export function CelebrationCalendar({
   const rows = showLater ? [...plan.week, ...plan.later] : plan.week;
 
   return (
-    <section aria-labelledby={headingId} className={className} data-testid="celebration-calendar">
+    <section aria-labelledby={headingId} className={className} data-testid="celebrations">
       {heading}
 
       {plan.lead.length === 0 ? (

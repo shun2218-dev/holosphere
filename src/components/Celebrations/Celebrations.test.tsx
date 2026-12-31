@@ -6,7 +6,7 @@ import type { Talent } from '@/domain/types';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
-import { CelebrationCalendar } from './CelebrationCalendar';
+import { Celebrations } from './Celebrations';
 
 const talent = (id: string, debutDate: string, birthday: string | null): Talent => ({
   id,
@@ -26,7 +26,7 @@ const ROSTER = [
 
 const renderAt = (talents: Talent[], referenceDate?: string) =>
   render(
-    <CelebrationCalendar
+    <Celebrations
       talents={talents}
       pictures={{}}
       referenceDate={referenceDate}
@@ -35,7 +35,7 @@ const renderAt = (talents: Talent[], referenceDate?: string) =>
     />,
   );
 
-describe('<CelebrationCalendar />', () => {
+describe('<Celebrations />', () => {
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -83,7 +83,7 @@ describe('<CelebrationCalendar />', () => {
   describe('the viewer’s time on /en (#431)', () => {
     const renderEn = (timeZone: string | null) =>
       render(
-        <CelebrationCalendar
+        <Celebrations
           talents={ROSTER}
           pictures={{}}
           referenceDate="2026-12-04"
@@ -122,7 +122,7 @@ describe('<CelebrationCalendar />', () => {
       vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime(new Date('2026-10-30T00:00:00Z'));
       render(
-        <CelebrationCalendar
+        <Celebrations
           talents={[
             talent('before', '2020-10-31', null),
             talent('after', '2020-11-02', null),
@@ -189,7 +189,7 @@ describe('<CelebrationCalendar />', () => {
 
     it('is Japan time only in the server’s HTML', () => {
       const html = renderToString(
-        <CelebrationCalendar
+        <Celebrations
           talents={ROSTER}
           pictures={{}}
           referenceDate="2026-12-04"
@@ -203,7 +203,7 @@ describe('<CelebrationCalendar />', () => {
 
     it('never shows it on /ja', () => {
       render(
-        <CelebrationCalendar
+        <Celebrations
           talents={ROSTER}
           pictures={{}}
           referenceDate="2026-12-04"

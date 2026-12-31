@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { AirtimeEntry } from '@/domain/talent/leaderboard';
 import ja from '@/i18n/dictionaries/ja.json';
 
-import { AirtimeLeaderboard } from './AirtimeLeaderboard';
+import { AirtimeByTalent } from './AirtimeByTalent';
 
 const entry = (
   talentId: string,
@@ -20,17 +20,17 @@ const ENTRIES = [
   entry('kobo', 'こぼ・かなえる', 'id_gen3', 75, 3),
 ];
 
-describe('<AirtimeLeaderboard />', () => {
+describe('<AirtimeByTalent />', () => {
   it('starts closed', () => {
-    render(<AirtimeLeaderboard entries={ENTRIES} labels={ja.activity.airtime} locale="ja" />);
-    expect(screen.getByTestId('airtime-leaderboard')).not.toHaveAttribute('open');
+    render(<AirtimeByTalent entries={ENTRIES} labels={ja.activity.airtime} locale="ja" />);
+    expect(screen.getByTestId('airtime-by-talent')).not.toHaveAttribute('open');
     expect(screen.getByText(ja.activity.airtime.summary)).toBeInTheDocument();
     // The note is in the summary, so it shows while closed (#419 review).
     expect(screen.getByTestId('airtime-note').closest('summary')).not.toBeNull();
   });
 
   it('lists talents by branch and name, never by airtime, with no rank', () => {
-    render(<AirtimeLeaderboard entries={ENTRIES} labels={ja.activity.airtime} locale="ja" />);
+    render(<AirtimeByTalent entries={ENTRIES} labels={ja.activity.airtime} locale="ja" />);
     const jp = screen.getByRole('heading', { name: 'JP', hidden: true }).closest('section');
     if (!jp) throw new Error('no JP section');
     const names = within(jp)
@@ -42,14 +42,14 @@ describe('<AirtimeLeaderboard />', () => {
   });
 
   it('shows each talent’s airtime and streams in Japanese, linking to their page', () => {
-    render(<AirtimeLeaderboard entries={ENTRIES} labels={ja.activity.airtime} locale="ja" />);
-    expect(screen.getByTestId('leaderboard-row-miko')).toHaveTextContent('2時間・1本');
-    expect(screen.getByTestId('leaderboard-row-pekora')).toHaveTextContent('1,500時間・1,200本');
-    expect(screen.getByTestId('leaderboard-link-kobo')).toHaveAttribute('href', '/ja/talents/kobo');
+    render(<AirtimeByTalent entries={ENTRIES} labels={ja.activity.airtime} locale="ja" />);
+    expect(screen.getByTestId('airtime-row-miko')).toHaveTextContent('2時間・1本');
+    expect(screen.getByTestId('airtime-row-pekora')).toHaveTextContent('1,500時間・1,200本');
+    expect(screen.getByTestId('airtime-link-kobo')).toHaveAttribute('href', '/ja/talents/kobo');
   });
 
   it('says so when there is no airtime', () => {
-    render(<AirtimeLeaderboard entries={[]} labels={ja.activity.airtime} locale="ja" />);
-    expect(screen.getByTestId('leaderboard-empty')).toHaveTextContent(ja.activity.airtime.empty);
+    render(<AirtimeByTalent entries={[]} labels={ja.activity.airtime} locale="ja" />);
+    expect(screen.getByTestId('airtime-empty')).toHaveTextContent(ja.activity.airtime.empty);
   });
 });

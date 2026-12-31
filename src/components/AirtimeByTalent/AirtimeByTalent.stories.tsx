@@ -7,7 +7,7 @@ import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 import { localizeTalentNames, sharedChannelNote } from '@/i18n/talent-name';
 
-import { AirtimeLeaderboard } from './AirtimeLeaderboard';
+import { AirtimeByTalent } from './AirtimeByTalent';
 
 const ENTRIES = buildAirtimeLeaderboard(
   localizeTalentNames(HOLOLIVE_DATASET.talents, 'ja'),
@@ -15,8 +15,8 @@ const ENTRIES = buildAirtimeLeaderboard(
 );
 
 const meta = {
-  title: 'Activity/AirtimeLeaderboard',
-  component: AirtimeLeaderboard,
+  title: 'Activity/AirtimeByTalent',
+  component: AirtimeByTalent,
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
@@ -31,7 +31,7 @@ const meta = {
     labels: ja.activity.airtime,
     locale: 'ja',
   },
-} satisfies Meta<typeof AirtimeLeaderboard>;
+} satisfies Meta<typeof AirtimeByTalent>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -40,7 +40,7 @@ type Story = StoryObj<typeof meta>;
 export const Closed: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('airtime-leaderboard')).not.toHaveAttribute('open');
+    await expect(canvas.getByTestId('airtime-by-talent')).not.toHaveAttribute('open');
     await expect(canvas.getByTestId('airtime-note')).toBeVisible();
   },
 };
@@ -49,7 +49,7 @@ export const Closed: Story = {
 export const Opened: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const details = canvas.getByTestId('airtime-leaderboard');
+    const details = canvas.getByTestId('airtime-by-talent');
     const summary = details.querySelector('summary');
     if (!summary) throw new Error('no summary');
     await userEvent.click(summary);
@@ -87,7 +87,7 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByText(ja.activity.airtime.summary));
-    await expect(canvas.getByTestId('leaderboard-empty')).toBeVisible();
+    await expect(canvas.getByTestId('airtime-empty')).toBeVisible();
   },
 };
 
@@ -125,8 +125,8 @@ export const SharedChannel: Story = {
     await expect(canvas.getByTestId('airtime-channel-note')).toHaveTextContent(
       'フワワ・アビスガードとモココ・アビスガードの配信時間には、2人の同じ配信が入っています。',
     );
-    await expect(canvas.getByTestId('leaderboard-row-fuwawa-abyssgard')).toBeVisible();
-    await expect(canvas.getByTestId('leaderboard-row-mococo-abyssgard')).toBeVisible();
+    await expect(canvas.getByTestId('airtime-row-fuwawa-abyssgard')).toBeVisible();
+    await expect(canvas.getByTestId('airtime-row-mococo-abyssgard')).toBeVisible();
   },
 };
 

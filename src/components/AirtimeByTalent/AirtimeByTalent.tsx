@@ -11,16 +11,16 @@ import { cn } from '@/utils/cn';
 import { formatDuration } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
-export type AirtimeLeaderboardLabels = Dictionary['activity']['airtime'];
+export type AirtimeByTalentLabels = Dictionary['activity']['airtime'];
 
-export interface AirtimeLeaderboardProps {
+export interface AirtimeByTalentProps {
   /** Each talent's hosted totals, from the nightly rollup. Any order. */
   entries: readonly AirtimeEntry[];
   /** The romanized name of each talent, by id, to order by (see `airtimeByBranch`). */
   sortNames?: ReadonlyMap<string, string>;
   /** Above the list: two talents share a channel, so their hours overlap (#532). */
   channelNote?: string | null;
-  labels: AirtimeLeaderboardLabels;
+  labels: AirtimeByTalentLabels;
   locale: Locale;
   className?: string;
 }
@@ -31,14 +31,14 @@ export interface AirtimeLeaderboardProps {
  * table of talents ordered by a count was the page's default before, against UI_SPEC
  * principle 1. A native `<details>`, so it works without JS.
  */
-export function AirtimeLeaderboard({
+export function AirtimeByTalent({
   entries,
   sortNames,
   channelNote = null,
   labels,
   locale,
   className,
-}: AirtimeLeaderboardProps) {
+}: AirtimeByTalentProps) {
   const groups = airtimeByBranch(entries, locale, sortNames);
   const number = new Intl.NumberFormat(locale);
   const streams = (count: number) =>
@@ -49,7 +49,7 @@ export function AirtimeLeaderboard({
   return (
     <details
       className={cn('group border-line border-t pt-7', className)}
-      data-testid="airtime-leaderboard"
+      data-testid="airtime-by-talent"
     >
       {/* The note is part of the summary, so it is read and seen while closed. */}
       <summary className="block w-fit cursor-pointer list-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
@@ -68,7 +68,7 @@ export function AirtimeLeaderboard({
       </summary>
 
       {groups.length === 0 ? (
-        <p className="mt-5 text-muted" data-testid="leaderboard-empty">
+        <p className="mt-5 text-muted" data-testid="airtime-empty">
           {labels.empty}
         </p>
       ) : (
@@ -88,11 +88,11 @@ export function AirtimeLeaderboard({
                   <li
                     key={entry.talentId}
                     className="border-line border-t"
-                    data-testid={`leaderboard-row-${entry.talentId}`}
+                    data-testid={`airtime-row-${entry.talentId}`}
                   >
                     <Link
                       href={talentPath(locale, entry.talentId)}
-                      data-testid={`leaderboard-link-${entry.talentId}`}
+                      data-testid={`airtime-link-${entry.talentId}`}
                       className="group/row flex min-h-11 items-baseline justify-between gap-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
                     >
                       <span
