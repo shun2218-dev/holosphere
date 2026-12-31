@@ -423,7 +423,9 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
 
   const channelId = channelIdOf(talent);
   // Someone in the database but not in the list yet has none.
-  const x: XAccounts | undefined = X_ACCOUNTS[talentId];
+  const x: XAccounts | undefined = Object.hasOwn(X_ACCOUNTS, talentId)
+    ? X_ACCOUNTS[talentId]
+    : undefined;
   const channelNote = isSharedChannelOwner(talentId)
     ? sharedChannelNote(f.sharedChannel, roster, locale)
     : null;
