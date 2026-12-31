@@ -72,6 +72,7 @@ const shownIn = (canvasElement: HTMLElement, shape: 'wide' | 'tall') =>
 
 /** Each picture has the shape of its video, with no blurred box around it (#671). */
 const expectShapes = async (canvasElement: HTMLElement) => {
+  let seen = 0;
   for (const [shape, ratio] of [
     ['wide', 16 / 9],
     ['tall', 9 / 16],
@@ -80,9 +81,14 @@ const expectShapes = async (canvasElement: HTMLElement) => {
       `[data-testid="song-videos-${shape}"] [data-testid^="video-art-"]`,
     )) {
       const { width, height } = art.getBoundingClientRect();
-      if (width > 0) await expect(width / height).toBeCloseTo(ratio, 1);
+      if (width === 0) continue;
+      seen += 1;
+      await expect(width / height).toBeCloseTo(ratio, 1);
     }
   }
+  await expect(seen).toBeGreaterThan(0);
+  // The old box: a blurred copy behind the picture.
+  await expect(canvasElement.querySelector('.blur-md')).toBeNull();
   await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
 };
 
@@ -163,6 +169,17 @@ export const English: Story = {
         .getAllByRole('heading', { level: 3 })
         .map((heading) => heading.textContent),
     ).toEqual(['Videos 5', 'Shorts 15']);
+  },
+};
+
+/** On a phone too, nothing stays hidden once every video was asked for. */
+export const AllOnAPhone: Story = {
+  args: { allHref: null },
+  globals: { viewport: { value: 'mobile2' } },
+  play: async ({ canvasElement }) => {
+    await expect(shownIn(canvasElement, 'wide')).toBe(5);
+    await expect(shownIn(canvasElement, 'tall')).toBe(15);
+    await expect(within(canvasElement).queryByTestId('song-more-phone')).toBeNull();
   },
 };
 
