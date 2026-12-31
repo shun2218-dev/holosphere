@@ -38,7 +38,7 @@
 
 曲のページ（`/music`）は、曲とその動画を扱います。データベースしか読まないので、**YouTube API の割り当てを使いません**。
 
-- `getMusicCatalog()` は、すべての音楽動画をまとめて読む、キャッシュ付きの読み込みです。ホームと `/music` は、これをメモリ上で検索、絞り込み、グループ分けします（`src/domain/{video,song}/`）。曲、タレントの曲、ブランチのページは直接読まず、そのページに要る分だけを返す `src/db/music-pages.ts` を使います（[`docs/ARCHITECTURE.md`](./ARCHITECTURE.md) §3.4、#697）。
+- `getMusicCatalog()` は、すべての音楽動画をまとめて読む、キャッシュ付きの読み込みです。ホームと `/music` は、これをメモリ上で検索、絞り込み、グループ分けします（`src/domain/{video,song}/`）。曲、タレントの曲、ブランチのページは直接読まず、そのページに要る分だけを返す `src/db/music-pages.ts` を使います（[`docs/ARCHITECTURE.md`](./ARCHITECTURE.md) §3.4、#697）。`/music/songs` の絵は、全曲ぶんを1つにまとめた `getSongArts()` から取ります（#652）。
 - `/music/songs` と、ホームの「すべての曲」の件数は、毎晩作る `music_songs` テーブルを読みます。そのため、新しい動画は次の実行まで反映されず、曲のページと数が違うことがあります。別の表記で保存された行だけは、カタログの内容に置き換えます。`/music` の「歌い継がれた曲」の表はカタログから作ります。
 - `src/domain/song/song-tags.ts` は、タグがどの曲を指すかを決めます。ページと毎晩のジョブは、別の表記のリストを渡します（`canonicalTagForSongKey`）。
 - ホームと `/music` の伸びている曲の表は、毎晩作る `music_rankings` のスナップショットを読みます。`/music` を検索している間は、`/music` の伸びている曲と「歌い継がれた曲」の2つの表を出しません（ホームは検索の影響を受けません）。

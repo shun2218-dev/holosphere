@@ -363,7 +363,7 @@
       "sub": "Views gained over up to 7 days, ending at each song’s latest reading",
       "empty": "No song gained views in this period.",
       "listAria": "Songs rising fastest in views",
-      "viewsGained": "{count} views",
+      "viewsGained": "+{count} views",
       "since": "Tracking since {date}",
       "computedAt": "Calculated on {date}"
     },
@@ -372,8 +372,6 @@
       "sub": "Most videos first. Names are the first three to post",
       "empty": "No song has two or more videos yet.",
       "listAria": "The most-covered songs",
-      "versions": "Videos: {count}",
-      "singers": "talents: {count}",
       "moreSingers": "+{count}"
     },
     "results": {

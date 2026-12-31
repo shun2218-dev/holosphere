@@ -29,7 +29,10 @@ export interface VideoArtProps {
   shape: 'tall' | 'wide' | 'bleed' | 'fill' | 'portrait';
   /** The part that `portrait` shows: its square on phones, all of it from `sm`. */
   crop?: ArtworkCrop;
-  /** `lg` for pictures wider than about 200px, `sm` for `wide` ones that are small on phones. */
+  /**
+   * `lg` for pictures wider than about 200px, `sm` for `wide` ones that are small on phones,
+   * `xs` for `wide` ones that are always small.
+   */
   size?: ArtworkSize;
   /** Decorative by default: the enclosing link names the video. */
   alt?: string;
@@ -83,7 +86,7 @@ export function VideoArt({
               ? phoneArtworkSources(videoId, 'sm')
               : undefined
         }
-        whole={shape === 'bleed' || smallWide}
+        whole={shape === 'bleed' || smallWide || (size === 'xs' && shape === 'wide')}
         alt={alt}
         eager={eager}
         crop={crop}

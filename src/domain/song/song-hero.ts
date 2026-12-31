@@ -83,8 +83,15 @@ export function pickSongHero(videos: readonly MusicVideo[]): MusicVideo | null {
   return pioneerOf(theirs) ?? first;
 }
 
-/** The hero's picture, for the song's page and the search. A Short keeps its vertical shape. */
-export function heroArtOf(hero: MusicVideo | null): { videoId: string; vertical: boolean } | null {
+/** A video whose picture stands for a song. */
+export interface SongArt {
+  videoId: string;
+  /** A Short. */
+  vertical: boolean;
+}
+
+/** The hero's picture, for the song's page, the search and the lists of songs (#652). A Short keeps its vertical shape. */
+export function heroArtOf(hero: MusicVideo | null): SongArt | null {
   return hero && { videoId: hero.id, vertical: isShorts(hero) };
 }
 

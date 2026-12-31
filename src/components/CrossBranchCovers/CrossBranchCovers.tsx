@@ -1,8 +1,6 @@
-import { TalentChip } from '@/components/TalentChip/TalentChip';
+import { BranchPeople, type BranchPerson } from '@/components/BranchPeople/BranchPeople';
 import type { BranchId } from '@/domain/types';
-import type { TalentRef } from '@/domain/view/refs';
 import type { Dictionary } from '@/i18n/types';
-import { cn } from '@/utils/cn';
 import { fillTemplate } from '@/utils/template';
 
 /**
@@ -20,18 +18,12 @@ import { fillTemplate } from '@/utils/template';
  */
 export type CrossBranchLabels = Dictionary['music']['songHub']['crossBranch'];
 
-/**
- * One singer chip in a branch row — a {@link TalentRef}, so the name is resolved
- * and the link is built by the page (the only layer that knows the locale).
- */
-export type CrossBranchTalentView = TalentRef;
-
 /** One branch's row: the branch's display code + its singers. */
 export interface CrossBranchGroupView {
   branch: BranchId;
   /** Display label for the branch (e.g. "JP", "EN") — `BRANCH_LABELS[branch]`. */
   branchLabel: string;
-  talents: CrossBranchTalentView[];
+  talents: readonly BranchPerson[];
   versionCount: number;
 }
 
@@ -60,36 +52,31 @@ export function CrossBranchCovers({
   if (groups.length === 0) return null;
 
   return (
-    <section
-      aria-label={labels.heading}
-      className={cn('flex flex-col gap-3', className)}
-      data-testid="cross-branch"
-    >
-      <div className="flex flex-col gap-1">
-        <h2 className="font-light text-2xl tracking-[-0.02em]">{labels.heading}</h2>
-        <p className="text-sm text-muted">{labels.sub}</p>
-      </div>
+    <section aria-label={labels.heading} className={className} data-testid="cross-branch">
+      <h2 className="font-light text-2xl leading-[1.3] tracking-[-0.02em] md:text-[28px]">
+        {labels.heading}
+      </h2>
+      <p className="mt-1 text-muted text-sm leading-[1.6]">{labels.sub}</p>
 
-      <ul aria-label={labels.listAria} className="flex flex-col gap-2.5">
-        {groups.map((group) => (
+      <ul aria-label={labels.listAria} className="mt-3.5">
+        {groups.map(({ branch, branchLabel, versionCount, talents }) => (
           <li
-            key={group.branch}
-            className="flex flex-wrap items-center gap-x-3 gap-y-1.5"
-            data-testid={`cross-branch-${group.branch}`}
+            key={branch}
+            className="grid gap-3 border-line border-t py-5 lg:grid-cols-[120px_minmax(0,1fr)] lg:gap-6"
+            data-testid={`cross-branch-${branch}`}
           >
-            <span className="inline-flex shrink-0 items-center gap-1.5">
-              <span className="inline-flex items-center rounded-label bg-white/10 px-2.5 py-0.5 font-semibold text-white/80 text-xs">
-                {group.branchLabel}
+            <div className="flex items-baseline gap-2.5 self-start">
+              <h3
+                id={`cross-branch-name-${branch}`}
+                className="font-light text-2xl leading-[1.3] tracking-[-0.02em] md:text-[28px]"
+              >
+                {branchLabel}
+              </h3>
+              <span className="text-muted text-sm tabular-nums">
+                {fillTemplate(labels.versions, { count: versionCount })}
               </span>
-              <span className="text-muted text-xs tabular-nums">
-                {fillTemplate(labels.versions, { count: group.versionCount })}
-              </span>
-            </span>
-            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              {group.talents.map((talent) => (
-                <TalentChip key={talent.id} talent={talent} />
-              ))}
-            </span>
+            </div>
+            <BranchPeople people={talents} wide labelledBy={`cross-branch-name-${branch}`} />
           </li>
         ))}
       </ul>

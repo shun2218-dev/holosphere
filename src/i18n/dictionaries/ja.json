@@ -363,7 +363,7 @@
       "sub": "各曲の最新の記録までの、最大7日間に増えた再生数です。",
       "empty": "この期間に再生数が増えた曲はありません。",
       "listAria": "いま伸びている歌",
-      "viewsGained": "{count}回再生",
+      "viewsGained": "+{count}回",
       "since": "{date}から計測",
       "computedAt": "{date}に集計"
     },
@@ -372,8 +372,6 @@
       "sub": "動画が多い順。名前は最初に投稿した3人です。",
       "empty": "2本以上の動画がある曲はまだありません。",
       "listAria": "歌い継がれた曲（動画が多い順）",
-      "versions": "{count}本",
-      "singers": "{count}人",
       "moreSingers": "ほか{count}人"
     },
     "results": {

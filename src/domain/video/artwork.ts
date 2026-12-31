@@ -8,7 +8,7 @@
  * ordered list and the component moves down it.
  */
 
-export type ArtworkSize = 'lg' | 'md' | 'sm';
+export type ArtworkSize = 'lg' | 'md' | 'sm' | 'xs';
 
 export interface ArtworkSource {
   url: string;
@@ -24,7 +24,8 @@ const jpg = (id: string, name: string) => `https://i.ytimg.com/vi/${id}/${name}.
 
 /**
  * Best source first. `lg` is for pictures wider than about 200px in a tall crop.
- * `sm` is for whole pictures that are about 150px wide on phones.
+ * `sm` is for whole pictures that are about 150px wide on phones, and `xs` for those that
+ * are never wider than that: the same files, the smallest first.
  */
 export function artworkSources(videoId: string, size: ArtworkSize): ArtworkSource[] {
   if (videoId === '') return [];
@@ -33,6 +34,7 @@ export function artworkSources(videoId: string, size: ArtworkSize): ArtworkSourc
     { url: jpg(videoId, 'hqdefault'), barred: true },
   ];
   if (size === 'lg') return [{ url: webp(videoId, 'maxresdefault'), barred: false }, ...common];
+  if (size === 'xs') return artworkSources(videoId, 'sm').toReversed();
   if (size === 'sm') return [...common, { url: jpg(videoId, 'mqdefault'), barred: false }];
   return common;
 }
