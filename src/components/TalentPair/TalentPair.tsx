@@ -23,6 +23,7 @@ import {
   peakYear,
 } from '@/domain/talent/talent-pair';
 import { talentPairHref, talentPath } from '@/domain/talent/talent-url';
+import { watchUrl } from '@/domain/view/refs';
 import type { Locale } from '@/i18n/config';
 import { joinSentences, sentenceGap } from '@/i18n/sentences';
 import type { Dictionary } from '@/i18n/types';
@@ -94,8 +95,6 @@ const TIME_ZONE = 'Asia/Tokyo';
 
 const linkFocus =
   'outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4';
-
-const youtube = (id: string) => `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
 
 const colour = (person: { nameColor: string | null } | undefined): CSSProperties | undefined =>
   person?.nameColor ? { color: person.nameColor } : undefined;
@@ -572,7 +571,7 @@ function Highlight({
       <span className="flex min-w-0 flex-col gap-px lg:gap-0.5">
         <span className="text-accent text-xs lg:text-[13px]">{kicker}</span>
         <a
-          href={youtube(video.id)}
+          href={watchUrl(video.id)}
           target="_blank"
           rel="noopener noreferrer"
           className={cn(
@@ -874,7 +873,7 @@ function PairListRow({
           />
         </span>
         <a
-          href={youtube(video.id)}
+          href={watchUrl(video.id)}
           target="_blank"
           rel="noopener noreferrer"
           className={cn(
@@ -959,7 +958,7 @@ function PovLink({ video, props }: { video: PairVideo; props: TalentPairProps })
   const length = video.durationMin > 0 ? formatDuration(video.durationMin, locale) : null;
   return (
     <a
-      href={youtube(video.id)}
+      href={watchUrl(video.id)}
       target="_blank"
       rel="noopener noreferrer"
       data-testid={`pair-pov-${video.id}`}

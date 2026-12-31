@@ -1,6 +1,6 @@
-import { LiveRow, type LiveRowData, yearIfNew } from '@/components/LiveRow/LiveRow';
-import type { LivePerson } from '@/components/LiveTimeline/LiveTimeline';
+import { LiveRow, yearIfNew } from '@/components/LiveRow/LiveRow';
 import { TalentChip } from '@/components/TalentChip/TalentChip';
+import type { LivePerson, LiveRowData } from '@/domain/view/live';
 import type { Dictionary } from '@/i18n/types';
 import { fillTemplate } from '@/utils/template';
 

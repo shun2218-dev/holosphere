@@ -6,39 +6,15 @@ import {
   LIVE_ROW_TITLE,
   LiveDate,
   LivePlace,
-  type LiveRowData,
   LiveTitleLink,
   yearIfNew,
 } from '@/components/LiveRow/LiveRow';
-import { TalentAvatar, type TalentAvatarProps } from '@/components/TalentAvatar/TalentAvatar';
+import { TalentAvatar } from '@/components/TalentAvatar/TalentAvatar';
 import { MORE_BUTTON } from '@/components/ui/type-scale';
+import type { LiveRowItem } from '@/domain/view/live';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
 import { fillTemplate } from '@/utils/template';
-
-/** Someone on stage. Without an id, they aren't in the roster: only a name. */
-export type LivePerson =
-  | { id: null; name: string }
-  | {
-      id: string;
-      /** In the page's language. */
-      name: string;
-      /** Their colour (hex). */
-      color: string;
-      picture?: TalentAvatarProps['picture'];
-      href: string;
-    };
-
-export interface LiveRowItem extends LiveRowData {
-  /** A fes. shows a wall of faces instead of a row. */
-  isFes: boolean;
-  venue: string | null;
-  stageCount?: number;
-  /** Everyone who is named, in the order to show them. */
-  people: readonly LivePerson[];
-  /** How many were on stage, which can be more than are named. */
-  headCount: number;
-}
 
 export type LiveTimelineLabels = Pick<
   Dictionary['lives'],

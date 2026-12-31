@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
+import { watchUrl } from '@/domain/view/refs';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { formatCount, formatDuration } from '@/utils/format';
@@ -85,7 +86,7 @@ export function TalentKaraoke({
         {videos.map((video) => (
           <li key={video.id} className="min-w-0">
             <a
-              href={`https://www.youtube.com/watch?v=${video.id}`}
+              href={watchUrl(video.id)}
               target="_blank"
               rel="noopener noreferrer"
               data-testid={`talent-karaoke-${video.id}`}

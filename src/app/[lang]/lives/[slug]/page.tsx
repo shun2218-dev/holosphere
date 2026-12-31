@@ -13,7 +13,6 @@ import {
   type LiveSetlistProps,
   type SetlistSong,
 } from '@/components/LiveSetlist/LiveSetlist';
-import type { LivePerson } from '@/components/LiveTimeline/LiveTimeline';
 import { PageSuspense } from '@/components/PageLoading/PageSuspense';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
@@ -38,6 +37,7 @@ import { MEDLEY_JOIN, medleyOf } from '@/domain/live/setlist-title';
 import type { RawSearchParams } from '@/domain/search-params';
 import { japanToday } from '@/domain/talent/next-celebration';
 import { talentTheme } from '@/domain/talent/talent-theme';
+import type { LivePerson } from '@/domain/view/live';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import type { Dictionary } from '@/i18n/types';
@@ -46,6 +46,7 @@ import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
 import { fillTemplate } from '@/utils/template';
+
 import NotFound from '../../not-found';
 import { livePeople } from '../live-people';
 import { songLinks } from './song-links';

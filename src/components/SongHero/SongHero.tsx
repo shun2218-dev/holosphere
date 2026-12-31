@@ -2,6 +2,7 @@ import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { SummaryText } from '@/components/ui/SummaryText';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
 import type { Summary } from '@/domain/summary/summary';
+import { watchUrl } from '@/domain/view/refs';
 import { cn } from '@/utils/cn';
 import { displayTitleClass } from '@/utils/display-title';
 
@@ -45,7 +46,7 @@ export function SongHero({ name, summary, art, watch, back }: SongHeroProps) {
         </p>
         {watch ? (
           <a
-            href={`https://www.youtube.com/watch?v=${watch.videoId}`}
+            href={watchUrl(watch.videoId)}
             target="_blank"
             rel="noopener noreferrer"
             data-testid="song-watch"

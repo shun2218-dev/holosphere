@@ -7,14 +7,13 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { formatMusicDate } from '@/components/VideoCard/VideoCard';
 import { bucketKey, bucketStart } from '@/domain/buckets';
 import { anniversaryBadgeOf } from '@/domain/song/song-anniversary';
 import { buildCategoryTrends } from '@/domain/tag/category-trends';
 import { buildDirection } from '@/domain/talent/direction';
 import { groupByYear, japanYearOf } from '@/domain/talent/talent-music';
 import type { StreamFacts } from '@/domain/types';
-import { formatPeriod } from '@/utils/format';
+import { formatPeriod, formatVideoDate } from '@/utils/format';
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/db/queries', () => ({}));
@@ -53,9 +52,9 @@ describe.each(['UTC', 'America/Los_Angeles', 'Pacific/Kiritimati'])('in %s', (zo
   });
 
   it('dates a card by its day in Japan', () => {
-    expect(formatMusicDate(NEW_YEAR, 'en')).toBe('Jan 1, 2025');
-    expect(formatMusicDate(NEW_YEARS_EVE, 'en')).toBe('Dec 31, 2024');
-    expect(formatMusicDate(NEW_YEAR, 'ja')).toBe('2025年1月1日');
+    expect(formatVideoDate(NEW_YEAR, 'en')).toBe('Jan 1, 2025');
+    expect(formatVideoDate(NEW_YEARS_EVE, 'en')).toBe('Dec 31, 2024');
+    expect(formatVideoDate(NEW_YEAR, 'ja')).toBe('2025年1月1日');
   });
 
   it("groups a talent's songs by the Japan year and heads the group with it", () => {

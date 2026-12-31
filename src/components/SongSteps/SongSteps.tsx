@@ -1,4 +1,5 @@
 import { VideoArt } from '@/components/VideoArt/VideoArt';
+import { watchUrl } from '@/domain/view/refs';
 import { cn } from '@/utils/cn';
 
 export interface SongStepView {
@@ -57,7 +58,7 @@ export function SongSteps({ heading, steps, empty }: SongStepsProps) {
               )}
             />
             <a
-              href={`https://www.youtube.com/watch?v=${step.videoId}`}
+              href={watchUrl(step.videoId)}
               target="_blank"
               rel="noopener noreferrer"
               data-testid={`song-step-${step.videoId}`}

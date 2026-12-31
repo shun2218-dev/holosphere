@@ -10,7 +10,7 @@
  *   - **Post anniversary.** Lights on the exact calendar day a video turns N
  *     years old (N ≥ 1) — the day before and the day after stay dark. The
  *     comparison is by the **Japan** calendar, matching the date the card
- *     shows (`formatMusicDate`, #309). A Feb-29 upload therefore only
+ *     shows (`formatVideoDate`, #309). A Feb-29 upload therefore only
  *     celebrates on leap years; that is deliberate and pinned by tests rather
  *     than silently shifted to Feb-28/Mar-1.
  *   - **View milestone.** The single **highest** round view threshold a video

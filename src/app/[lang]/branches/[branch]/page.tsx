@@ -17,7 +17,6 @@ import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { LIST_PAGE } from '@/components/ui/list-page';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SummaryText } from '@/components/ui/SummaryText';
-import { formatMusicDate } from '@/components/VideoCard/VideoCard';
 import { ENDED_IDS } from '@/data/ended-activities';
 import { LIVES } from '@/data/lives';
 import { ROSTER_ORDER } from '@/data/roster-order';
@@ -47,8 +46,9 @@ import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd, buildItemListJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
-import { formatDuration } from '@/utils/format';
+import { formatDuration, formatVideoDate } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
+
 import { livePeople } from '../../lives/live-people';
 import { liveRow } from '../../lives/live-row';
 import NotFound from '../../not-found';
@@ -309,7 +309,7 @@ async function BranchContent({ branch, locale }: BranchProps) {
           id: video.id,
           title: video.title,
           people: videoOwnerNames(video, nameOf, locale),
-          date: formatMusicDate(video.startedAt, locale),
+          date: formatVideoDate(video.startedAt, locale),
         }))}
         more={{
           label: fillTemplate(songs.length === 1 ? t.songs.allOne : t.songs.allOther, {

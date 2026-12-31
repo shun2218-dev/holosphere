@@ -4,9 +4,9 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 import { LinkPendingRing } from '@/components/LinkPendingRing/LinkPendingRing';
-import type { LivePerson } from '@/components/LiveTimeline/LiveTimeline';
 import { TalentAvatar } from '@/components/TalentAvatar/TalentAvatar';
 import { MORE_BUTTON, SECTION_HEADING } from '@/components/ui/type-scale';
+import type { LivePerson } from '@/domain/view/live';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
 import { fillTemplate } from '@/utils/template';

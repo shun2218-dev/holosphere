@@ -2,14 +2,13 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
 import { Backdrop } from '@/components/Backdrop/Backdrop';
-import { formatMusicDate } from '@/components/VideoCard/VideoCard';
 import { heroArtOf, heroWatchLabel, pickSongHero } from '@/domain/song/song-hero';
 import { buildSongSummary } from '@/domain/summary/song-summary';
 import type { MusicVideo } from '@/domain/video/music';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 import { videoOwnerNames } from '@/i18n/talent-name';
-import { formatCount } from '@/utils/format';
+import { formatCount, formatVideoDate } from '@/utils/format';
 
 import { SongHero, type SongHeroProps } from './SongHero';
 
@@ -53,7 +52,7 @@ function propsOf(name: string, videos: MusicVideo[], lang: 'ja' | 'en' = 'ja'): 
       dict.summary.song,
       {
         number: (value) => new Intl.NumberFormat(lang).format(value),
-        date: (iso) => formatMusicDate(iso, lang),
+        date: (iso) => formatVideoDate(iso, lang),
         views: (value) => formatCount(value, lang),
         name: nameOf,
       },
