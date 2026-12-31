@@ -13,10 +13,10 @@ import { cn } from '@/utils/cn';
 import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
-export type CrystalBallLabels = Dictionary['activity']['milestones'];
+export type NearMilestoneVideosLabels = Dictionary['activity']['milestones'];
 
 /** One `predictions` entry with the refs it is shown through. */
-export interface CrystalBallRow {
+export interface NearMilestoneVideo {
   video: VideoRef;
   talent: TalentRef;
   /** The next round number of views it is heading for. */
@@ -27,10 +27,10 @@ export interface CrystalBallRow {
   etaDaysLatest: number;
 }
 
-export interface CrystalBallProps {
+export interface NearMilestoneVideosProps {
   /** Soonest first, as the nightly job ordered them. */
-  rows: readonly CrystalBallRow[];
-  labels: CrystalBallLabels;
+  rows: readonly NearMilestoneVideo[];
+  labels: NearMilestoneVideosLabels;
   locale: Locale;
   className?: string;
 }
@@ -50,7 +50,11 @@ const DAYS_PER_MONTH = 30;
  * soonest end is 0 or past, or under one of the chosen unit, the range would have to
  * start at 1 and overstate it (2 to 15 days is not 「1〜3週間」), so it says 「以内」.
  */
-export function formatEta(soonest: number, latest: number, labels: CrystalBallLabels): string {
+export function formatEta(
+  soonest: number,
+  latest: number,
+  labels: NearMilestoneVideosLabels,
+): string {
   let low: number;
   let high: number;
   let units: [string, string];
@@ -93,19 +97,19 @@ export function formatEta(soonest: number, latest: number, labels: CrystalBallLa
  * あと約1日」. The estimate is the range the nightly job computed from the recent
  * trend, coarsened with distance and never shown as an exact date.
  */
-export function CrystalBall({ rows, labels, locale, className }: CrystalBallProps) {
+export function NearMilestoneVideos({ rows, labels, locale, className }: NearMilestoneVideosProps) {
   const headingId = useId();
   const [showAll, setShowAll] = useState(false);
   const shown = showAll ? rows : rows.slice(0, FIRST_TILES);
 
   return (
-    <section aria-labelledby={headingId} className={className} data-testid="crystal-ball">
+    <section aria-labelledby={headingId} className={className} data-testid="near-milestone-videos">
       <h2 id={headingId} className={SECTION_HEADING}>
         {labels.heading}
       </h2>
 
       {rows.length === 0 ? (
-        <p className="mt-4 text-muted" data-testid="crystal-ball-empty">
+        <p className="mt-4 text-muted" data-testid="near-milestone-videos-empty">
           {labels.empty}
         </p>
       ) : (
@@ -127,7 +131,7 @@ export function CrystalBall({ rows, labels, locale, className }: CrystalBallProp
                 type="button"
                 onClick={() => setShowAll(true)}
                 className={MORE_BUTTON}
-                data-testid="crystal-ball-show-all"
+                data-testid="near-milestone-videos-show-all"
               >
                 {fillTemplate(labels.showAll, { count: rows.length })}
               </button>
@@ -145,8 +149,8 @@ function MilestoneTile({
   labels,
   locale,
 }: {
-  row: CrystalBallRow;
-  labels: CrystalBallLabels;
+  row: NearMilestoneVideo;
+  labels: NearMilestoneVideosLabels;
   locale: Locale;
 }) {
   const eta = formatEta(row.etaDaysSoonest, row.etaDaysLatest, labels);
@@ -155,14 +159,14 @@ function MilestoneTile({
       // The title's link covers the tile, so the picture opens the video too; the name's
       // link sits above it.
       className="relative w-[min(78vw,300px)] shrink-0 snap-start md:w-auto"
-      data-testid={`crystal-tile-${row.video.id}`}
+      data-testid={`near-milestone-tile-${row.video.id}`}
     >
       <VideoArt videoId={row.video.id} shape="wide" size="lg" />
       <p className="mt-3 flex flex-wrap items-baseline gap-x-2">
         <span className="font-light text-[30px] text-accent leading-tight tracking-[-0.02em] md:text-[34px]">
           {fillTemplate(labels.target, { target: formatCount(row.targetMilestone, locale) })}
         </span>
-        <span className="text-sm" data-testid={`crystal-eta-${row.video.id}`}>
+        <span className="text-sm" data-testid={`near-milestone-eta-${row.video.id}`}>
           {fillTemplate(labels.until, { eta })}
         </span>
       </p>
@@ -186,7 +190,7 @@ function MilestoneTile({
         target="_blank"
         rel="noopener noreferrer"
         className="line-clamp-2 text-sm leading-[1.55] [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
-        data-testid={`crystal-link-${row.video.id}`}
+        data-testid={`near-milestone-link-${row.video.id}`}
       >
         {row.video.title}
       </a>

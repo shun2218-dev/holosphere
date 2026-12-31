@@ -220,10 +220,10 @@ const COMEBACK_ACTIVE_DAYS = 3;
  * before it ages off. `buildComebacks` still caps its sparkline to its own `MAX_SPARK_POINTS`.
  */
 const COMEBACK_HISTORY_ROWS = 12;
-/** `analytics_snapshots.key` for the "Crystal Ball" per-video milestone ETA board (#124). */
+/** `analytics_snapshots.key` for the per-video milestone ETA board (#124). */
 const PREDICTIONS_KEY = 'predictions';
 /**
- * Recency window (days) for "Crystal Ball": a video is only considered if it has a
+ * Recency window (days) for milestone ETAs: a video is only considered if it has a
  * `video_stats_history` reading within this many days — an ETA is only honest for a video that is
  * *still* gaining, and a growing video appends a fresh delta row every sweep. Bounds the scan to
  * the recently-active catalogue.
@@ -285,7 +285,7 @@ interface Counts {
   fandomPulsePoints: number;
   /** Streams flagged onto the curated Comeback board (the top-N kept). */
   comebacksFlagged: number;
-  /** Streams with a Crystal Ball milestone ETA on the curated board (the top-N kept). */
+  /** Streams with a milestone ETA on the curated board (the top-N kept). */
   predictionsRanked: number;
   /** `music_songs` rows rebuilt (one per canonical song key, #158). */
   musicSongsWritten: number;
@@ -511,7 +511,7 @@ async function fetchComebackInputs(db: Db): Promise<ComebackVideo[]> {
 
 /**
  * Fetch the recently-active catalogue's last {@link PREDICTION_HISTORY_ROWS} history rows per video,
- * grouped into {@link PredictionVideo}s for "Crystal Ball" milestone-ETA estimation.
+ * grouped into {@link PredictionVideo}s for milestone-ETA estimation.
  *
  * Same bounded shape as {@link fetchNowRisingInputs} — an `active` CTE inside
  * {@link PREDICTION_ACTIVE_DAYS} + a per-video `row_number` cap, both on the `(video_id, captured_at)`
@@ -1243,9 +1243,9 @@ async function main(): Promise<void> {
     const comebacks = buildComebacks(await fetchComebackInputs(db));
     counts.comebacksFlagged = comebacks.entries.length;
 
-    console.log('Estimating Crystal Ball milestone ETAs from recent video_stats_history…');
+    console.log('Estimating milestone ETAs from recent video_stats_history…');
 
-    // Crystal Ball reads its own bounded recent-history slice (like Now Rising — the keyset scan
+    // The milestone ETAs read their own bounded recent-history slice (like Now Rising — the keyset scan
     // above carries only the latest counts, not the time-series), fits a linear trend per video, and
     // emits the curated top-N ETA *ranges* to each video's next round-number milestone. Plateaued,
     // declining, and too-distant videos are suppressed inside the pure `_prediction.ts` (the honesty

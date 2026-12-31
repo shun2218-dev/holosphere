@@ -16,7 +16,7 @@ test.describe('Talents — activity view', () => {
     for (const id of [
       'celebration-calendar',
       'rising-videos',
-      'crystal-ball',
+      'near-milestone-videos',
       'fandom-pulse',
       'activity-heatmap',
       'airtime-leaderboard',

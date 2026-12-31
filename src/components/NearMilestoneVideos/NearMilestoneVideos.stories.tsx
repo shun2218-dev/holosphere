@@ -5,7 +5,7 @@ import { videoRef } from '@/domain/view/refs';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
-import { CrystalBall, type CrystalBallRow } from './CrystalBall';
+import { type NearMilestoneVideo, NearMilestoneVideos } from './NearMilestoneVideos';
 
 const tile = (
   id: string,
@@ -14,7 +14,7 @@ const tile = (
   targetMilestone: number,
   etaDaysSoonest: number,
   etaDaysLatest: number,
-): CrystalBallRow => ({
+): NearMilestoneVideo => ({
   video: videoRef(id, title),
   talent: { id: talent[0], name: talent[1], color: talent[2], href: `/ja/talents/${talent[0]}` },
   targetMilestone,
@@ -22,7 +22,7 @@ const tile = (
   etaDaysLatest,
 });
 
-const SIX: CrystalBallRow[] = [
+const SIX: NearMilestoneVideo[] = [
   tile(
     'HTDQTpaPB88',
     '角巻わため 3rd Album『Hop Step Sheep』クロスフェード',
@@ -74,7 +74,7 @@ const SIX: CrystalBallRow[] = [
   ),
 ];
 
-const TWELVE: CrystalBallRow[] = [
+const TWELVE: NearMilestoneVideo[] = [
   ...SIX,
   ...SIX.map((row, index) => ({
     ...row,
@@ -83,8 +83,8 @@ const TWELVE: CrystalBallRow[] = [
 ];
 
 const meta = {
-  title: 'Activity/CrystalBall',
-  component: CrystalBall,
+  title: 'Activity/NearMilestoneVideos',
+  component: NearMilestoneVideos,
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
@@ -94,7 +94,7 @@ const meta = {
     ),
   ],
   args: { rows: TWELVE, labels: ja.activity.milestones, locale: 'ja' },
-} satisfies Meta<typeof CrystalBall>;
+} satisfies Meta<typeof NearMilestoneVideos>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -106,18 +106,26 @@ type Story = StoryObj<typeof meta>;
 export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getAllByTestId(/^crystal-tile-/)).toHaveLength(6);
-    await expect(canvas.getByTestId('crystal-eta-HTDQTpaPB88')).toHaveTextContent(
+    await expect(canvas.getAllByTestId(/^near-milestone-tile-/)).toHaveLength(6);
+    await expect(canvas.getByTestId('near-milestone-eta-HTDQTpaPB88')).toHaveTextContent(
       '回まで あと約1日',
     );
-    await expect(canvas.getByTestId('crystal-eta-7eArl_Aj6uQ')).toHaveTextContent('あと1〜3日');
-    await expect(canvas.getByTestId('crystal-eta-9I2joAEu_Ds')).toHaveTextContent('あと2日以内');
-    await expect(canvas.getByTestId('crystal-eta-uWcSGNdbcb8')).toHaveTextContent('あと4〜9週間');
-    await expect(canvas.getByTestId('crystal-eta-oCUVQ3S23KA')).toHaveTextContent('あと3〜5か月');
+    await expect(canvas.getByTestId('near-milestone-eta-7eArl_Aj6uQ')).toHaveTextContent(
+      'あと1〜3日',
+    );
+    await expect(canvas.getByTestId('near-milestone-eta-9I2joAEu_Ds')).toHaveTextContent(
+      'あと2日以内',
+    );
+    await expect(canvas.getByTestId('near-milestone-eta-uWcSGNdbcb8')).toHaveTextContent(
+      'あと4〜9週間',
+    );
+    await expect(canvas.getByTestId('near-milestone-eta-oCUVQ3S23KA')).toHaveTextContent(
+      'あと3〜5か月',
+    );
     // Past 1億, every 5,000万 (#538).
-    await expect(canvas.getByTestId('crystal-tile-oCUVQ3S23KA')).toHaveTextContent('1.5億');
-    await userEvent.click(canvas.getByTestId('crystal-ball-show-all'));
-    await expect(canvas.getAllByTestId(/^crystal-tile-/)).toHaveLength(12);
+    await expect(canvas.getByTestId('near-milestone-tile-oCUVQ3S23KA')).toHaveTextContent('1.5億');
+    await userEvent.click(canvas.getByTestId('near-milestone-videos-show-all'));
+    await expect(canvas.getAllByTestId(/^near-milestone-tile-/)).toHaveLength(12);
   },
 };
 
@@ -136,7 +144,7 @@ export const Single: Story = {
   args: { rows: [SIX[4]] },
   play: async ({ canvasElement }) => {
     await expect(
-      within(canvasElement).queryByTestId('crystal-ball-show-all'),
+      within(canvasElement).queryByTestId('near-milestone-videos-show-all'),
     ).not.toBeInTheDocument();
   },
 };
@@ -146,8 +154,8 @@ export const Few: Story = {
   args: { rows: SIX.slice(0, 4) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getAllByTestId(/^crystal-tile-/)).toHaveLength(4);
-    await expect(canvas.queryByTestId('crystal-ball-show-all')).not.toBeInTheDocument();
+    await expect(canvas.getAllByTestId(/^near-milestone-tile-/)).toHaveLength(4);
+    await expect(canvas.queryByTestId('near-milestone-videos-show-all')).not.toBeInTheDocument();
   },
 };
 
@@ -155,16 +163,16 @@ export const Few: Story = {
 export const Empty: Story = {
   args: { rows: [] },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByTestId('crystal-ball-empty')).toBeVisible();
+    await expect(within(canvasElement).getByTestId('near-milestone-videos-empty')).toBeVisible();
   },
 };
 
 export const EmptyEnglish: Story = {
   args: { rows: [], labels: en.activity.milestones, locale: 'en' },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByTestId('crystal-ball-empty')).toHaveTextContent(
-      '1M views or more',
-    );
+    await expect(
+      within(canvasElement).getByTestId('near-milestone-videos-empty'),
+    ).toHaveTextContent('1M views or more');
   },
 };
 
@@ -172,8 +180,8 @@ export const EmptyEnglish: Story = {
 export const English: Story = {
   args: { labels: en.activity.milestones, locale: 'en' },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByTestId('crystal-eta-HTDQTpaPB88')).toHaveTextContent(
-      'views in about 1 day',
-    );
+    await expect(
+      within(canvasElement).getByTestId('near-milestone-eta-HTDQTpaPB88'),
+    ).toHaveTextContent('views in about 1 day');
   },
 };

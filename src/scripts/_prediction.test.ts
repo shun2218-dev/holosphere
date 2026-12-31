@@ -30,7 +30,7 @@ function entryFor(payload: ReturnType<typeof buildPredictions>, videoId: string)
 // A perfectly linear climb of +20,000 views/day, ending at 900,000 (→ next milestone 1,000,000).
 const HEALTHY = [800_000, 820_000, 840_000, 860_000, 880_000, 900_000];
 
-describe('buildPredictions (Crystal Ball per-video milestone ETAs)', () => {
+describe('buildPredictions (per-video milestone ETAs)', () => {
   it('returns an empty board for no videos', () => {
     const payload = buildPredictions([]);
     expect(payload.entries).toEqual([]);
