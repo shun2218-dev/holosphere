@@ -43,7 +43,7 @@ test.describe('Talents — activity view', () => {
     await expect(page.getByTestId('talent-view-roster')).not.toHaveAttribute('aria-current');
   });
 
-  test('drills down from the leaderboard to a talent page and back to the directory', async ({
+  test('drills down from the airtime list to a talent page and back to the directory', async ({
     page,
   }) => {
     await page.getByTestId('airtime-by-talent').locator('summary').click();
