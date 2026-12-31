@@ -12,7 +12,7 @@ export interface SongRowProps {
   art: SongArt | null;
   /** How widely it was sung: 「動画53本、33人」 (`songReach`). */
   reach?: string;
-  /** Who posted it first, on two lines at most: a phone cuts one before 「ほか30人」. */
+  /** Who posted it first. Never cut, so 「ほか30人」 always shows; it breaks between names. */
   detail?: string;
   /** Views gained, already formatted, at the right end: 「+64万回」. */
   gain?: string;
@@ -39,7 +39,9 @@ export function SongRow({ song, art, reach, detail, gain }: SongRowProps) {
           <span className="block text-muted text-sm leading-[1.6] tabular-nums">{reach}</span>
         ) : null}
         {detail ? (
-          <span className="line-clamp-2 text-muted text-sm leading-[1.6]">{detail}</span>
+          <span className="block break-keep text-muted text-sm leading-[1.6] [overflow-wrap:anywhere]">
+            {detail}
+          </span>
         ) : null}
       </span>
       {gain ? <span className="shrink-0 text-accent tabular-nums">{gain}</span> : null}

@@ -67,7 +67,7 @@ export const Gain: Story = {
   args: { reach: undefined, gain: '+64万回' },
 };
 
-/** 「歌い継がれた曲」: who posted it first. It takes two lines, so 「ほか30人」 isn't cut off. */
+/** 「歌い継がれた曲」: who posted it first. It breaks between names, and 「ほか30人」 is never cut off. */
 export const Detail: Story = {
   args: { detail: '星街すいせい、白上フブキ、宝鐘マリン ほか30人' },
   globals: PHONE,
