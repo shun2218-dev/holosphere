@@ -14,7 +14,7 @@ const song = (title: string, gain: string) => ({
 });
 
 const meta = {
-  title: 'Music/RisingSongs',
+  title: 'Home/RisingSongs',
   component: RisingSongs,
   parameters: { nextjs: { appDirectory: true } },
   args: {

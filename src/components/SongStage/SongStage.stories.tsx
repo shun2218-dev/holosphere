@@ -32,7 +32,7 @@ const SONGS: SongStageItem[] = [
 ];
 
 const meta = {
-  title: 'Music/SongStage',
+  title: 'Home/SongStage',
   component: SongStage,
   parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
   args: { label: '歌い継がれた曲' },

@@ -86,7 +86,7 @@ These are always shown **in the context of an owner** and never get their own UR
 | Object | Owner | Notes |
 | --- | --- | --- |
 | **Generation / unit** | Branch | A sub-grouping used for ordering and labels, not a destination. |
-| **Milestone** | Talent | The Trophy Case entries; shareable via OG image, not via a page. |
+| **Milestone** | Talent | Shown in 盛り上がった動画 (`TalentMoments`). Sharing one links to that place on the talent's page, with a preview picture of its own; it has no page. |
 | **Anniversary** | Song, Talent | A computed badge on an existing view. |
 | **Collaboration** | Talent × Talent | A *relationship*, not a thing. It is rendered as an edge on a Talent-collection view (the orbit) and as a list on a Talent's single view. Since v1.24.0 (#400, owner decision 2026-12-03) a pair also has one subordinate view, `/talents/[a]/with/[b]`: the list of streams both were in. It is reached from the talent page's collaborators section and, since #430, from the collab view: each count on the map and in its list links to the pair (HPL-pc, HPL-sp). It is a filtered list of Streams under a Talent, not a Collaboration object: no ranking of pairs, no pair index, and only pairs that share streams are linked. Its count, like every collab count, is sessions: one event streamed from several channels is one, and Shorts are counted apart (#426, `UI_SPEC.md` §3.8). |
 
@@ -331,8 +331,8 @@ The OOUI layering, outermost to innermost. Each layer may import only from the l
 ```
 route          src/app/[lang]/…            composition + URL state; no derivation logic
   └─ object views  src/components/…        components named after objects (TalentCard, VideoCard, TalentChip)
-       └─ view models  src/domain/view/…   TalentRef / VideoRef / SongRef — the serializable
-            │                              shape of an object on screen
+       └─ view models  src/domain/view/…   TalentRef / VideoRef / SongRef / LivePerson —
+            │                              the serializable shape of an object on screen
             └─ domain   src/domain/{talent,song,video,branch,tag}/
                  │                         pure derivation, organized per object
                  └─ db   src/db/queries.ts cached reads
@@ -344,6 +344,12 @@ look. A component used on one page may have a specific name. Move it to `ui/` un
 name when a second place needs the same look and behaviour and it holds no domain rule. If a
 redesign changes what it shows, rename it in the same PR: folder, story title, test ids and
 docs. The names of stored data stay.
+
+**Groups in Storybook (#669).** The part of a story's title before the `/` is the page the component
+is on: `Home`, `Music`, `Talents` (the list), `Activity`, `Collab`, `Talent` (one talent's pages),
+`Branches`, `Lives`, `Tags`. `Site` is the frame of every page (header, footer, moving between
+pages, errors), `Shared` is what pages of several groups show, and `UI` is `src/components/ui/`.
+The order of the groups is in `.storybook/preview.tsx`: add a new group there too.
 
 `SongRef` was added with its first caller, the Song collection (§3.2).
 
