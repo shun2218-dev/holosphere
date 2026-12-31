@@ -435,7 +435,7 @@ async function SongHubContent({
         locale={locale}
         labels={sh.videos}
         cardLabels={dict.music.card}
-        anniversaryLabels={dict.music.anniversary}
+        badgeLabels={dict.music.anniversary}
       />
 
       <SongLives lives={songLives.map(toLiveItem)} labels={sh.lives} />

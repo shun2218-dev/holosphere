@@ -252,7 +252,7 @@ const byOldest = (a: MusicVideo, b: MusicVideo): number =>
 
 /**
  * Most viewed first; a tie, and the hidden counts at the end, go oldest first. The
- * same order as the talent page's most viewed songs (`buildOshiTop`).
+ * same order as the talent page's most viewed songs (`buildTopSongs`).
  */
 const byViews = (a: MusicVideo, b: MusicVideo): number => {
   if (a.viewCount === null || b.viewCount === null) {

@@ -16,22 +16,22 @@ import { fillTemplate } from '@/utils/template';
  * Renders nothing when there is nothing to celebrate (empty `badges`), so callers
  * can drop it in unconditionally without guarding.
  */
-export type AnniversaryLabels = Dictionary['music']['anniversary'];
+export type VideoBadgesLabels = Dictionary['music']['anniversary'];
 
-export const DEFAULT_LABELS: AnniversaryLabels = {
+export const DEFAULT_LABELS: VideoBadgesLabels = {
   listAria: 'Milestones',
   anniversary: '{years}-year anniversary',
   viewMilestone: '{value}+ views',
 };
 
-export interface AnniversaryBadgesProps {
+export interface VideoBadgesProps {
   badges: readonly AnniversaryBadge[];
   locale?: Locale;
-  labels?: AnniversaryLabels;
+  labels?: VideoBadgesLabels;
   className?: string;
 }
 
-function badgeText(badge: AnniversaryBadge, locale: Locale, labels: AnniversaryLabels): string {
+function badgeText(badge: AnniversaryBadge, locale: Locale, labels: VideoBadgesLabels): string {
   if (badge.kind === 'anniversary') {
     return fillTemplate(labels.anniversary, { years: badge.years });
   }
@@ -45,19 +45,19 @@ const BADGE_STYLE: Record<AnniversaryBadge['kind'], { icon: IconName; tone: Badg
 };
 
 /** Marks on a video's card. Most videos have none, so without any it shows nothing (#529). */
-export function AnniversaryBadges({
+export function VideoBadges({
   badges,
   locale = 'en',
   labels = DEFAULT_LABELS,
   className,
-}: AnniversaryBadgesProps) {
+}: VideoBadgesProps) {
   if (badges.length === 0) return null;
 
   return (
     <ul
       aria-label={labels.listAria}
       className={cn('flex flex-wrap items-center gap-1.5', className)}
-      data-testid="anniversary-badges"
+      data-testid="video-badges"
     >
       {badges.map((badge) => {
         const style = BADGE_STYLE[badge.kind];
@@ -65,7 +65,7 @@ export function AnniversaryBadges({
           badge.kind === 'anniversary' ? `anniversary-${badge.years}` : `views-${badge.threshold}`;
         return (
           <li key={key}>
-            <Badge tone={style.tone} data-testid={`anniversary-${badge.kind}`}>
+            <Badge tone={style.tone} data-testid={`video-badge-${badge.kind}`}>
               <Icon name={style.icon} />
               {badgeText(badge, locale, labels)}
             </Badge>

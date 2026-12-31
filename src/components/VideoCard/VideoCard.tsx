@@ -1,12 +1,8 @@
 import Link from 'next/link';
-
-import {
-  AnniversaryBadges,
-  type AnniversaryLabels,
-} from '@/components/AnniversaryBadges/AnniversaryBadges';
 import { Icon } from '@/components/ui/Icon';
 import { VisuallyHidden } from '@/components/ui/VisuallyHidden';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
+import { VideoBadges, type VideoBadgesLabels } from '@/components/VideoBadges/VideoBadges';
 import { JAPAN_TIME_ZONE } from '@/domain/japan-year';
 import type { AnniversaryBadge } from '@/domain/song/song-anniversary';
 import { songHubHref } from '@/domain/song/song-url';
@@ -77,7 +73,7 @@ export interface VideoCardProps {
   /** Locale-resolved strings. Defaults to English so the component stands alone. */
   labels?: VideoCardLabels;
   /** Anniversary/milestone badge strings (issue #175). */
-  anniversaryLabels?: AnniversaryLabels;
+  badgeLabels?: VideoBadgesLabels;
   /** Preload the thumbnail (first grid row only). */
   priority?: boolean;
   className?: string;
@@ -146,7 +142,7 @@ export function VideoCard({
   video,
   locale = 'en',
   labels = DEFAULT_LABELS,
-  anniversaryLabels,
+  badgeLabels,
   priority = false,
   className,
 }: VideoCardProps) {
@@ -225,7 +221,7 @@ export function VideoCard({
         </p>
 
         {video.badges && video.badges.length > 0 && (
-          <AnniversaryBadges badges={video.badges} locale={locale} labels={anniversaryLabels} />
+          <VideoBadges badges={video.badges} locale={locale} labels={badgeLabels} />
         )}
       </div>
     </article>

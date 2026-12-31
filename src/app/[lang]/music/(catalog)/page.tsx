@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 
 import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { MusicFacetBar } from '@/components/MusicFacetBar/MusicFacetBar';
-import { MusicGrid, type MusicGridShortcut } from '@/components/MusicGrid/MusicGrid';
 import { MusicPagination } from '@/components/MusicPagination/MusicPagination';
 import { MusicSearchForm } from '@/components/MusicSearchForm/MusicSearchForm';
 import { PageSuspense } from '@/components/PageLoading/PageSuspense';
@@ -18,6 +17,7 @@ import {
   LIST_SEARCH,
 } from '@/components/ui/list-page';
 import type { VideoCardData } from '@/components/VideoCard/VideoCard';
+import { VideoGrid, type VideoGridShortcut } from '@/components/VideoGrid/VideoGrid';
 import { ROSTER_ORDER } from '@/data/roster-order';
 import { videoOwnerIds } from '@/data/shared-channel';
 import { getMusicCatalog, getMusicRankings, getTalents } from '@/db/queries';
@@ -264,7 +264,7 @@ async function MusicCatalog({ locale, dict, searchParams }: CatalogProps) {
 
   // Encouraging empty-state shortcuts: only the moves that would actually widen
   // this view (drop filters / include the default-hidden slices / clear search).
-  const emptyShortcuts: MusicGridShortcut[] = [];
+  const emptyShortcuts: VideoGridShortcut[] = [];
   if (totalCount === 0) {
     emptyShortcuts.push({ label: dict.music.grid.resetAll, href: musicCatalogHref(locale) });
     if ((filter.shorts ?? 'exclude') === 'exclude') {
@@ -422,12 +422,12 @@ async function MusicCatalog({ locale, dict, searchParams }: CatalogProps) {
           />
         ) : null}
         <div className={cn(counted ? LIST_AFTER_COUNT : 'mt-5', 'flex flex-col gap-5')}>
-          <MusicGrid
+          <VideoGrid
             videos={cards}
             locale={locale}
             labels={dict.music.grid}
             cardLabels={dict.music.card}
-            anniversaryLabels={dict.music.anniversary}
+            badgeLabels={dict.music.anniversary}
             emptyShortcuts={emptyShortcuts}
           />
           <MusicPagination

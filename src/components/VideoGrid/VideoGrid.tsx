@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-import type { AnniversaryLabels } from '@/components/AnniversaryBadges/AnniversaryBadges';
+import type { VideoBadgesLabels } from '@/components/VideoBadges/VideoBadges';
 import {
   VideoCard,
   type VideoCardData,
@@ -18,36 +18,36 @@ import { cn } from '@/utils/cn';
  * short invitation plus shortcut chips (prebuilt by the page — e.g. "include
  * Shorts", "show the whole catalog") that widen the view with one tap.
  *
- * The first {@link MusicGridProps.preloadCount} thumbnails are marked for
+ * The first {@link VideoGridProps.preloadCount} thumbnails are marked for
  * preload (they are the likely LCP candidates above the fold); everything below
  * lazy-loads.
  */
-export type MusicGridLabels = Dictionary['music']['grid'];
+export type VideoGridLabels = Dictionary['music']['grid'];
 
 /** One empty-state shortcut chip, href prebuilt by the page via `musicCatalogHref`. */
-export interface MusicGridShortcut {
+export interface VideoGridShortcut {
   label: string;
   href: string;
 }
 
-export interface MusicGridProps {
+export interface VideoGridProps {
   videos: VideoCardData[];
   /** Active locale — forwarded to each card for hrefs + `Intl` formatting. */
   locale?: Locale;
   /** Locale-resolved strings. Defaults to English so the component stands alone. */
-  labels?: MusicGridLabels;
+  labels?: VideoGridLabels;
   /** Card strings, forwarded to every `VideoCard`. */
   cardLabels?: VideoCardLabels;
   /** Anniversary/milestone badge strings, forwarded to every `VideoCard` (issue #175). */
-  anniversaryLabels?: AnniversaryLabels;
+  badgeLabels?: VideoBadgesLabels;
   /** Shortcut chips shown in the empty state. */
-  emptyShortcuts?: MusicGridShortcut[];
+  emptyShortcuts?: VideoGridShortcut[];
   /** How many leading thumbnails get preload/eager loading. */
   preloadCount?: number;
   className?: string;
 }
 
-export const DEFAULT_LABELS: MusicGridLabels = {
+export const DEFAULT_LABELS: VideoGridLabels = {
   emptyTitle: 'No videos match these filters.',
   emptyBody: 'Try one of these:',
   resetAll: 'Show the whole catalog',
@@ -59,19 +59,19 @@ export const DEFAULT_LABELS: MusicGridLabels = {
 /** Above-the-fold thumbnail budget: the first row on every breakpoint (1 or 3 columns). */
 const DEFAULT_PRELOAD_COUNT = 3;
 
-export function MusicGrid({
+export function VideoGrid({
   videos,
   locale = 'en',
   labels = DEFAULT_LABELS,
   cardLabels,
-  anniversaryLabels,
+  badgeLabels,
   emptyShortcuts = [],
   preloadCount = DEFAULT_PRELOAD_COUNT,
   className,
-}: MusicGridProps) {
+}: VideoGridProps) {
   if (videos.length === 0) {
     return (
-      <div className={cn('py-10', className)} data-testid="music-grid-empty">
+      <div className={cn('py-10', className)} data-testid="video-grid-empty">
         <p className="font-light text-2xl">{labels.emptyTitle}</p>
         {emptyShortcuts.length > 0 && (
           <>
@@ -82,7 +82,7 @@ export function MusicGrid({
                   <Link
                     href={shortcut.href}
                     className="inline-flex min-h-11 items-center bg-inset px-4 text-sm transition-colors hover:bg-line focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none"
-                    data-testid="music-grid-shortcut"
+                    data-testid="video-grid-shortcut"
                   >
                     {shortcut.label}
                   </Link>
@@ -98,7 +98,7 @@ export function MusicGrid({
   return (
     <ul
       className={cn('grid gap-5 md:grid-cols-3 md:gap-x-5 md:gap-y-8', className)}
-      data-testid="music-grid"
+      data-testid="video-grid"
     >
       {videos.map((video, index) => (
         <li key={video.id} className="flex">
@@ -106,7 +106,7 @@ export function MusicGrid({
             video={video}
             locale={locale}
             labels={cardLabels}
-            anniversaryLabels={anniversaryLabels}
+            badgeLabels={badgeLabels}
             priority={index < preloadCount}
             className="w-full"
           />

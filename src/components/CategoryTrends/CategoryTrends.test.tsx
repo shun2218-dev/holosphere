@@ -8,16 +8,16 @@ import {
   CATEGORY_COLORS,
   CATEGORY_GROUP_COLORS,
   type CategoryTrendBucket,
-  type CategoryTrends,
   GROUP_OUTLINE,
   GROUP_SEPARATOR,
   groupCategoryTrends,
+  type CategoryTrends as Trends,
 } from '@/domain/tag/category-trends';
 import type { Stream } from '@/domain/types';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
-import { GameCategoryTrends } from './GameCategoryTrends';
+import { CategoryTrends } from './CategoryTrends';
 
 const make = (id: string, startedAt: string, tags: string[], durationMin = 60): Stream => ({
   id,
@@ -58,16 +58,16 @@ const JA = { locale: 'ja', labels: ja.categoryTrends.chart } as const;
 const EN = { locale: 'en', labels: en.categoryTrends.chart } as const;
 
 const showGroups = (input = streams, language: typeof JA | typeof EN = JA) =>
-  render(<GameCategoryTrends grouped trendsByGranularity={groupsOf(input)} {...language} />);
+  render(<CategoryTrends grouped trendsByGranularity={groupsOf(input)} {...language} />);
 
 const legend = () =>
   within(screen.getByTestId('trends-legend'))
     .getAllByRole('listitem')
     .map((item) => item.textContent);
 
-describe('<GameCategoryTrends />, with all ten categories', () => {
+describe('<CategoryTrends />, with all ten categories', () => {
   it('keeps its own colours, without the groups’ outline or separators', () => {
-    render(<GameCategoryTrends trendsByGranularity={trendsOf(streams)} {...JA} />);
+    render(<CategoryTrends trendsByGranularity={trendsOf(streams)} {...JA} />);
     for (const category of ['game', 'singing_stream', 'cover', 'chatting', 'asmr'] as const) {
       const band = screen.getByTestId(`trends-band-${category}`);
       expect(band).toHaveAttribute('fill', CATEGORY_COLORS[category]);
@@ -80,7 +80,7 @@ describe('<GameCategoryTrends />, with all ten categories', () => {
   });
 
   it('is in English too', () => {
-    render(<GameCategoryTrends trendsByGranularity={trendsOf(streams)} {...EN} />);
+    render(<CategoryTrends trendsByGranularity={trendsOf(streams)} {...EN} />);
     expect(legend()).toEqual(['Shorts', 'ASMR', 'Chatting', 'Cover', 'Singing', 'Game']);
     expect(screen.getByRole('img')).toHaveAccessibleName(
       'Streams by category from January 2024 to March 2024. Time period: Month. Highest: March 2024, with 3 streams.',
@@ -88,7 +88,7 @@ describe('<GameCategoryTrends />, with all ten categories', () => {
   });
 });
 
-describe('<GameCategoryTrends />, in groups', () => {
+describe('<CategoryTrends />, in groups', () => {
   it('uses the approved colours, with the legend and table in the order of the bands', () => {
     showGroups();
     const order = ['game', 'chatting', 'singing_stream', 'shorts', 'rest'] as const;
@@ -183,7 +183,7 @@ describe('the numbers beside the chart', () => {
       counts: { game: value },
       minutes: { game: value * 60 },
     });
-    const trends: CategoryTrends<'game'> = {
+    const trends: Trends<'game'> = {
       granularity: 'year',
       categories: ['game'],
       buckets: [year(1, '2024-01-01T00:00:00.000Z'), year(max, '2025-01-01T00:00:00.000Z')],
@@ -191,7 +191,7 @@ describe('the numbers beside the chart', () => {
       maxTotalMinutes: max * 60,
     };
     return render(
-      <GameCategoryTrends
+      <CategoryTrends
         grouped
         initialGranularity="year"
         trendsByGranularity={{ week: trends, month: trends, year: trends }}
@@ -259,7 +259,7 @@ describe('streams of unknown length', () => {
   ] as const)('never show as 0 in the table, in %s', (_name, grouped, language, unknown) => {
     const input = months(0, 0, 0);
     render(
-      <GameCategoryTrends
+      <CategoryTrends
         grouped={grouped}
         trendsByGranularity={grouped ? groupsOf(input) : trendsOf(input)}
         {...language}
@@ -276,7 +276,7 @@ describe('streams of unknown length', () => {
     const user = userEvent.setup();
     const input = months(60, 0, 120);
     render(
-      <GameCategoryTrends
+      <CategoryTrends
         grouped={grouped}
         trendsByGranularity={grouped ? groupsOf(input) : trendsOf(input)}
         {...JA}
@@ -366,7 +366,7 @@ describe('streams of unknown length', () => {
     const trends = groupsOf(months(60, 0, 120));
     const none = { game: 0, chatting: 0, singing_stream: 0, shorts: 0, rest: 0 };
     trends.month.buckets[1] = { ...trends.month.buckets[1], total: 0, counts: none };
-    render(<GameCategoryTrends grouped trendsByGranularity={trends} {...JA} />);
+    render(<CategoryTrends grouped trendsByGranularity={trends} {...JA} />);
     await user.click(screen.getByTestId('trends-metric-minutes'));
     const slider = screen.getByRole('slider');
     fireEvent.change(slider, { target: { value: '1' } });
@@ -661,7 +661,7 @@ describe('one point’s numbers', () => {
     const chart = overlay();
     point(chart, 'pointerdown', type, 100, { buttons: 1 });
     rerender(
-      <GameCategoryTrends
+      <CategoryTrends
         grouped
         trendsByGranularity={groupsOf([...streams, make('n', '2024-04-01T00:00:00Z', ['game'])])}
         {...JA}
@@ -921,7 +921,7 @@ describe('one point’s numbers', () => {
     const unknown = groupsOf(streams.map((stream) => ({ ...stream, durationMin: 0 })));
     const known = groupsOf(streams);
     const chartOf = (trends: typeof known) => (
-      <GameCategoryTrends grouped trendsByGranularity={trends} {...JA} />
+      <CategoryTrends grouped trendsByGranularity={trends} {...JA} />
     );
     const { rerender } = render(chartOf(unknown));
     const metric = (name: string) => fireEvent.click(screen.getByTestId(`trends-metric-${name}`));
@@ -945,7 +945,7 @@ describe('one point’s numbers', () => {
     // Next.js hides a page this way after leaving it, and keeps its state.
     const page = (mode: 'visible' | 'hidden') => (
       <Activity mode={mode}>
-        <GameCategoryTrends grouped trendsByGranularity={groups} {...JA} />
+        <CategoryTrends grouped trendsByGranularity={groups} {...JA} />
       </Activity>
     );
     const groups = groupsOf(streams);

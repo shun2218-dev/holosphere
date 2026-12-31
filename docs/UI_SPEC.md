@@ -619,7 +619,7 @@ These show nothing, on purpose:
 | `LiveCalendar`, a month on a PC | The dimmed month shows it. The words are there on a phone and for screen readers |
 | `TalentUnitMates` | Only for new talents, so nothing is missing |
 | `SongStage` | It has no heading, and 「新しい歌」 on the same page says that there are none |
-| `AnniversaryBadges` | Marks that most videos don't have |
+| `VideoBadges` | Marks that most videos don't have |
 | `TalentToc`, `MusicPagination` | Links to nowhere |
 | `MusicFacetBar` | Nothing to choose from, and the list below says that it is empty |
 | `Backdrop`, the picture in `SongHero` | Decoration |
@@ -814,7 +814,7 @@ snapshot works too. Only this list changes: those tags keep their pages.
 - **If no tag is left,** the empty message only says that no tag meets the conditions. It
   fits both missing numbers and a list where every tag was a name.
 
-**The chart on `/tags`** (`GameCategoryTrends`, `grouped`) puts the ten categories in
+**The chart on `/tags`** (`CategoryTrends`, `grouped`) puts the ten categories in
 five groups when the page renders (`groupCategoryTrends`). The stored snapshot and the
 totals don't change. From bottom to top: game `#8FE3FF`, chatting `#4FA3D9`, singing
 `#C9B6FF`, Shorts `#6E6BD6`, and everything else `#3A4766`. The legend, the details and

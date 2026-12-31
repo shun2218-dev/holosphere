@@ -58,7 +58,7 @@ const meta = {
     locale: 'ja',
     labels: ja.music.songHub.videos,
     cardLabels: ja.music.card,
-    anniversaryLabels: ja.music.anniversary,
+    badgeLabels: ja.music.anniversary,
   },
 } satisfies Meta<typeof SongVideos>;
 
