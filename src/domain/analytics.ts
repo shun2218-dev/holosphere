@@ -257,11 +257,11 @@ export interface ComebackPayload {
 }
 
 // --------------------------------------------------------------------------
-// predictions (#124) — "Crystal Ball" per-video ETA to the next milestone
+// predictions (#124) — per-video ETA to the next milestone
 // --------------------------------------------------------------------------
 
 /**
- * One "Crystal Ball" countdown (mirrors `_prediction.PredictionEntry`). A linear trend fit over the
+ * One countdown to a milestone (mirrors `_prediction.PredictionEntry`). A linear trend fit over the
  * video's recent history, extrapolated to its next round-number view milestone. The ETA is an
  * **honest range** (`etaDaysSoonest`–`etaDaysLatest`, the two confidence-band edges), never a single
  * exact day — the v1.10.0 truthful-data guardrail. Plateaued / declining / too-distant videos are

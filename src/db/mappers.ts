@@ -366,7 +366,7 @@ export function toComebacks(row: AnalyticsSnapshotRow | null | undefined): Comeb
 }
 
 /**
- * Serializable "Crystal Ball" view (#124) — the curated top-N ETA countdowns the dedicated cached
+ * Serializable view of the videos near a milestone (#124) — the curated top-N ETA countdowns the dedicated cached
  * read (`getPredictions`) returns and the board renders. `computedAt` carries the "estimated as of"
  * provenance. An absent or shape-mismatched row maps to an empty board so the component shows its
  * encouraging empty state rather than crashing.
@@ -376,7 +376,7 @@ export interface PredictionsView {
   computedAt: string | null;
 }
 
-/** An empty Crystal Ball board (no snapshot yet, or a malformed payload). */
+/** No videos near a milestone (no snapshot yet, or a malformed payload). */
 const EMPTY_PREDICTIONS: PredictionsView = { entries: [], computedAt: null };
 
 /**

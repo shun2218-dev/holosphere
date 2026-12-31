@@ -256,6 +256,9 @@
         "moreTalents": "ほか{count}人",
         "clear": "絞り込みを外す",
         "more": "残りの{count}本を見る",
+        "wide": "動画",
+        "tall": "Shorts",
+        "count": "{count}本",
         "empty": "この条件に合う動画はありません。"
       },
       "lives": {
@@ -428,6 +431,7 @@
       "noteJoin": "・",
       "channel": "YouTubeチャンネル",
       "channelShort": "YouTube",
+      "xSub": "サブ",
       "newTab": "（新しいタブで開きます）",
       "celebration": {
         "line": "次の記念日　{what}、{date}（{when}）",

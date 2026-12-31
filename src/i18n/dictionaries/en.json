@@ -256,6 +256,9 @@
         "moreTalents": "and {count} more",
         "clear": "Clear filters",
         "more": "Show {count} more",
+        "wide": "Videos",
+        "tall": "Shorts",
+        "count": "{count}",
         "empty": "No videos match these filters."
       },
       "lives": {
@@ -428,6 +431,7 @@
       "noteJoin": " · ",
       "channel": "YouTube channel",
       "channelShort": "YouTube",
+      "xSub": "Sub",
       "newTab": " (opens in a new tab)",
       "celebration": {
         "line": "Next celebration: {what}, {date} in Japan ({when})",

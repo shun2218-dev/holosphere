@@ -5,14 +5,14 @@ import { videoRef } from '@/domain/view/refs';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
-import { CrystalBall, type CrystalBallRow, formatEta } from './CrystalBall';
+import { formatEta, type NearMilestoneVideo, NearMilestoneVideos } from './NearMilestoneVideos';
 
 const row = (
   id: string,
   targetMilestone: number,
   soonest: number,
   latest: number,
-): CrystalBallRow => ({
+): NearMilestoneVideo => ({
   video: videoRef(id, `video ${id}`),
   talent: { id: 'pekora', name: '兎田ぺこら', color: '#88D2FF', href: '/ja/talents/pekora' },
   targetMilestone,
@@ -53,27 +53,27 @@ describe('formatEta', () => {
   });
 });
 
-describe('<CrystalBall />', () => {
+describe('<NearMilestoneVideos />', () => {
   const rows = Array.from({ length: 12 }, (_, index) => row(`v${index}`, 1_000_000, 0.5, 1));
 
   it('shows six, then all, with the milestone and the estimate', () => {
-    render(<CrystalBall rows={rows} labels={ja.activity.milestones} locale="ja" />);
-    expect(screen.getAllByTestId(/^crystal-tile-/)).toHaveLength(6);
-    expect(screen.getByTestId('crystal-tile-v0')).toHaveTextContent('100万回まで あと約1日');
-    fireEvent.click(screen.getByTestId('crystal-ball-show-all'));
-    expect(screen.getAllByTestId(/^crystal-tile-/)).toHaveLength(12);
+    render(<NearMilestoneVideos rows={rows} labels={ja.activity.milestones} locale="ja" />);
+    expect(screen.getAllByTestId(/^near-milestone-tile-/)).toHaveLength(6);
+    expect(screen.getByTestId('near-milestone-tile-v0')).toHaveTextContent('100万回まで あと約1日');
+    fireEvent.click(screen.getByTestId('near-milestone-videos-show-all'));
+    expect(screen.getAllByTestId(/^near-milestone-tile-/)).toHaveLength(12);
   });
 
   it('draws no progress rings', () => {
     const { container } = render(
-      <CrystalBall rows={rows.slice(0, 1)} labels={ja.activity.milestones} locale="ja" />,
+      <NearMilestoneVideos rows={rows.slice(0, 1)} labels={ja.activity.milestones} locale="ja" />,
     );
     expect(container.querySelector('circle')).toBeNull();
   });
 
   it('says so when there is nothing', () => {
-    render(<CrystalBall rows={[]} labels={ja.activity.milestones} locale="ja" />);
-    expect(screen.getByTestId('crystal-ball-empty')).toHaveTextContent(
+    render(<NearMilestoneVideos rows={[]} labels={ja.activity.milestones} locale="ja" />);
+    expect(screen.getByTestId('near-milestone-videos-empty')).toHaveTextContent(
       ja.activity.milestones.empty,
     );
   });

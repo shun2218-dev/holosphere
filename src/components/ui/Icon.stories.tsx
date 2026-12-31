@@ -92,6 +92,7 @@ export const AllIcons: Story = {
         <h2 className="border-line border-b pb-2 text-lg">ここにないもの</h2>
         <ul className="mt-4 flex list-disc flex-col gap-1.5 pl-5 text-muted">
           <li>ロゴ: UI/Logo</li>
+          <li>YouTube と X のロゴ: UI/BrandLogo（公式の形と色のまま）</li>
           <li>メニューのボタンの3本線と、メニューの×: Site/SiteNav（線が1本ずつ動く）</li>
           <li>読み込み中の輪: Site/LinkPendingRing（CSS の動き）</li>
           <li>図とグラフの線や形: それぞれの部品</li>

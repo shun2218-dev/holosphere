@@ -50,23 +50,72 @@ export interface SongVideosProps {
   anniversaryLabels?: AnniversaryLabels;
 }
 
-/** Two rows of seven (three of five below `lg`), and two on phones, before the rest is asked for. */
-const FIRST_WIDE = 14;
+export type VideoShape = 'wide' | 'tall';
+
+/** One heading's videos, as the page lists them. */
+export interface SongVideoGroup<T> {
+  shape: VideoShape;
+  /** With those behind "show the rest". */
+  total: number;
+  /** On screen now. */
+  shown: readonly T[];
+  /** On a phone, only this many of `shown`. */
+  onPhone: number;
+}
 
 /**
- * The videos on screen before "show the rest": all of them once `allHref` is null.
- * The song page's structured data lists the same ones.
+ * How many videos are on screen before "show the rest", on wide screens and on phones:
+ * two rows of each shape, but one row of Shorts when they come after the wide videos.
  */
-export function shownSongVideos<T>(videos: readonly T[], allHref: string | null): readonly T[] {
-  return allHref ? videos.slice(0, FIRST_WIDE) : videos;
+const FIRST = {
+  wide: { pc: 8, phone: 4 },
+  tall: { pc: 14, phone: 6 },
+  tallAfterWide: { pc: 7, phone: 3 },
+} as const;
+
+/**
+ * Wide videos and Shorts apart, so each is in its own shape (#671): the wide ones first,
+ * each in the order of `videos`. A shape the song has none of is left out.
+ */
+export function groupSongVideos<T extends { vertical: boolean }>(
+  videos: readonly T[],
+  allHref: string | null,
+): SongVideoGroup<T>[] {
+  const wide = videos.filter(({ vertical }) => !vertical);
+  const tall = videos.filter(({ vertical }) => vertical);
+  const group = (shape: VideoShape, all: readonly T[], first: { pc: number; phone: number }) => ({
+    shape,
+    total: all.length,
+    shown: allHref ? all.slice(0, first.pc) : all,
+    onPhone: allHref ? Math.min(all.length, first.phone) : all.length,
+  });
+  return [
+    group('wide', wide, FIRST.wide),
+    group('tall', tall, wide.length > 0 ? FIRST.tallAfterWide : FIRST.tall),
+  ].filter(({ total }) => total > 0);
 }
-const FIRST_PHONE = 6;
+
+/**
+ * The videos on screen before "show the rest", in the order of the screen: all of them
+ * once `allHref` is null. The song page's structured data lists the same ones.
+ */
+export function shownSongVideos<T extends { vertical: boolean }>(
+  videos: readonly T[],
+  allHref: string | null,
+): readonly T[] {
+  return groupSongVideos(videos, allHref).flatMap(({ shown }) => shown);
+}
+
+const GRID: Record<VideoShape, string> = {
+  wide: 'grid-cols-2 md:grid-cols-4 md:gap-x-4',
+  tall: 'grid-cols-3 md:grid-cols-5 md:gap-x-3 lg:grid-cols-7',
+};
 
 const LINK =
   'inline-flex min-h-11 items-center underline decoration-white/40 underline-offset-4 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus';
 
 /**
- * Every video of one song. No rank numbers in either order, and every video
+ * Every video of one song, wide videos and Shorts apart. No rank numbers in either order, and every video
  * looks the same: the views order is one way to look, not a ranking.
  *
  * Filters and "show the rest" are plain links, so the URL holds the state. They
@@ -88,7 +137,11 @@ export function SongVideos({
   const number = new Intl.NumberFormat(locale);
   const rest = (shown: number) =>
     fillTemplate(labels.more, { count: number.format(videos.length - shown) });
-  const shown = shownSongVideos(videos, allHref);
+  const groups = groupSongVideos(videos, allHref);
+  const sum = (count: (group: SongVideoGroup<SongVideoItem>) => number) =>
+    groups.reduce((total, group) => total + count(group), 0);
+  const onPc = sum(({ shown }) => shown.length);
+  const onPhone = sum((group) => group.onPhone);
 
   return (
     <section
@@ -101,7 +154,8 @@ export function SongVideos({
           <h2 id="song-videos" className="font-light text-2xl tracking-[-0.02em]">
             {sort === 'views' ? labels.headingViews : labels.headingChrono}
           </h2>
-          {videos.length > 1 ? (
+          {/* The order is within each shape, so one of each has nothing to sort. */}
+          {groups.some(({ total }) => total > 1) ? (
             <Link
               href={sortHref}
               scroll={false}
@@ -141,60 +195,70 @@ export function SongVideos({
       {videos.length === 0 ? (
         <p data-testid="song-videos-empty">{labels.empty}</p>
       ) : (
-        <ol className="grid list-none grid-cols-3 gap-x-2.5 gap-y-5 md:grid-cols-5 md:gap-x-3 md:gap-y-7 lg:grid-cols-7">
-          {shown.map((video, index) => (
-            <li
-              key={video.id}
-              className={cn('min-w-0', allHref && index >= FIRST_PHONE && 'hidden md:block')}
-              data-testid={`song-video-${video.id}`}
-            >
-              <a
-                href={`https://www.youtube.com/watch?v=${video.id}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"
-              >
-                {video.vertical ? (
-                  <VideoArt videoId={video.id} shape="tall" />
-                ) : (
-                  <LandscapeArt videoId={video.id} />
-                )}
-                {/* Text, not alt: the link keeps its name when the picture is missing. */}
-                <span className="sr-only">{video.title}</span>
-              </a>
-              <Talents talents={video.talents} locale={locale} labels={labels} />
-              <div className="text-[13px] text-muted leading-normal tabular-nums">
-                <span className="block">{cardLabels[video.kind]}</span>
-                <span className="block">{formatMusicDate(video.startedAt, locale)}</span>
-                <MusicStat
-                  label={cardLabels.views}
-                  value={video.viewCount}
-                  hiddenLabel={cardLabels.statHidden}
-                  locale={locale}
-                  testId={`song-video-views-${video.id}`}
-                />
-              </div>
-              {video.badges && video.badges.length > 0 ? (
-                <AnniversaryBadges
-                  badges={video.badges}
-                  locale={locale}
-                  labels={anniversaryLabels}
-                />
+        <div className="flex flex-col gap-8 md:gap-11">
+          {groups.map(({ shape, total, shown, onPhone }) => (
+            <div key={shape} data-testid={`song-videos-${shape}`}>
+              {groups.length > 1 ? (
+                <h3 className="mb-3.5 text-xl">
+                  {labels[shape]}{' '}
+                  <span className="ml-1.5 text-muted text-sm">
+                    {fillTemplate(labels.count, { count: number.format(total) })}
+                  </span>
+                </h3>
               ) : null}
-            </li>
+              <ol className={cn('grid list-none gap-x-2.5 gap-y-5 md:gap-y-7', GRID[shape])}>
+                {shown.map((video, index) => (
+                  <li
+                    key={video.id}
+                    className={cn('min-w-0', index >= onPhone && 'hidden md:block')}
+                    data-testid={`song-video-${video.id}`}
+                  >
+                    <a
+                      href={`https://www.youtube.com/watch?v=${video.id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"
+                    >
+                      <VideoArt videoId={video.id} shape={shape} />
+                      {/* Text, not alt: the link keeps its name when the picture is missing. */}
+                      <span className="sr-only">{video.title}</span>
+                    </a>
+                    <Talents talents={video.talents} locale={locale} labels={labels} />
+                    <div className="text-[13px] text-muted leading-normal tabular-nums">
+                      <span className="block">{cardLabels[video.kind]}</span>
+                      <span className="block">{formatMusicDate(video.startedAt, locale)}</span>
+                      <MusicStat
+                        label={cardLabels.views}
+                        value={video.viewCount}
+                        hiddenLabel={cardLabels.statHidden}
+                        locale={locale}
+                        testId={`song-video-views-${video.id}`}
+                      />
+                    </div>
+                    {video.badges && video.badges.length > 0 ? (
+                      <AnniversaryBadges
+                        badges={video.badges}
+                        locale={locale}
+                        labels={anniversaryLabels}
+                      />
+                    ) : null}
+                  </li>
+                ))}
+              </ol>
+            </div>
           ))}
-        </ol>
+        </div>
       )}
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        {allHref && videos.length > FIRST_PHONE ? (
+        {allHref && videos.length > onPhone ? (
           <>
             <MoreLink href={allHref} className="md:hidden" testId="song-more-phone">
-              {rest(FIRST_PHONE)}
+              {rest(onPhone)}
             </MoreLink>
-            {videos.length > FIRST_WIDE ? (
+            {videos.length > onPc ? (
               <MoreLink href={allHref} className="max-md:hidden" testId="song-more">
-                {rest(FIRST_WIDE)}
+                {rest(onPc)}
               </MoreLink>
             ) : null}
           </>
@@ -260,20 +324,6 @@ function Talents({
         </details>
       ) : null}
     </div>
-  );
-}
-
-/** The whole landscape picture, in the same 9:16 box as the vertical ones. */
-function LandscapeArt({ videoId }: { videoId: string }) {
-  return (
-    <span className="relative flex aspect-[9/16] items-center overflow-hidden rounded-lg bg-page">
-      <span aria-hidden="true" className="absolute -inset-4 opacity-60 blur-md saturate-200">
-        <VideoArt videoId={videoId} shape="fill" />
-      </span>
-      <span className="relative block w-full">
-        <VideoArt videoId={videoId} shape="wide" />
-      </span>
-    </span>
   );
 }
 
