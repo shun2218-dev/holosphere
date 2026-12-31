@@ -16,12 +16,15 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 - **A talent's page** links to their X account, and to their second one if they have it. The YouTube
   button has YouTube's icon (#670).
 
-## [1.39.1] - 2026-12-31
-
 ### Changed
 
 - **A song's page** shows its wide videos and its Shorts under two headings, each in its own shape. A
   wide video no longer sits in a vertical box (#671).
+
+## [1.39.1] - 2026-12-31
+
+### Changed
+
 - **CI** runs its test jobs at the same time, and skips them when the same files have already passed,
   as after a merge or when a release goes back into `develop` (#672).
 
