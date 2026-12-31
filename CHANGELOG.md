@@ -21,8 +21,8 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 ### Fixed
 
 - Every song's page, talent's music page and branch page was saved in Vercel's cache together with
-  the whole music catalog, about 950 KB each. They now keep only their own videos, about 50 KB. The
-  pages look the same (#697).
+  the whole music catalog, about 950 KB each. They now keep only what they show, some 20 to 50 KB in
+  a local build. The pages look the same (#697).
 
 ## [1.40.0] - 2026-12-31
 
