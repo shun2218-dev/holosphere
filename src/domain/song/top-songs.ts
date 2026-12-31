@@ -1,5 +1,5 @@
 /**
- * "Oshi's top songs" builder (epic #153, issue #154) — the ONE place in the
+ * A talent's top songs (epic #153, issue #154) — the ONE place in the
  * music pages where rank numbers are allowed (hard gate G2): a talent's most
  * viewed music videos, measured only against their own catalog. Nothing here
  * ever sees another talent's numbers.
@@ -12,13 +12,13 @@
 
 import type { MusicVideo } from '../video/music';
 
-export interface OshiSongRow {
+export interface TopSongRow {
   video: MusicVideo;
   /** 1-based rank among the talent's own videos; null when views are hidden. */
   rank: number | null;
 }
 
-export const OSHI_TOP_SIZE = 5;
+export const TOP_SONGS_SIZE = 5;
 
 const chronoCompare = (a: MusicVideo, b: MusicVideo): number =>
   a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id);
@@ -28,10 +28,10 @@ const chronoCompare = (a: MusicVideo, b: MusicVideo): number =>
  * view count, descending. Ties break chronologically (earlier first), keeping
  * the order deterministic. Returns at most `n` rows.
  */
-export function buildOshiTop(
+export function buildTopSongs(
   videos: readonly MusicVideo[],
-  n: number = OSHI_TOP_SIZE,
-): OshiSongRow[] {
+  n: number = TOP_SONGS_SIZE,
+): TopSongRow[] {
   if (n <= 0) return [];
 
   const known = videos
@@ -39,7 +39,7 @@ export function buildOshiTop(
     .sort((a, b) => (b.viewCount as number) - (a.viewCount as number) || chronoCompare(a, b));
   const hidden = videos.filter((video) => video.viewCount === null).sort(chronoCompare);
 
-  const rows: OshiSongRow[] = known.slice(0, n).map((video, index) => ({
+  const rows: TopSongRow[] = known.slice(0, n).map((video, index) => ({
     video,
     rank: index + 1,
   }));

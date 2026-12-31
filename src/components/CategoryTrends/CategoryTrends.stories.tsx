@@ -7,7 +7,7 @@ import type { Stream } from '@/domain/types';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
-import { GameCategoryTrends } from './GameCategoryTrends';
+import { CategoryTrends } from './CategoryTrends';
 
 // The component takes the prebuilt trends (as the pages compute them server-side).
 const trendsOf = (streams: readonly Stream[]) => ({
@@ -53,8 +53,8 @@ const UNKNOWN: Stream[] = [60, 0, 120].map((durationMin, month) => ({
 }));
 
 const meta = {
-  title: 'Tags/GameCategoryTrends',
-  component: GameCategoryTrends,
+  title: 'Tags/CategoryTrends',
+  component: CategoryTrends,
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
@@ -68,7 +68,7 @@ const meta = {
     locale: 'en',
     labels: en.categoryTrends.chart,
   },
-} satisfies Meta<typeof GameCategoryTrends>;
+} satisfies Meta<typeof CategoryTrends>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

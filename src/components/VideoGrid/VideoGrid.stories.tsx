@@ -4,7 +4,7 @@ import { expect, within } from 'storybook/test';
 import type { VideoCardData } from '@/components/VideoCard/VideoCard';
 import ja from '@/i18n/dictionaries/ja.json';
 
-import { MusicGrid } from './MusicGrid';
+import { VideoGrid } from './VideoGrid';
 
 let seq = 0;
 const makeVideo = (overrides: Partial<VideoCardData> = {}): VideoCardData => ({
@@ -31,8 +31,8 @@ const VIDEOS: VideoCardData[] = [
 ];
 
 const meta = {
-  title: 'Music/MusicGrid',
-  component: MusicGrid,
+  title: 'Music/VideoGrid',
+  component: VideoGrid,
   parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
   decorators: [
     (Story) => (
@@ -42,7 +42,7 @@ const meta = {
     ),
   ],
   args: { videos: VIDEOS, locale: 'en' as const },
-} satisfies Meta<typeof MusicGrid>;
+} satisfies Meta<typeof VideoGrid>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -54,7 +54,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const grid = canvas.getByTestId('music-grid');
+    const grid = canvas.getByTestId('video-grid');
     await expect(grid.querySelectorAll('article').length).toBe(6);
     // No ranking UI: no element renders a "#1"-style position marker.
     await expect(canvas.queryByText(/^#\d+$/)).not.toBeInTheDocument();
@@ -75,9 +75,9 @@ export const Empty: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const empty = canvas.getByTestId('music-grid-empty');
+    const empty = canvas.getByTestId('video-grid-empty');
     await expect(empty).toHaveTextContent('No videos match these filters.');
-    const shortcuts = canvas.getAllByTestId('music-grid-shortcut');
+    const shortcuts = canvas.getAllByTestId('video-grid-shortcut');
     await expect(shortcuts.length).toBe(3);
     await expect(shortcuts[1]).toHaveAttribute('href', '/en/music?shorts=include');
   },
@@ -89,7 +89,7 @@ export const EdgeCaseSingleCard: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('video-card-lone0001')).toBeInTheDocument();
-    await expect(canvas.queryByTestId('music-grid-empty')).not.toBeInTheDocument();
+    await expect(canvas.queryByTestId('video-grid-empty')).not.toBeInTheDocument();
   },
 };
 
@@ -103,9 +103,9 @@ export const Localized: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('music-grid-empty')).toHaveTextContent(
+    await expect(canvas.getByTestId('video-grid-empty')).toHaveTextContent(
       'この条件に合う動画はありません。',
     );
-    await expect(canvas.getByTestId('music-grid-shortcut')).toHaveAttribute('href', '/ja/music');
+    await expect(canvas.getByTestId('video-grid-shortcut')).toHaveAttribute('href', '/ja/music');
   },
 };

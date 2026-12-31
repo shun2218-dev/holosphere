@@ -18,7 +18,7 @@ const ALLOWED: Record<string, string> = {
   'src/components/ui/Logo.tsx': 'the brand mark, listed in UI/Logo',
   'src/components/CollabEgo/CollabEgo.tsx': 'the lines and rings of a map of data',
   'src/components/CollabEntry/CollabEntry.tsx': 'the lines of a drawing in the background',
-  'src/components/GameCategoryTrends/GameCategoryTrends.tsx': 'a chart',
+  'src/components/CategoryTrends/CategoryTrends.tsx': 'a chart',
 };
 
 const drawsSvg = (source: string) => /<svg\b/.test(stripComments(source));

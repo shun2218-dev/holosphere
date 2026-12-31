@@ -42,9 +42,9 @@ import { fillTemplate } from '@/utils/template';
 /** The granularities the toggle offers — one prebuilt trend set per entry. */
 export type TrendsGranularity = 'week' | 'month' | 'year';
 
-export type GameCategoryTrendsLabels = Dictionary['categoryTrends']['chart'];
+export type CategoryTrendsLabels = Dictionary['categoryTrends']['chart'];
 
-export interface GameCategoryTrendsProps {
+export interface CategoryTrendsProps {
   /**
    * Prebuilt trends per offered granularity (`buildCategoryTrends`), computed on
    * the server — the raw stream rows must never cross into the client payload
@@ -60,7 +60,7 @@ export interface GameCategoryTrendsProps {
   grouped?: boolean;
   initialGranularity?: TrendsGranularity;
   locale: Locale;
-  labels: GameCategoryTrendsLabels;
+  labels: CategoryTrendsLabels;
   className?: string;
 }
 
@@ -122,14 +122,14 @@ const isScreenReaderPress = ({ nativeEvent: press }: PointerEvent) =>
  * or use the slider over it. Screen readers get its value in words, as well as a
  * summary and a table of totals.
  */
-export function GameCategoryTrends({
+export function CategoryTrends({
   trendsByGranularity,
   grouped = false,
   initialGranularity = 'month',
   locale,
   labels,
   className,
-}: GameCategoryTrendsProps) {
+}: CategoryTrendsProps) {
   const [granularity, setGranularity] = useState<TrendsGranularity>(initialGranularity);
   const [metric, setMetric] = useState<CategoryMetric>('streams');
   /** The slider's value. Null until a point is chosen, which means the newest. */

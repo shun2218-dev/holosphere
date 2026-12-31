@@ -1,13 +1,9 @@
 import Link from 'next/link';
 import { Fragment } from 'react';
-
-import {
-  AnniversaryBadges,
-  type AnniversaryLabels,
-} from '@/components/AnniversaryBadges/AnniversaryBadges';
 import { FacetChip } from '@/components/MusicFacetBar/MusicFacetBar';
 import { Icon } from '@/components/ui/Icon';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
+import { VideoBadges, type VideoBadgesLabels } from '@/components/VideoBadges/VideoBadges';
 import { formatMusicDate, MusicStat, type VideoCardLabels } from '@/components/VideoCard/VideoCard';
 import type { AnniversaryBadge } from '@/domain/song/song-anniversary';
 import type { MusicDisplayKind } from '@/domain/video/music';
@@ -47,7 +43,7 @@ export interface SongVideosProps {
   locale: Locale;
   labels: SongVideosLabels;
   cardLabels: VideoCardLabels;
-  anniversaryLabels?: AnniversaryLabels;
+  badgeLabels?: VideoBadgesLabels;
 }
 
 export type VideoShape = 'wide' | 'tall';
@@ -132,7 +128,7 @@ export function SongVideos({
   locale,
   labels,
   cardLabels,
-  anniversaryLabels,
+  badgeLabels,
 }: SongVideosProps) {
   const number = new Intl.NumberFormat(locale);
   const rest = (shown: number) =>
@@ -236,11 +232,7 @@ export function SongVideos({
                       />
                     </div>
                     {video.badges && video.badges.length > 0 ? (
-                      <AnniversaryBadges
-                        badges={video.badges}
-                        locale={locale}
-                        labels={anniversaryLabels}
-                      />
+                      <VideoBadges badges={video.badges} locale={locale} labels={badgeLabels} />
                     ) : null}
                   </li>
                 ))}

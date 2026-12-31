@@ -4,11 +4,11 @@ import { expect, within } from 'storybook/test';
 import ja from '@/i18n/dictionaries/ja.json';
 import { paintedColor } from '@/utils/painted-color';
 
-import { AnniversaryBadges } from './AnniversaryBadges';
+import { VideoBadges } from './VideoBadges';
 
 const meta = {
-  title: 'Music/AnniversaryBadges',
-  component: AnniversaryBadges,
+  title: 'Music/VideoBadges',
+  component: VideoBadges,
   parameters: { nextjs: { appDirectory: true } },
   decorators: [
     (Story) => (
@@ -21,7 +21,7 @@ const meta = {
     locale: 'en' as const,
     badges: [],
   },
-} satisfies Meta<typeof AnniversaryBadges>;
+} satisfies Meta<typeof VideoBadges>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -36,15 +36,15 @@ export const Populated: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('anniversary-anniversary')).toHaveTextContent(
+    await expect(canvas.getByTestId('video-badge-anniversary')).toHaveTextContent(
       '3-year anniversary',
     );
-    await expect(canvas.getByTestId('anniversary-view_milestone')).toHaveTextContent('1M+ views');
+    await expect(canvas.getByTestId('video-badge-view_milestone')).toHaveTextContent('1M+ views');
     for (const [kind, text] of [
       ['anniversary', '#ffccd3'],
       ['view_milestone', '#fee685'],
     ]) {
-      const { color } = getComputedStyle(canvas.getByTestId(`anniversary-${kind}`));
+      const { color } = getComputedStyle(canvas.getByTestId(`video-badge-${kind}`));
       await expect(paintedColor(color), kind).toEqual(paintedColor(text));
     }
     // No ranking / comparison language — a celebration is a fact, not a leaderboard.
@@ -57,7 +57,7 @@ export const Empty: Story = {
   args: { badges: [] },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.queryByTestId('anniversary-badges')).toBeNull();
+    await expect(canvas.queryByTestId('video-badges')).toBeNull();
   },
 };
 
@@ -68,8 +68,8 @@ export const EdgeCases: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('anniversary-view_milestone')).toHaveTextContent('150M+ views');
-    await expect(canvas.queryByTestId('anniversary-anniversary')).toBeNull();
+    await expect(canvas.getByTestId('video-badge-view_milestone')).toHaveTextContent('150M+ views');
+    await expect(canvas.queryByTestId('video-badge-anniversary')).toBeNull();
   },
 };
 
@@ -85,8 +85,8 @@ export const Localized: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('anniversary-anniversary')).toHaveTextContent('5周年');
-    await expect(canvas.getByTestId('anniversary-view_milestone')).toHaveTextContent('100万+ 再生');
+    await expect(canvas.getByTestId('video-badge-anniversary')).toHaveTextContent('5周年');
+    await expect(canvas.getByTestId('video-badge-view_milestone')).toHaveTextContent('100万+ 再生');
   },
 };
 
@@ -104,7 +104,7 @@ export const LocalizedLargeTiers: Story = {
     <div className="flex flex-col gap-3">
       {[2_000_000, 10_000_000, 90_000_000, 100_000_000, 150_000_000].map((threshold) => (
         <div key={threshold} data-testid={`tier-${threshold}`}>
-          <AnniversaryBadges {...args} badges={[{ kind: 'view_milestone', threshold }]} />
+          <VideoBadges {...args} badges={[{ kind: 'view_milestone', threshold }]} />
         </div>
       ))}
     </div>

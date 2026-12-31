@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 
 import { GradientBackdrop } from '@/components/Backdrop/GradientBackdrop';
+import { CategoryTrends } from '@/components/CategoryTrends/CategoryTrends';
 import { EngagementByTag } from '@/components/EngagementByTag/EngagementByTag';
-import { GameCategoryTrends } from '@/components/GameCategoryTrends/GameCategoryTrends';
 import { LIST_PAGE } from '@/components/ui/list-page';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SectionTitle } from '@/components/ui/SectionTitle';
@@ -110,7 +110,7 @@ export default async function TagsPage({ params }: PageProps) {
             ? fillTemplate(t.sub, { from: monthOf(firstMonth), to: monthOf(lastMonth) })
             : t.subEmpty}
         </p>
-        <GameCategoryTrends
+        <CategoryTrends
           trendsByGranularity={trendsByGranularity}
           grouped
           locale={locale}

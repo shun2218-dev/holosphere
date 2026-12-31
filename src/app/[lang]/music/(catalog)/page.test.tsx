@@ -106,7 +106,7 @@ it('says the count and the order above the list, once (#650)', async () => {
 
   const all = await htmlFor('');
   expect(line(all)).toMatch(/3本\s+新しい順/);
-  expect(all.indexOf('data-testid="list-count"')).toBeLessThan(all.indexOf('music-grid"'));
+  expect(all.indexOf('data-testid="list-count"')).toBeLessThan(all.indexOf('video-grid"'));
   expect(all).not.toContain('動画 3本</h2>');
   expect(line(await htmlFor('', 'en'))).toMatch(/3 videos\s+Newest first/);
   // It follows the filters.
@@ -120,7 +120,7 @@ it('says the count and the order above the list, once (#650)', async () => {
 
 it('has no count over an empty list (#650)', async () => {
   const html = await htmlFor('');
-  expect(html).toContain('data-testid="music-grid-empty"');
+  expect(html).toContain('data-testid="video-grid-empty"');
   expect(html).not.toContain('data-testid="list-count"');
 });
 
