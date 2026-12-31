@@ -83,8 +83,11 @@ test.describe('Lives', () => {
   test('opens a live from the faces in its row', async ({ page }) => {
     await page.goto('/ja/lives?talent=watame&kind=solo');
     const row = page.getByTestId('live-new-underworld-order');
+    const face = row.getByTestId('talent-avatar').first();
+    // `force` skips the wait for the streamed list to be shown, so wait here.
+    await expect(face).toBeVisible();
     // `force`: the link lies over the face, and the click has to land on whatever is there.
-    await row.getByTestId('talent-avatar').first().click({ force: true });
+    await face.click({ force: true });
     await expect(page).toHaveURL(/\/ja\/lives\/new-underworld-order$/);
   });
 
@@ -168,6 +171,8 @@ test.describe('Lives', () => {
     await page.setViewportSize({ width: 320, height: 900 });
     await page.goto('/ja/lives/6th-fes');
     const faces = page.getByTestId('live-cast').getByTestId('talent-avatar');
+    // A box can only be measured once the streamed page is shown.
+    await expect(faces.nth(1)).toBeVisible();
     const [first, second] = [await faces.nth(0).boundingBox(), await faces.nth(1).boundingBox()];
     if (!first || !second) throw new Error('no performers');
     expect(first.y).toBe(second.y);
