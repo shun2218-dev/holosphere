@@ -30,7 +30,7 @@ Related reading: [`docs/incremental-ingestion-design.md`](./incremental-ingestio
 | --- | --- | --- |
 | **Pure domain** | `src/domain/*` | Framework-free derivations (such as graph, timeline, talent profile and theme, song grouping and search). No I/O. |
 | **Persistence (schema)** | `src/db/schema.ts` + `drizzle/*.sql` | Drizzle schema. Core: `talents`, `streams`, `stream_participants`, `tag_aliases`, `ingestion_failures`. Metrics: `video_stats`, `video_stats_history`, `channel_stats_history`. Built by the nightly job: `talent_milestones`, `talent_devotion`, `talent_replay`, `talent_growth`, `music_songs`, `analytics_snapshots`. `talent_terms` is no longer written or read (#394) and stays only until a later release drops it. |
-| **Cached read layer** | `src/db/queries.ts` | The `use cache` reads: the roster, all streams, the music catalog, per-talent reads and nightly rollups. `getDataset()` just combines `getTalents()` and `getStreams()`. |
+| **Cached read layer** | `src/db/queries.ts`, `src/db/music-pages.ts` | The `use cache` reads: the roster, all streams, the music catalog, per-talent reads and nightly rollups. `getDataset()` just combines `getTalents()` and `getStreams()`. `music-pages.ts` cuts out what one song's, talent's or branch's page needs of the music catalog (§3.4). |
 | **DB driver** | `src/db/client.ts` | `@vercel/postgres` (serverless, on Vercel) vs `node-postgres` (TCP, local/CI). Same Neon Postgres database. |
 | **Ingestion** | `src/ingestion/*`, `src/app/api/ingest*`, `src/scripts/*` | YouTube + Gemini pipeline; webhook, per-channel poll, backfill CLI. See the ingestion design doc. |
 | **Pages** | `src/app/[lang]/*` | Locale-prefixed App Router routes. Home (`/[lang]`); talents (`/talents`, with `?view=collab` and `?view=activity`); a talent (`/talents/[talentId]`) and their music (`…/music`); music (`/music`); songs (`/music/songs`, `/music/songs/[songKey]`); tags (`/tags`, `/tags/[tag]`); a branch (`/branches/[branch]`). `/analytics`, `/orbit`, `/analytics/[talentId]` and `/music/talents/[talentId]` only redirect. |
@@ -201,6 +201,26 @@ cost the moment it crosses the network on every cold serverless invocation.**
 build-time blow-up that was deliberately removed (per-path re-derivation, V8 string
 overflow, ~100s builds). The goal is **short builds *and* fast prod loads** — so the
 fix must live at request time + cache, not at build time.
+
+### 3.4 A saved page holds every cached read it makes (#697)
+
+When Vercel saves a page that is partly prerendered, Next puts the result of each `use cache`
+call the page made next to it (the "resume data cache"), so the rest of the page can be
+rendered later without reading again. A song's page read the whole music catalog, so each
+of the thousands of song pages was saved with all ~5,500 videos: about 950 KB, more than
+once per page. In December 2026 that was most of 1.4 million write units, against 200,000
+on the free plan.
+
+A `use cache` call made **inside another** `use cache` function isn't saved, only the outer
+result is. So:
+
+- A page with a param (`[songKey]`, `[talentId]`, `[branch]`) must not call
+  `getMusicCatalog()`, `getStreams()` or `getDataset()` before it waits for the request. Add
+  a read to `src/db/music-pages.ts` that returns only what the page needs.
+- To check a page's size, build with a database of real size and look at its `.meta` file
+  in `.next/server/app`. The saved data is in there. Only the pages in
+  `generateStaticParams` are written, and the song page's entry is a 404, so put a real
+  song there for the check.
 
 ---
 

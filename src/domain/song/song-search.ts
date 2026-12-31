@@ -7,9 +7,9 @@
  * no extra database read, and no cache entry per search.
  */
 
-import { normalizeForSearch } from '../video/music';
+import { type MusicVideo, normalizeForSearch } from '../video/music';
 import { songKeyFromTag } from './song-key';
-import type { CanonicalTag, SongGroup } from './song-tags';
+import type { CanonicalTag } from './song-tags';
 
 /** Same folding as the video search, so both find the same spellings. */
 const fold = (text: string) => normalizeForSearch(songKeyFromTag(text));
@@ -25,7 +25,7 @@ const fold = (text: string) => normalizeForSearch(songKeyFromTag(text));
  */
 export function searchSongKeys(
   q: string | undefined,
-  groups: ReadonlyMap<string, Pick<SongGroup, 'videos' | 'spellings'>>,
+  groups: ReadonlyMap<string, { videos: readonly unknown[]; spellings: ReadonlySet<string> }>,
   canonicalKey: CanonicalTag,
 ): string[] {
   const typed = songKeyFromTag(q ?? '');
@@ -60,7 +60,7 @@ export function searchSongKeys(
  * so a search finds the same videos of a song whichever spelling they use.
  */
 export function videoIdsOfSongs(
-  groups: ReadonlyMap<string, Pick<SongGroup, 'videos'>>,
+  groups: ReadonlyMap<string, { videos: readonly Pick<MusicVideo, 'id'>[] }>,
   songKeys: readonly string[],
 ): Set<string> {
   return new Set(songKeys.flatMap((key) => groups.get(key)?.videos.map(({ id }) => id) ?? []));
