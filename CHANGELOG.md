@@ -13,6 +13,8 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ### Changed
 
+- **A song's page** shows its wide videos and its Shorts under two headings, each in its own shape. A
+  wide video no longer sits in a vertical box (#671).
 - **CI** runs its test jobs at the same time, and skips them when the same files have already passed,
   as after a merge or when a release goes back into `develop` (#672).
 

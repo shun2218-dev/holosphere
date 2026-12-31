@@ -256,6 +256,9 @@
         "moreTalents": "and {count} more",
         "clear": "Clear filters",
         "more": "Show {count} more",
+        "wide": "Videos",
+        "tall": "Shorts",
+        "count": "{count}",
         "empty": "No videos match these filters."
       },
       "lives": {
