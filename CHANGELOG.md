@@ -11,6 +11,8 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.40.0] - 2026-12-31
+
 ### Added
 
 - **A talent's page** links to their X account, and to their second one if they have it. The YouTube
