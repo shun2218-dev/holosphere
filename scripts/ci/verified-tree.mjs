@@ -8,7 +8,9 @@
  * looks that artifact up and writes `skip=true` or `skip=false` to GITHUB_OUTPUT.
  *
  * An artifact counts only when it comes from a successful run of `ci.yml` on a branch of
- * this repository, so a PR from a fork can't mark anything as passed. Anything unclear (an
+ * this repository, so a PR from a fork can't mark anything as passed, and only when that
+ * run's commit had the same `ci.yml` and `scripts/ci/` as this one: a change to how CI
+ * tests, or names its record, makes older records worthless. Anything unclear (an
  * API error, a missing field, a re-run by hand) means `skip=false`: every test runs.
  *
  * Usage: node scripts/ci/verified-tree.mjs   (needs `git`, `gh` and GH_TOKEN)
@@ -19,6 +21,9 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const CI_WORKFLOW = '.github/workflows/ci.yml';
+const CI_SCRIPTS = 'scripts/ci';
+/** What decides which tests run and what a record says. */
+export const CI_FILES = [CI_WORKFLOW, CI_SCRIPTS];
 
 /** @param {string} tree */
 export function artifactName(tree) {
@@ -50,11 +55,28 @@ export function isTrustedRun(run, repo) {
 }
 
 /**
+ * Did the run's commit have the same CI files as this one?
+ * @param {string | undefined} sha the run's commit
+ * @param {Record<string, string>} ciFiles path → git object id, in this commit
+ * @param {string} repo
+ * @param {(path: string) => any} api
+ */
+export function hasSameCi(sha, ciFiles, repo, api) {
+  if (!sha) return false;
+  return CI_FILES.every((file) => {
+    // A folder's listing has the git object id of each file and folder in it.
+    const entries = api(`repos/${repo}/contents/${path.posix.dirname(file)}?ref=${sha}`);
+    const id = entries.find((/** @type {{ path?: string }} */ entry) => entry.path === file)?.sha;
+    return typeof id === 'string' && id === ciFiles[file];
+  });
+}
+
+/**
  * The id of a run that passed on these files, or null.
- * @param {{ tree: string, repo: string, attempt: number, api: (path: string) => any }} input
+ * @param {{ tree: string, ciFiles: Record<string, string>, repo: string, attempt: number, api: (path: string) => any }} input
  * @returns {number | null}
  */
-export function findVerifiedRun({ tree, repo, attempt, api }) {
+export function findVerifiedRun({ tree, ciFiles, repo, attempt, api }) {
   // Someone who re-runs CI by hand wants the tests to run.
   if (attempt > 1 || !/^[0-9a-f]{40,64}$/.test(tree)) return null;
   const { artifacts } = api(
@@ -63,7 +85,8 @@ export function findVerifiedRun({ tree, repo, attempt, api }) {
   for (const artifact of artifacts) {
     if (!isCandidate(artifact, tree)) continue;
     const { id } = artifact.workflow_run;
-    if (isTrustedRun(api(`repos/${repo}/actions/runs/${id}`), repo)) return id;
+    const run = api(`repos/${repo}/actions/runs/${id}`);
+    if (isTrustedRun(run, repo) && hasSameCi(run.head_sha, ciFiles, repo, api)) return id;
   }
   return null;
 }
@@ -81,6 +104,9 @@ function main() {
     tree = run('git', ['rev-parse', 'HEAD^{tree}']);
     verified = findVerifiedRun({
       tree,
+      ciFiles: Object.fromEntries(
+        CI_FILES.map((file) => [file, run('git', ['rev-parse', `HEAD:${file}`])]),
+      ),
       repo,
       attempt: Number(process.env.GITHUB_RUN_ATTEMPT ?? 1),
       api: (url) => JSON.parse(run('gh', ['api', url])),
