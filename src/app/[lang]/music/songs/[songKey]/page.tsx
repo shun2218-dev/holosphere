@@ -16,8 +16,8 @@ import {
   shownSongVideos,
 } from '@/components/SongVideos/SongVideos';
 import { PageContainer } from '@/components/ui/PageContainer';
-import { formatMusicDate } from '@/components/VideoCard/VideoCard';
-import { getMusicCatalog, getTalents } from '@/db/queries';
+import { getSongPageData, songTagStoplist } from '@/db/music-pages';
+import { getTalents } from '@/db/queries';
 import { JAPAN_TIME_ZONE } from '@/domain/japan-year';
 import type { LocalizedText } from '@/domain/live/live';
 import { shortLiveDates } from '@/domain/live/live-date';
@@ -26,31 +26,25 @@ import type { SongLive } from '@/domain/live/song-lives';
 import { crossBranchOf } from '@/domain/song/cross-branch';
 import { anniversaryBadges } from '@/domain/song/song-anniversary';
 import { heroArtOf, heroWatchLabel, pickSongHero } from '@/domain/song/song-hero';
-import { collectSongHub, hubVideos, type SongHub } from '@/domain/song/song-hub';
+import { hubVideos, type SongHub } from '@/domain/song/song-hub';
 import { songKeyFromTag, songKeySegment, tagFromSongKey } from '@/domain/song/song-key';
 import { parseSongHubSearchParams, type SongHubView, songHubHref } from '@/domain/song/song-url';
 import { listSongVideos, SONG_KINDS } from '@/domain/song/song-videos';
 import { buildSongSummary } from '@/domain/summary/song-summary';
-import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import { talentPath } from '@/domain/talent/talent-url';
 import { BRANCH_LABELS } from '@/domain/types';
-import {
-  buildSongTagStoplist,
-  isShorts,
-  type MusicVideo,
-  songDisplayKindOf,
-} from '@/domain/video/music';
+import { isShorts, type MusicVideo, songDisplayKindOf } from '@/domain/video/music';
 import { talentRef } from '@/domain/view/refs';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName, videoOwnerNames } from '@/i18n/talent-name';
 import type { Dictionary } from '@/i18n/types';
-import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
+import { canonicalTagForSongKey } from '@/ingestion/tags';
 import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd, buildSongJsonLd } from '@/seo/json-ld';
 import { fullTitle, pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
-import { formatCount } from '@/utils/format';
+import { formatCount, formatVideoDate } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
 import { livePeople } from '../../../lives/live-people';
@@ -76,10 +70,10 @@ interface ResolvedSongHub {
 /**
  * Resolve the hub for a raw `[songKey]` segment: decode → canonicalize → group.
  * Returns `null` for malformed keys, stoplisted tags, and keys no video
- * carries — all three are a 404 (see `missing/page.tsx`). The grouping runs over the same `use cache`
- * reads as the catalog, so it adds no extra DB cost; React `cache()` makes the
- * page body and `generateMetadata` share one result per request (#438), so the
- * whole catalog is grouped once, not twice.
+ * carries — all three are a 404 (see `missing/page.tsx`). The song's videos come from a
+ * read of their own (`getSongPageData`), so the saved page doesn't hold the whole catalog
+ * (#697). React `cache()` makes the page body and `generateMetadata` share one result per
+ * request (#438).
  */
 const resolveSongHub = cache(async (rawSongKey: string): Promise<ResolvedSongHub | null> => {
   const requestedKey = tagFromSongKey(rawSongKey);
@@ -93,20 +87,9 @@ const resolveSongHub = cache(async (rawSongKey: string): Promise<ResolvedSongHub
   const key = songKeyFromTag(canonicalTagForSongKey(requestedKey));
   if (!key) return null;
 
-  const [catalog, roster] = await Promise.all([getMusicCatalog(), getTalents()]);
-
-  // The SAME stoplist as the catalog's song grouping (Strict Lead rule from
-  // #154): `KNOWN_SERIES` names are composed HERE — the domain layer never
-  // imports ingestion code.
-  const stoplist = buildSongTagStoplist({
-    categories: STREAM_CATEGORIES,
-    roster,
-    seriesTags: KNOWN_SERIES.map((series) => series.canonical),
-  });
-
-  const hub = collectSongHub(catalog.videos, stoplist, key, canonicalTagForSongKey);
-  if (!hub) return null;
-  return { key, requestedKey, hub, roster, stoplist, statsAsOf: catalog.statsAsOf };
+  const [song, roster] = await Promise.all([getSongPageData(key), getTalents()]);
+  if (!song) return null;
+  return { key, requestedKey, ...song, roster, stoplist: songTagStoplist(roster) };
 });
 
 /** "1 video" / "{n} videos" — the dictionary's own singular/plural pair. */
@@ -186,8 +169,8 @@ function songOgImagePath(title: string, videos: number, talents: number, locale:
 /**
  * `/music/songs/[songKey]` — the song hub (epic #153, issue #156): one song,
  * with every video in posting order. The URL is the single source of truth
- * (`?sort= ?kind= ?all=`, plus `?shorts= ?karaoke=` from older links); data comes from the same two `use cache`
- * reads as the catalog, and everything else is pure `src/domain` derivation —
+ * (`?sort= ?kind= ?all=`, plus `?shorts= ?karaoke=` from older links); data comes from `use cache`
+ * reads, and everything else is pure `src/domain` derivation —
  * no per-request DB query, no YouTube API call, ever.
  *
  * Rendering: the hub is resolved once, before the `<Suspense>` boundary, so an
@@ -254,7 +237,7 @@ async function SongHubContent({
     dict.summary.song,
     {
       number: (value) => number.format(value),
-      date: (iso) => formatMusicDate(iso, locale),
+      date: (iso) => formatVideoDate(iso, locale),
       views: (value) => formatCount(value, locale),
       name: ownerNames,
     },
@@ -435,7 +418,7 @@ async function SongHubContent({
         locale={locale}
         labels={sh.videos}
         cardLabels={dict.music.card}
-        anniversaryLabels={dict.music.anniversary}
+        badgeLabels={dict.music.anniversary}
       />
 
       <SongLives lives={songLives.map(toLiveItem)} labels={sh.lives} />

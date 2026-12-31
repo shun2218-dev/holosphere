@@ -7,10 +7,11 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { ErrorBand } from '@/components/ui/ErrorBand';
 import { Icon } from '@/components/ui/Icon';
-import { LiveMessage } from '@/components/ui/LiveMessage';
 import { SearchField } from '@/components/ui/SearchField';
+import { StatusMessage } from '@/components/ui/StatusMessage';
 import { SEARCH_BOX } from '@/components/ui/search-line';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
+import { watchUrl } from '@/domain/view/refs';
 import type { Locale } from '@/i18n/config';
 import { cn } from '@/utils/cn';
 import { STICKY_BAND } from '@/utils/sticky-band';
@@ -573,7 +574,7 @@ function SongRows({
       {/* On each size, the button is there while that size has rows to show. */}
       {phone < all || wide < all ? (
         <div className={cn('mt-8', phone >= all && 'max-lg:hidden', wide >= all && 'lg:hidden')}>
-          <LiveMessage turn={failed} busy={loading} data-testid="talent-songs-more-status">
+          <StatusMessage turn={failed} busy={loading} data-testid="talent-songs-more-status">
             {failed > 0 ? (
               <ErrorBand
                 busy={loading}
@@ -586,7 +587,7 @@ function SongRows({
                 {moreFailed}
               </ErrorBand>
             ) : null}
-          </LiveMessage>
+          </StatusMessage>
           <button
             ref={button}
             type="button"
@@ -642,7 +643,7 @@ function SongRow({
       <span className="sr-only">{gainLabels.none}</span>
     </>
   );
-  const youtube = `https://www.youtube.com/watch?v=${row.id}`;
+  const youtube = watchUrl(row.id);
   return (
     <li
       data-testid={`talent-song-${row.id}`}

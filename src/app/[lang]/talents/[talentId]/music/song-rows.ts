@@ -5,18 +5,16 @@ import { cache } from 'react';
 import type { SongGroupView, SongRowView } from '@/components/TalentSongList/TalentSongList';
 import { isOwnVideo } from '@/data/shared-channel';
 import {
-  getMusicCatalog,
-  getTalentKaraokeVideos,
-  getTalentSongGains,
-  getTalents,
-} from '@/db/queries';
+  getTalentMusicPageData,
+  songTagStoplist,
+  type TalentMusicPageData,
+} from '@/db/music-pages';
+import { getTalents } from '@/db/queries';
 import { JAPAN_TIME_ZONE } from '@/domain/japan-year';
 import { primarySongKeyOf } from '@/domain/song/cover-counts';
-import { type SongGains, songGrowth } from '@/domain/song/song-growth';
+import { songGrowth } from '@/domain/song/song-growth';
 import { searchSongKeys, videoIdsOfSongs } from '@/domain/song/song-search';
-import { groupSongs, type SongGroup } from '@/domain/song/song-tags';
 import { songHubHref } from '@/domain/song/song-url';
-import { STREAM_CATEGORIES } from '@/domain/tag/tags';
 import {
   batchByYear,
   buildSongList,
@@ -28,15 +26,15 @@ import {
   type SongList,
   splitMusicTabs,
   type TalentMusicState,
-  talentMusicVideos,
+  type TalentSongGroups,
 } from '@/domain/talent/talent-music';
 import { talentPath } from '@/domain/talent/talent-url';
 import type { Talent } from '@/domain/types';
-import { buildSongTagStoplist, type MusicVideo } from '@/domain/video/music';
+import type { MusicVideo } from '@/domain/video/music';
 import type { Locale } from '@/i18n/config';
 import { localizedTalentName } from '@/i18n/talent-name';
 import type { Dictionary } from '@/i18n/types';
-import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
+import { canonicalTagForSongKey } from '@/ingestion/tags';
 import { formatCount, formatCountUp } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
@@ -60,36 +58,26 @@ export function formatters(locale: Locale) {
   };
 }
 
-export interface TalentMusicData {
-  /** The whole catalog: a song's page counts everyone's videos of it. */
-  catalog: { videos: MusicVideo[]; statsAsOf: string | null };
+export interface TalentMusicData extends TalentMusicPageData {
   roster: Talent[];
   talent: Talent;
-  /** Every video of theirs the page lists, newest first. */
-  videos: MusicVideo[];
   tabs: MusicTabs;
-  /** Views each of their videos gained in its last 7 days, by id (#432); `{}` until the rollup runs. */
-  gains: SongGains;
 }
 
 /**
  * Everything the page and its rows endpoint read, all from `use cache` queries.
  * Null for an id that isn't on the roster, so an unknown id never reaches the
  * per-talent read. React `cache()` makes the page body and `generateMetadata`
- * share one result per request (#310), so the catalog is split once, not twice.
+ * share one result per request (#310), so their videos are split once, not twice.
  */
 export const getTalentMusicData = cache(async function getTalentMusicData(
   talentId: string,
 ): Promise<TalentMusicData | null> {
-  const [catalog, roster] = await Promise.all([getMusicCatalog(), getTalents()]);
+  const roster = await getTalents();
   const talent = roster.find((entry) => entry.id === talentId);
   if (!talent) return null;
-  const [karaoke, gains] = await Promise.all([
-    getTalentKaraokeVideos(talentId),
-    getTalentSongGains(talentId),
-  ]);
-  const videos = talentMusicVideos(catalog.videos, karaoke, talentId);
-  return { catalog, roster, talent, videos, tabs: splitMusicTabs(videos), gains };
+  const page = await getTalentMusicPageData(talentId);
+  return { ...page, roster, talent, tabs: splitMusicTabs(page.videos) };
 });
 
 export interface TalentSongView {
@@ -107,18 +95,13 @@ export function talentSongView(
   locale: Locale,
   dict: Dictionary,
 ): TalentSongView {
-  const { roster, talent, tabs, gains } = data;
+  const { roster, talent, tabs, gains, songGroups } = data;
   const l = dict.music.talent.list;
   const format = formatters(locale);
   const state = resolveState(tabs, requested);
   const tab = state.tab ?? 'songs';
 
-  const stoplist = buildSongTagStoplist({
-    categories: STREAM_CATEGORIES,
-    roster,
-    seriesTags: KNOWN_SERIES.map((series) => series.canonical),
-  });
-  const songGroups = groupSongs(data.catalog.videos, stoplist, canonicalTagForSongKey);
+  const stoplist = songTagStoplist(roster);
   // A search also finds this talent's videos of the songs it matches.
   const songVideoIds = videoIdsOfSongs(
     songGroups,
@@ -211,13 +194,13 @@ export function talentSongView(
 function hubOf(
   video: MusicVideo,
   original: boolean,
-  songGroups: ReadonlyMap<string, SongGroup>,
+  songGroups: TalentSongGroups,
   stoplist: ReadonlySet<string>,
   locale: Locale,
   labels: Dictionary['music']['talent']['list'],
 ): SongRowView['hub'] {
   const songKey = primarySongKeyOf(video, stoplist, canonicalTagForSongKey);
-  const count = songKey ? (songGroups.get(songKey)?.videos.length ?? 0) : 0;
+  const count = songKey ? (songGroups.get(songKey)?.total ?? 0) : 0;
   if (!songKey || count < 2) return null;
   return {
     label: fillTemplate(original ? labels.hubOriginal : labels.hubOther, {

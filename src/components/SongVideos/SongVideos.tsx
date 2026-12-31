@@ -1,19 +1,18 @@
 import Link from 'next/link';
 import { Fragment } from 'react';
-
-import {
-  AnniversaryBadges,
-  type AnniversaryLabels,
-} from '@/components/AnniversaryBadges/AnniversaryBadges';
-import { FacetChip } from '@/components/MusicFacetBar/MusicFacetBar';
+import { FacetChip } from '@/components/ui/FacetChip';
 import { Icon } from '@/components/ui/Icon';
+import { ViewCount } from '@/components/ui/ViewCount';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
-import { formatMusicDate, MusicStat, type VideoCardLabels } from '@/components/VideoCard/VideoCard';
+import { VideoBadges, type VideoBadgesLabels } from '@/components/VideoBadges/VideoBadges';
+import type { VideoCardLabels } from '@/components/VideoCard/VideoCard';
 import type { AnniversaryBadge } from '@/domain/song/song-anniversary';
 import type { MusicDisplayKind } from '@/domain/video/music';
+import { watchUrl } from '@/domain/view/refs';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
+import { formatVideoDate } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
 export type SongVideosLabels = Dictionary['music']['songHub']['videos'];
@@ -47,7 +46,7 @@ export interface SongVideosProps {
   locale: Locale;
   labels: SongVideosLabels;
   cardLabels: VideoCardLabels;
-  anniversaryLabels?: AnniversaryLabels;
+  badgeLabels?: VideoBadgesLabels;
 }
 
 export type VideoShape = 'wide' | 'tall';
@@ -132,7 +131,7 @@ export function SongVideos({
   locale,
   labels,
   cardLabels,
-  anniversaryLabels,
+  badgeLabels,
 }: SongVideosProps) {
   const number = new Intl.NumberFormat(locale);
   const rest = (shown: number) =>
@@ -214,7 +213,7 @@ export function SongVideos({
                     data-testid={`song-video-${video.id}`}
                   >
                     <a
-                      href={`https://www.youtube.com/watch?v=${video.id}`}
+                      href={watchUrl(video.id)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="block focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"
@@ -226,8 +225,8 @@ export function SongVideos({
                     <Talents talents={video.talents} locale={locale} labels={labels} />
                     <div className="text-[13px] text-muted leading-normal tabular-nums">
                       <span className="block">{cardLabels[video.kind]}</span>
-                      <span className="block">{formatMusicDate(video.startedAt, locale)}</span>
-                      <MusicStat
+                      <span className="block">{formatVideoDate(video.startedAt, locale)}</span>
+                      <ViewCount
                         label={cardLabels.views}
                         value={video.viewCount}
                         hiddenLabel={cardLabels.statHidden}
@@ -236,11 +235,7 @@ export function SongVideos({
                       />
                     </div>
                     {video.badges && video.badges.length > 0 ? (
-                      <AnniversaryBadges
-                        badges={video.badges}
-                        locale={locale}
-                        labels={anniversaryLabels}
-                      />
+                      <VideoBadges badges={video.badges} locale={locale} labels={badgeLabels} />
                     ) : null}
                   </li>
                 ))}

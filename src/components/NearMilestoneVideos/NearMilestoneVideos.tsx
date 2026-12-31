@@ -1,11 +1,10 @@
 'use client';
 
-import Link from 'next/link';
 import { useId, useState } from 'react';
 
+import { TalentName } from '@/components/TalentName/TalentName';
 import { MORE_BUTTON, SECTION_HEADING, SECTION_LEAD } from '@/components/ui/type-scale';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
-import { talentNameColor } from '@/domain/talent/talent-theme';
 import type { TalentRef, VideoRef } from '@/domain/view/refs';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
@@ -171,19 +170,7 @@ function MilestoneTile({
         </span>
       </p>
       <p className="mt-1 text-[13px]">
-        {row.talent.href ? (
-          <Link
-            href={row.talent.href}
-            style={{ color: talentNameColor(row.talent.color) ?? undefined }}
-            className="relative z-10 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
-          >
-            {row.talent.name}
-          </Link>
-        ) : (
-          <span style={{ color: talentNameColor(row.talent.color) ?? undefined }}>
-            {row.talent.name}
-          </span>
-        )}
+        <TalentName talent={row.talent} />
       </p>
       <a
         href={row.video.watchUrl}

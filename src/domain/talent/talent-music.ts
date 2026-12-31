@@ -16,6 +16,7 @@
 
 import { first, type RawSearchParams } from '../search-params';
 import { gainOf, type SongGains } from '../song/song-growth';
+import type { SongGroup } from '../song/song-tags';
 import type { StreamKind, Talent } from '../types';
 import {
   buildFacetCounts,
@@ -75,6 +76,37 @@ export function talentMusicVideos(
   const ids = new Set(own.map((video) => video.id));
   const extra = karaoke.filter((video) => !ids.has(video.id) && isKaraoke(video));
   return [...own, ...extra].sort(byNewest);
+}
+
+/** What a talent's page knows of each song they have a video of: key → song. */
+export type TalentSongGroups = Map<
+  string,
+  {
+    /** Their own videos of it. */
+    videos: Pick<MusicVideo, 'id'>[];
+    /** Everyone's videos of it. */
+    total: number;
+    spellings: Set<string>;
+  }
+>;
+
+/**
+ * The songs among `videos`, cut from the whole catalog's groups. A search of these finds
+ * the same videos of theirs as a search of every song: a song they have no video of has
+ * nothing to add to their list.
+ */
+export function talentSongGroups(
+  groups: ReadonlyMap<string, SongGroup>,
+  videos: readonly MusicVideo[],
+): TalentSongGroups {
+  const own = new Set(videos.map((video) => video.id));
+  const songs: TalentSongGroups = new Map();
+  for (const [key, group] of groups) {
+    const theirs = group.videos.filter((video) => own.has(video.id)).map(({ id }) => ({ id }));
+    if (theirs.length === 0) continue;
+    songs.set(key, { videos: theirs, total: group.videos.length, spellings: group.spellings });
+  }
+  return songs;
 }
 
 /** Their videos, split into the tabs. Each list keeps the input's order. */
@@ -252,7 +284,7 @@ const byOldest = (a: MusicVideo, b: MusicVideo): number =>
 
 /**
  * Most viewed first; a tie, and the hidden counts at the end, go oldest first. The
- * same order as the talent page's most viewed songs (`buildOshiTop`).
+ * same order as the talent page's most viewed songs (`buildTopSongs`).
  */
 const byViews = (a: MusicVideo, b: MusicVideo): number => {
   if (a.viewCount === null || b.viewCount === null) {

@@ -461,7 +461,7 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
 - "Nothing matches", an empty list and the 404 page aren't failures, and don't look like one.
 - The band says what failed, in one sentence. The button says what it does next: only
   「もう一度読み込む」, with no count.
-- Put it in a `LiveMessage` that is on the page before anything fails and is never hidden,
+- Put it in a `StatusMessage` that is on the page before anything fails and is never hidden,
   with a new `turn` for each result. A screen reader then reads a second failure too.
 - Focus stays on the button when it fails and while it tries again. The page scrolls by the
   band's height, so the button doesn't move from under the finger. On success, focus goes
@@ -619,7 +619,7 @@ These show nothing, on purpose:
 | `LiveCalendar`, a month on a PC | The dimmed month shows it. The words are there on a phone and for screen readers |
 | `TalentUnitMates` | Only for new talents, so nothing is missing |
 | `SongStage` | It has no heading, and 「新しい歌」 on the same page says that there are none |
-| `AnniversaryBadges` | Marks that most videos don't have |
+| `VideoBadges` | Marks that most videos don't have |
 | `TalentToc`, `MusicPagination` | Links to nowhere |
 | `MusicFacetBar` | Nothing to choose from, and the list below says that it is empty |
 | `Backdrop`, the picture in `SongHero` | Decoration |
@@ -706,21 +706,19 @@ serves, the **rendering approach** (see §4 for the hybrid-charting rationale), 
 > **pre-aggregated, serializable** props (never raw rows — the lean-payload discipline from
 > the CHANGELOG 1.0.1 26 MB → <1 MB fix).
 
-### 3.1 Trophy Case — Persona A
+### 3.1 Moments (盛り上がった動画) — Persona A
 
 | Field | Value |
 | --- | --- |
 | **Serves** | Persona A · Talent Detail (`/[lang]/talents/[talentId]`) |
-| **Consumes** | `talent_milestones` — `kind`, `label`, `streamId`, `value`, `achievedAt`, `computedAt` |
-| **Kinds shipped** | `most_viewed_stream`, `nth_game_stream` (the "safe first two", `_milestones.ts`) |
-| **Render** | Custom markup + Tailwind (card grid of "trophies"); framer-motion entrance (Phase 4) |
-| **Drill-in** | Each milestone links to its achieving stream (`streamId`, nullable → no link) |
+| **Component** | `TalentMoments`, which replaced the Trophy Case in #387 |
+| **Consumes** | `talent_milestones` (`most_viewed_stream`, `nth_game_stream`, from `_milestones.ts`), the days a video's comments rose, and the video with the most likes and comments per view |
+| **Builder** | `src/domain/talent/moments.ts` |
+| **Render** | A list, newest first, each with its picture, or a plain panel when no video is known |
+| **Drill-in** | A moment opens its video on YouTube, when the video is known |
 
-A grid of celebratory cards — e.g. "🏆 Most-viewed stream ever — 1.2M views" and "🎮 100th
-Minecraft stream". Reads pre-localized `label` from the row; `value` formats per `kind`
-(view count vs the N). **Guardrails:** celebratory only — **never** "ranked #N among
-talents"; a talent with no qualifying milestone shows an encouraging empty state ("more to
-come"), never a zero or a deficit. Surface `computedAt` as "data as of".
+**Guardrails:** celebratory only — **never** "ranked #N among talents"; a talent without any
+moment gets words that don't read as a lack, never a zero or a deficit (§1.6).
 
 The nightly job deletes a kind the talent no longer has (`_milestone-write.ts`), as when
 one of ten game videos turns out to be the other's alone on a shared channel (#532). It
@@ -734,25 +732,24 @@ longer builds `talent_terms` and `copy-local-to-prod.ts` no longer copies it. Th
 itself stays until a later release drops it (a destructive change, so expand → contract,
 `WORKFLOW_RULES.md` §3.5). Nothing reads it.
 
-### 3.3 Growth sparklines — Personas A & B
+### 3.3 Views gained each week — Persona A
 
 | Field | Value |
 | --- | --- |
-| **Serves** | Persona A (glanceable, on Talent Detail) · Persona B (detailed, see §3.6) |
+| **Serves** | Persona A · Talent Detail |
+| **Component** | `TalentViews`, which replaced the growth sparkline (#386) |
 | **Consumes** | `talent_growth` — one row per talent, which the nightly job builds from `video_stats_history` |
-| **Derived** | **View Velocity** = `(view_count[t] − view_count[t−window]) / days(window)` (`YOUTUBE_ANALYTICS_SPEC.md` §3.2) |
-| **Builder** | New pure `src/domain/talent/growth.ts` — `buildGrowthSeries(history, window)` (null-safe deltas, plateau-aware) |
-| **Render** | Custom SVG sparkline (tiny, inline, no axes) for the glanceable A view |
-| **Scope** | **Never read `video_stats_history` on render.** Since #190 the series is precomputed nightly into `talent_growth` (one row per talent); the page reads that row (`ARCHITECTURE.md` §4.5.1) |
+| **Builder** | `src/domain/talent/weekly-views.ts` |
+| **Render** | HTML bars, on the server |
 
-A small inline trend line of a stream's (or talent's aggregate) view growth — the "is this
-still climbing?" glance. **Critical constraint:** `video_stats_history` is the one
-potentially large table, and scoping alone could not bound it (an `IN` list over a talent's
-videos cannot yield `captured_at` order from the `(video_id, captured_at)` PK, so every matching
-row is fetched and sorted). It is therefore **precomputed nightly** into `talent_growth` and
-never read at request time at all — see `ARCHITECTURE.md` §4.5.1. **Null-safety:** gaps
-(hidden counts) break the line rather than reading as 0. The richer multi-series desktop
-version is §3.6.
+How many views the talent's own channel gained each week, and their most viewed videos. A week
+without a record is striped and says so, never 0.
+
+**Critical constraint: never read `video_stats_history` on render.** It is the one potentially
+large table, and scoping alone could not bound it (an `IN` list over a talent's videos cannot
+yield `captured_at` order from the `(video_id, captured_at)` PK, so every matching row is fetched
+and sorted). Since #190 the series is **precomputed nightly** into `talent_growth`; the page reads
+that row (`ARCHITECTURE.md` §4.5.1).
 
 ### 3.4 Activity Heatmap — Persona B
 
@@ -761,7 +758,7 @@ version is §3.6.
 | **Serves** | Persona B · activity view (`/[lang]/talents?view=activity`) |
 | **Consumes** | `analytics_snapshots['activity_heatmap']` → `ActivityHeatmapPayload` (`_associations.ts`) |
 | **Payload** | `{ metric: 'stream_activity_volume', timeZone, dayOfWeekConvention, total, byDayOfWeek[7], byHour[24], grid[7][24] }` |
-| **Render** | Custom SVG 7×24 grid (an `ActivityHeatmap` component already exists — extend/point it at the snapshot) |
+| **Render** | HTML 7×24 grid (`ActivityHeatmap`) |
 | **Truthful data** | Render the payload's `timeZone` (`Asia/Tokyo`) caveat visibly; surface `computedAt` |
 
 A day-of-week × hour grid of stream-start volume. The payload is **read-whole** (one small
@@ -814,7 +811,7 @@ snapshot works too. Only this list changes: those tags keep their pages.
 - **If no tag is left,** the empty message only says that no tag meets the conditions. It
   fits both missing numbers and a list where every tag was a name.
 
-**The chart on `/tags`** (`GameCategoryTrends`, `grouped`) puts the ten categories in
+**The chart on `/tags`** (`CategoryTrends`, `grouped`) puts the ten categories in
 five groups when the page renders (`groupCategoryTrends`). The stored snapshot and the
 totals don't change. From bottom to top: game `#8FE3FF`, chatting `#4FA3D9`, singing
 `#C9B6FF`, Shorts `#6E6BD6`, and everything else `#3A4766`. The legend, the details and
@@ -867,9 +864,6 @@ nothing to show for the chosen numbers.
 - Buttons are at least 44px and wrap on narrow charts. A check mark shows the selected
   one.
 
-The talent page uses the same chart with all ten categories, their own colours and no
-outline (their contrast is #306). The buttons, layout, slider and translations are shared.
-
 **A tag's page** (`/tags/{tag}`) links back to `/tags`. `#tag` is the title, as on
 every list page (§1.0.1), and the newest video's picture is the backdrop, as on `/music`.
 
@@ -894,31 +888,20 @@ every list page (§1.0.1), and the newest video's picture is the backdrop, as on
   heading still counts the hosts.
 - The placeholder of a first visit is empty (§1.7), so no link in it can lose focus.
 
-### 3.6 Growth & trend charts (rich) — Persona B
+### 3.6 Growth & trend charts (rich) — removed
 
-| Field | Value |
-| --- | --- |
-| **Serves** | Persona B · Talent Detail (1024px and wider) |
-| **Consumes** | `talent_growth`, the same series as §3.3 |
-| **Render** | **Recharts** (the one place a chart library earns its weight — multi-series lines, axes, tooltips, optional zoom/brush) |
-| **Constraint** | Client-only, **`next/dynamic` import**, code-split per route — **must not** reach Persona A's mobile path |
-
-The desktop counterpart to the §3.3 sparkline: full multi-series growth-over-time (views /
-likes / comments) with axes, tooltips, and a date brush. This is the deliberate, **bounded**
-use of Recharts (see §4): its JS is dynamically imported, and **only** at 1024px and wider,
-so phones never load it. Drives "trending this
-week / what changed".
+The desktop chart of views, likes and comments over time, drawn with Recharts, is gone, and so is
+the library. `talent_growth` is now read only for the views gained each week (§3.3).
 
 ### 3.7 Mapping summary
 
 | Component | Persona | Surface | Table / payload | Render |
 | --- | --- | --- | --- | --- |
-| Trophy Case | A | Talent Detail | `talent_milestones` | Tailwind cards (+ framer-motion) |
-| Growth sparkline | A | Talent Detail | `talent_growth` | Custom SVG |
-| Activity Heatmap | B | `/talents?view=activity` | `analytics_snapshots['activity_heatmap']` | Custom SVG 7×24 |
-| Engagement-by-tag | B | `/tags` | `analytics_snapshots['tag_engagement']` | Links |
-| Category trends | B | `/tags`, Talent Detail | `analytics_snapshots['category_trends']`; on Talent Detail, the talent's own streams | Custom SVG stacked areas |
-| Growth/trend (rich) | B | Talent Detail (1024px and wider) | `talent_growth` | **Recharts** (dynamic) |
+| `TalentMoments` | A | Talent Detail | `talent_milestones` and two more (§3.1) | List |
+| `TalentViews` | A | Talent Detail | `talent_growth` | HTML bars |
+| `ActivityHeatmap` | B | `/talents?view=activity` | `analytics_snapshots['activity_heatmap']` | HTML grid 7×24 |
+| `EngagementByTag` | B | `/tags` | `analytics_snapshots['tag_engagement']` | Links |
+| `CategoryTrends` | B | `/tags` | `analytics_snapshots['category_trends']` | Custom SVG stacked areas |
 
 ### 3.8 Collab counts (#426)
 
@@ -1158,36 +1141,22 @@ each music video they hosted or took part in into exactly one tab:
 | **Framework** | **Next.js 16** App Router, **RSC-first**, Cache Components (`use cache`) | This is **not** the Next.js in your training data — read `node_modules/next/dist/docs/` before writing code (`AGENTS.md`). Pages are async Server Components that read the cache layer and pass serializable props. |
 | **UI** | **React 19**, **TypeScript**, **Tailwind CSS v4** | No Tailwind config file; the design tokens are in `src/app/globals.css`. Components are thin; logic lives in `src/domain/`. |
 | **Lint/format** | **Biome** (`npm run lint` = `biome check`) | CI gate. |
-| **Charting** | **Hybrid** (see rationale below) | Custom SVG (default) **+** Recharts (bounded). |
-| **Motion** | **framer-motion**, `prefers-reduced-motion`-aware | Micro-interactions only (entrance, hover); never required to convey data. |
+| **Charting** | Custom SVG and HTML | No chart library (see rationale below). |
+| **Motion** | CSS transitions, `prefers-reduced-motion`-aware | Micro-interactions only; never required to convey data. |
 | **Testing** | Vitest (unit/component) · Storybook 10 stories · Playwright e2e | All three are CI `verify` gates. Each new component ships a story + the relevant tests. |
 
-### 4.1 Hybrid charting — rationale
+### 4.1 Charts without a library — rationale
 
 The codebase has a **deliberate, documented** convention (`docs/visualizations.md`): charts
 are hand-rolled SVG or HTML fed by **pure `src/domain/` builders**, with **no charting
-library** except Recharts for the rich growth chart (the orbit graph and heatmap are SVG;
-the stream timeline's bars are HTML). That convention exists to keep the math exhaustively unit-testable, keep components
-thin, and keep client payloads/JS lean (the 26 MB → <1 MB lesson). We **keep it as the
-default** and add a chart library **only where it genuinely earns its bundle weight:**
+library**. It keeps the math exhaustively unit-testable, components thin, and client
+payloads/JS lean (the 26 MB → <1 MB lesson).
 
-- **Custom SVG (default)** — sparklines (§3.3), the activity heatmap (§3.4), engagement bars
-  (§3.5). These are simple geometry, render server-side or as tiny
-  client leaves, and stay consistent with the existing viz. **No new dependency.**
-- **Recharts (bounded)** — **only** the rich multi-series growth/trend charts (§3.6) for
-  the desktop Talent Detail page, where hand-rolling axes, tooltips, legends, and a date brush
-  would be net-negative effort. It is **client-only**, imported via **`next/dynamic`** (no
-  SSR), and only **at 1024px and wider**, so it never reaches Persona A's phone. If a lighter
-  library (e.g. an SVG-primitive lib) covers the need, it may substitute
-  — the requirement is "lightweight, dynamically imported, desktop-only", not Recharts
-  specifically.
-- **framer-motion** — micro-interactions, used only in the Trophy Case. Must honour
-  `prefers-reduced-motion` and never be load-bearing for meaning or a11y.
+The original plan allowed Recharts for one desktop chart (§3.6) and framer-motion for the
+Trophy Case (§3.1). Both components are gone, and nothing in `src/` imports either library.
 
-> **Bundle guardrail (binding).** Recharts and framer-motion are client-side. They must be
-> dynamically imported and code-split so a Persona A mobile request transfers neither unless
-> the specific component that needs it is on that route. This is enforced per child issue and
-> verified in review.
+> **Bundle guardrail (binding).** A library for charts or motion needs a reason that SVG, HTML
+> and CSS can't meet, a dynamic import, and must never reach Persona A's mobile path.
 
 ---
 

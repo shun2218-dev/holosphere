@@ -1,6 +1,7 @@
 import { VideoArt } from '@/components/VideoArt/VideoArt';
 import { primaryCategory } from '@/domain/tag/category-trends';
 import type { StreamCategory } from '@/domain/tag/tags';
+import { watchUrl } from '@/domain/view/refs';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
@@ -114,7 +115,7 @@ export function RecentVideos({
                 className={cn('min-w-0', index >= SHOWN_ON_PHONES && 'hidden md:block')}
               >
                 <a
-                  href={`https://www.youtube.com/watch?v=${video.id}`}
+                  href={watchUrl(video.id)}
                   target="_blank"
                   rel="noopener noreferrer"
                   data-testid={`recent-video-${video.id}`}

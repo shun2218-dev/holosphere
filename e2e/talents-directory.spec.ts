@@ -799,6 +799,8 @@ test.describe('Talents directory focus in forced colours', () => {
       await servePictures(page, { maxres: answer, sd: answer, hq: answer });
       await page.goto('/en/talents');
       const card = page.getByTestId(/^talent-card-/).nth(1);
+      // Nothing can take the focus until the streamed page is shown.
+      await expect(card).toBeVisible();
       if (kind === 'picture') {
         await expect
           .poll(() => card.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth))

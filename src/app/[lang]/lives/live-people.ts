@@ -1,11 +1,11 @@
 import 'server-only';
 
-import type { LivePerson } from '@/components/LiveTimeline/LiveTimeline';
 import { TALENTS } from '@/data/hololive';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { getTalents } from '@/db/queries';
 import type { LivePerformer } from '@/domain/live/live';
 import { talentPath } from '@/domain/talent/talent-url';
+import type { LivePerson } from '@/domain/view/live';
 import type { Locale } from '@/i18n/config';
 import { localizedTalentName } from '@/i18n/talent-name';
 

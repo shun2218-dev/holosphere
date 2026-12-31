@@ -1,21 +1,16 @@
 import Link from 'next/link';
-
-import {
-  AnniversaryBadges,
-  type AnniversaryLabels,
-} from '@/components/AnniversaryBadges/AnniversaryBadges';
-import { Icon } from '@/components/ui/Icon';
-import { VisuallyHidden } from '@/components/ui/VisuallyHidden';
+import { ViewCount } from '@/components/ui/ViewCount';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
-import { JAPAN_TIME_ZONE } from '@/domain/japan-year';
+import { VideoBadges, type VideoBadgesLabels } from '@/components/VideoBadges/VideoBadges';
 import type { AnniversaryBadge } from '@/domain/song/song-anniversary';
 import { songHubHref } from '@/domain/song/song-url';
 import { musicTalentPath } from '@/domain/talent/talent-url';
 import type { MusicDisplayKind } from '@/domain/video/music';
+import { watchUrl } from '@/domain/view/refs';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
-import { formatCount, formatDuration } from '@/utils/format';
+import { formatDuration, formatVideoDate } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
 /**
@@ -77,7 +72,7 @@ export interface VideoCardProps {
   /** Locale-resolved strings. Defaults to English so the component stands alone. */
   labels?: VideoCardLabels;
   /** Anniversary/milestone badge strings (issue #175). */
-  anniversaryLabels?: AnniversaryLabels;
+  badgeLabels?: VideoBadgesLabels;
   /** Preload the thumbnail (first grid row only). */
   priority?: boolean;
   className?: string;
@@ -92,53 +87,6 @@ export const DEFAULT_LABELS: VideoCardLabels = {
   otherCovers: 'See other covers ({count})',
 };
 
-/**
- * Locale-formatted upload date — shared with the song, tag and talent pages. The
- * date in Japan, like the rest of the site, whatever the server's zone (#309).
- */
-export function formatMusicDate(iso: string, locale: Locale): string {
-  return new Intl.DateTimeFormat(locale, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    timeZone: JAPAN_TIME_ZONE,
-  }).format(new Date(iso));
-}
-
-/**
- * A view count. `value: null` renders "—" + a sr-only note —
- * never 0. Exported for the song page (issue #156) so the
- * null-safe rendering has exactly one implementation.
- */
-export function MusicStat({
-  label,
-  value,
-  hiddenLabel,
-  locale,
-  testId,
-}: {
-  label: string;
-  value: number | null;
-  hiddenLabel: string;
-  locale: Locale;
-  testId: string;
-}) {
-  return (
-    <span className="inline-flex items-center gap-1 tabular-nums" data-testid={testId}>
-      <Icon name="eye" size="xs" />
-      <VisuallyHidden as="span">{label}</VisuallyHidden>
-      {value == null ? (
-        <>
-          <span aria-hidden="true">—</span>
-          <VisuallyHidden as="span">{hiddenLabel}</VisuallyHidden>
-        </>
-      ) : (
-        formatCount(value, locale)
-      )}
-    </span>
-  );
-}
-
 const CARD_LINK =
   'inline-flex min-h-8 items-center underline decoration-white/40 underline-offset-4 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus';
 
@@ -146,7 +94,7 @@ export function VideoCard({
   video,
   locale = 'en',
   labels = DEFAULT_LABELS,
-  anniversaryLabels,
+  badgeLabels,
   priority = false,
   className,
 }: VideoCardProps) {
@@ -159,7 +107,7 @@ export function VideoCard({
     >
       {/* Single external link = picture + title → one accessible name (the title). */}
       <a
-        href={`https://www.youtube.com/watch?v=${video.id}`}
+        href={watchUrl(video.id)}
         target="_blank"
         rel="noopener noreferrer"
         className="group block focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"
@@ -181,9 +129,9 @@ export function VideoCard({
       <div className="mt-1 flex flex-col text-[13px] text-muted">
         <p className="flex flex-wrap gap-x-2.5 tabular-nums">
           <span data-testid={`video-card-kind-${video.id}`}>{labels[video.kind]}</span>
-          <span>{formatMusicDate(video.startedAt, locale)}</span>
+          <span>{formatVideoDate(video.startedAt, locale)}</span>
           <span>{formatDuration(video.durationMin, locale)}</span>
-          <MusicStat
+          <ViewCount
             label={labels.views}
             value={video.viewCount}
             hiddenLabel={labels.statHidden}
@@ -225,7 +173,7 @@ export function VideoCard({
         </p>
 
         {video.badges && video.badges.length > 0 && (
-          <AnniversaryBadges badges={video.badges} locale={locale} labels={anniversaryLabels} />
+          <VideoBadges badges={video.badges} locale={locale} labels={badgeLabels} />
         )}
       </div>
     </article>

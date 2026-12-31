@@ -11,6 +11,8 @@ import NotFound from '../../not-found';
 import BranchPage, { generateMetadata, generateStaticParams } from './page';
 
 vi.mock('server-only', () => ({}));
+// Outside Next there is no cache to configure.
+vi.mock('next/cache', () => ({ cacheLife: () => {}, cacheTag: () => {} }));
 
 vi.mock('next/server', () => ({ connection: async () => {} }));
 

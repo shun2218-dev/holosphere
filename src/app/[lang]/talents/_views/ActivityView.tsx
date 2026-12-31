@@ -1,10 +1,9 @@
 import { connection } from 'next/server';
 
 import { ActivityHeatmap } from '@/components/ActivityHeatmap/ActivityHeatmap';
-import { AirtimeLeaderboard } from '@/components/AirtimeLeaderboard/AirtimeLeaderboard';
+import { AirtimeByTalent } from '@/components/AirtimeByTalent/AirtimeByTalent';
 import { GradientBackdrop } from '@/components/Backdrop/GradientBackdrop';
-import { CelebrationCalendar } from '@/components/CelebrationCalendar/CelebrationCalendar';
-import { FandomPulse } from '@/components/FandomPulse/FandomPulse';
+import { Celebrations } from '@/components/Celebrations/Celebrations';
 import {
   type NearMilestoneVideo,
   NearMilestoneVideos,
@@ -14,6 +13,7 @@ import {
   type RisingVideoRow,
   RisingVideos,
 } from '@/components/RisingVideos/RisingVideos';
+import { ViewsPerDay } from '@/components/ViewsPerDay/ViewsPerDay';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import {
   getAirtimeTotals,
@@ -162,7 +162,7 @@ export async function ActivityView({ locale }: { locale: Locale }) {
       <GradientBackdrop />
       <p className="mt-3.5 text-muted md:mt-3">{intro}</p>
 
-      <CelebrationCalendar
+      <Celebrations
         className="mt-14 md:mt-20"
         talents={celebrationTalents}
         referenceDate={today}
@@ -183,7 +183,7 @@ export async function ActivityView({ locale }: { locale: Locale }) {
         labels={t.milestones}
         locale={locale}
       />
-      <FandomPulse
+      <ViewsPerDay
         className={SECTION}
         points={fandomPulse.points}
         labels={t.pulse}
@@ -202,7 +202,7 @@ export async function ActivityView({ locale }: { locale: Locale }) {
         labels={t.heatmap}
         locale={locale}
       />
-      <AirtimeLeaderboard
+      <AirtimeByTalent
         className={SECTION}
         entries={airtimeEntries}
         channelNote={channelNote}

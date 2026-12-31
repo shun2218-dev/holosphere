@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 
 import { ErrorBand } from '@/components/ui/ErrorBand';
 import { Icon } from '@/components/ui/Icon';
-import { LiveMessage } from '@/components/ui/LiveMessage';
+import { StatusMessage } from '@/components/ui/StatusMessage';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
 import type { MomentKind, TalentMomentsLabels } from '@/domain/talent/moments';
 import { MOMENT_KINDS } from '@/domain/talent/moments';
+import { watchUrl } from '@/domain/view/refs';
 import { cn } from '@/utils/cn';
 import { fillTemplate } from '@/utils/template';
 
@@ -147,7 +148,7 @@ function MomentItem({
         {row.videoId ? (
           <a
             ref={rowRef}
-            href={`https://www.youtube.com/watch?v=${row.videoId}`}
+            href={watchUrl(row.videoId)}
             target="_blank"
             rel="noopener noreferrer"
             className={cn(
@@ -179,14 +180,14 @@ function MomentItem({
         ) : null}
       </div>
       {row.shareable ? (
-        <LiveMessage turn={turn} busy={sharing} data-testid={`moment-share-status-${row.key}`}>
+        <StatusMessage turn={turn} busy={sharing} data-testid={`moment-share-status-${row.key}`}>
           {status === 'copied' ? <p className="pb-3 text-muted text-xs">{labels.copied}</p> : null}
           {status === 'failed' ? (
             <ErrorBand size="sm" busy={sharing} className="mb-3">
               {labels.copyFailed}
             </ErrorBand>
           ) : null}
-        </LiveMessage>
+        </StatusMessage>
       ) : null}
     </li>
   );

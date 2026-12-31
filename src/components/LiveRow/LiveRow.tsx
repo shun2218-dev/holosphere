@@ -2,20 +2,8 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { Badge } from '@/components/ui/Badge';
+import type { LiveRowData } from '@/domain/view/live';
 import { cn } from '@/utils/cn';
-
-/** What one live's row needs, wherever it is listed: `/lives`, a talent's page, a song's. */
-export interface LiveRowData {
-  slug: string;
-  href: string;
-  title: string;
-  /** 「08.23–24」 */
-  date: string;
-  /** The first of those days, `YYYY-MM-DD`. */
-  startDate: string;
-  /** 「本日開催」, on a day with a show (#660). */
-  mark?: string | null;
-}
 
 /** The type of a row's title and its date. */
 export const LIVE_ROW_TITLE = 'text-[17px] leading-[1.45] [overflow-wrap:anywhere] md:text-xl';

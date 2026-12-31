@@ -2,11 +2,11 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
 import { TodayMark } from '@/components/LiveRow/LiveRow';
-import type { LivePerson } from '@/components/LiveTimeline/LiveTimeline';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
 import { TALENTS } from '@/data/hololive';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { talentTheme } from '@/domain/talent/talent-theme';
+import type { LivePerson } from '@/domain/view/live';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 

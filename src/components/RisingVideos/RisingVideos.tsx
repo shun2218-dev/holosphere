@@ -1,11 +1,10 @@
 'use client';
 
-import Link from 'next/link';
 import { type KeyboardEvent, useId, useRef, useState } from 'react';
 
+import { TalentName } from '@/components/TalentName/TalentName';
 import { MORE_BUTTON, SECTION_HEADING } from '@/components/ui/type-scale';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
-import { talentNameColor } from '@/domain/talent/talent-theme';
 import type { TalentRef, VideoRef } from '@/domain/view/refs';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
@@ -208,7 +207,6 @@ function RisingRow({
       : null;
   const age =
     'ageDays' in row ? fillTemplate(labels.age, { ago: formatAge(row.ageDays, locale) }) : null;
-  const nameStyle = { color: talentNameColor(row.talent.color) ?? undefined };
   const rankText = fillTemplate(labels.rank, { rank });
   const figure = (
     <>
@@ -238,17 +236,7 @@ function RisingRow({
               {rankText}
               {labels.rankSeparator}
             </span>
-            {row.talent.href ? (
-              <Link
-                href={row.talent.href}
-                style={nameStyle}
-                className="relative z-10 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
-              >
-                {row.talent.name}
-              </Link>
-            ) : (
-              <span style={nameStyle}>{row.talent.name}</span>
-            )}
+            <TalentName talent={row.talent} />
             {age ? (
               <span className="text-muted">
                 {labels.rankSeparator}

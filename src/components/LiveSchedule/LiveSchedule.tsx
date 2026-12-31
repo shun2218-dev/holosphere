@@ -1,9 +1,9 @@
-import Link from 'next/link';
 import { Fragment } from 'react';
 
-import type { LivePerson } from '@/components/LiveTimeline/LiveTimeline';
+import { LivePersonName } from '@/components/LivePersonName/LivePersonName';
 import { TalentAvatar } from '@/components/TalentAvatar/TalentAvatar';
 import { SECTION_HEADING } from '@/components/ui/type-scale';
+import type { LivePerson } from '@/domain/view/live';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
 import { fillTemplate } from '@/utils/template';
@@ -107,16 +107,10 @@ function Guests({
         {guests.map((guest, index) => (
           <Fragment key={guest.name}>
             {index > 0 ? labels.nameJoin : null}
-            {guest.id === null ? (
-              guest.name
-            ) : (
-              <Link
-                href={guest.href}
-                className="relative -my-2 inline-block py-2 underline decoration-1 underline-offset-4 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
-              >
-                {guest.name}
-              </Link>
-            )}
+            <LivePersonName
+              person={guest}
+              className="relative -my-2 inline-block py-2 underline decoration-1 underline-offset-4 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+            />
           </Fragment>
         ))}
       </p>

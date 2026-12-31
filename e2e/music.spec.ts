@@ -28,7 +28,7 @@ test.describe('Music catalog', () => {
     await expect(page.getByTestId('music-search-form')).toBeVisible();
     // Grid with data, encouraging empty state without — both are valid renders.
     await expect(
-      page.getByTestId('music-grid').or(page.getByTestId('music-grid-empty')),
+      page.getByTestId('video-grid').or(page.getByTestId('video-grid-empty')),
     ).toBeVisible();
     await expect(page.getByTestId('music-caveat')).toBeVisible();
   });
@@ -67,7 +67,7 @@ test.describe('Music catalog', () => {
       await page.getByTestId('music-search-input').press('Enter');
       await expect(page).toHaveURL(/\?q=cover/);
       await expect(
-        page.getByTestId('music-grid').or(page.getByTestId('music-grid-empty')),
+        page.getByTestId('video-grid').or(page.getByTestId('video-grid-empty')),
       ).toBeVisible();
 
       // Choices without results are hidden, so a seed with no music has none to

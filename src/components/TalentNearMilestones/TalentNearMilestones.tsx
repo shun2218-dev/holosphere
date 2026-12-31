@@ -1,6 +1,7 @@
 import { VideoArt } from '@/components/VideoArt/VideoArt';
 import { type SongGains, songGrowth } from '@/domain/song/song-growth';
 import type { HighlightVideo } from '@/domain/talent/music-highlights';
+import { watchUrl } from '@/domain/view/refs';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { formatCount, formatCountUp } from '@/utils/format';
@@ -65,7 +66,7 @@ export function TalentNearMilestones({
         {rows.map(({ video, views, milestone, eta }) => (
           <li key={video.id} className="border-white/14 border-t">
             <a
-              href={`https://www.youtube.com/watch?v=${video.id}`}
+              href={watchUrl(video.id)}
               target="_blank"
               rel="noopener noreferrer"
               data-testid={`near-milestone-${video.id}`}

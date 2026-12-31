@@ -4,7 +4,7 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ActivityHeatmap } from '@/components/ActivityHeatmap/ActivityHeatmap';
-import { CelebrationCalendar } from '@/components/CelebrationCalendar/CelebrationCalendar';
+import { Celebrations } from '@/components/Celebrations/Celebrations';
 import { CelebrationLocalTime } from '@/components/TalentHero/CelebrationLocalTime';
 import { TalentHero } from '@/components/TalentHero/TalentHero';
 import { buildActivityHeatmap, type ActivityHeatmap as HeatmapData } from '@/domain/heatmap';
@@ -93,7 +93,7 @@ const heatmap =
 const calendar =
   (locale: Locale): Draw =>
   (timeZone) => (
-    <CelebrationCalendar
+    <Celebrations
       talents={TALENTS}
       pictures={{}}
       referenceDate="2026-12-04"

@@ -21,7 +21,6 @@ import {
   buildSongSteps,
   hasKindChips,
   headerArtOf,
-  newestSongs,
   parseTalentMusicParams,
   ROWS_PER_LOAD,
   songCounts,
@@ -33,7 +32,7 @@ import {
 } from '@/domain/talent/talent-music';
 import { talentTheme } from '@/domain/talent/talent-theme';
 import { musicTalentPath, talentPath, talentsHref } from '@/domain/talent/talent-url';
-import { listSongs, musicKindOf, songDisplayKindOf } from '@/domain/video/music';
+import { musicKindOf, songDisplayKindOf } from '@/domain/video/music';
 import { musicCatalogHref } from '@/domain/video/video-url';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
@@ -61,12 +60,8 @@ const PICTURES = new Map(
   TALENT_PICTURES.map(({ talentId, videoId, crop }) => [talentId, { videoId, crop }]),
 );
 
-/** How many of hololive's newest songs an empty page offers instead. */
-const NEW_SONGS = 3;
-
 // One talent per locale at build, like the talent page (see `sample-params.ts`):
-// every other talent is rendered on its first request, and the `use cache`
-// catalog read makes that cheap.
+// every other talent is rendered on its first request.
 export function generateStaticParams() {
   return [{ talentId: SAMPLE_TALENT_ID }];
 }
@@ -147,7 +142,7 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
   const data = await getTalentMusicData(talentId);
   // Checked before streaming. This only matters if the roster changed in between.
   if (!data) notFound();
-  const { catalog, roster, talent, tabs } = data;
+  const { newest, statsAsOf, roster, talent, tabs } = data;
 
   const name = localizedTalentName(talent, locale);
   const format = formatters(locale);
@@ -223,7 +218,7 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
             newSongs={{
               heading: t.empty.newSongs,
               sub: t.empty.newSongsSub,
-              songs: newestSongs(listSongs(catalog.videos), NEW_SONGS).map((video) => ({
+              songs: newest.map((video) => ({
                 id: video.id,
                 title: video.title,
                 kind: dict.music.card[songDisplayKindOf(video)],
@@ -294,11 +289,11 @@ async function TalentMusicContent({ params, searchParams }: PageProps) {
           <footer className="flex flex-col gap-4 text-[13px] text-muted leading-[1.8]">
             {catalogLink}
             <div>
-              {catalog.statsAsOf ? (
+              {statsAsOf ? (
                 <p data-testid="music-as-of">
                   {joinSentences(
                     locale,
-                    fillTemplate(t.footer.updated, { date: format.fullDate(catalog.statsAsOf) }),
+                    fillTemplate(t.footer.updated, { date: format.fullDate(statsAsOf) }),
                     t.footer.gain,
                   )}
                 </p>

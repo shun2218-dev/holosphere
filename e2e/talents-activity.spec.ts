@@ -14,12 +14,12 @@ test.describe('Talents — activity view', () => {
   test('renders the activity sections, one column, in order', async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Talents');
     for (const id of [
-      'celebration-calendar',
+      'celebrations',
       'rising-videos',
       'near-milestone-videos',
-      'fandom-pulse',
+      'views-per-day',
       'activity-heatmap',
-      'airtime-leaderboard',
+      'airtime-by-talent',
     ]) {
       await expect(page.getByTestId(id)).toBeVisible();
     }
@@ -28,9 +28,9 @@ test.describe('Talents — activity view', () => {
   });
 
   test('keeps the airtime list closed until it is opened', async ({ page }) => {
-    const airtime = page.getByTestId('airtime-leaderboard');
+    const airtime = page.getByTestId('airtime-by-talent');
     await expect(airtime).not.toHaveAttribute('open');
-    await expect(page.getByTestId(/^leaderboard-link-/).first()).toBeHidden();
+    await expect(page.getByTestId(/^airtime-link-/).first()).toBeHidden();
   });
 
   test('does NOT carry the tag-axis boards — those live on /tags now', async ({ page }) => {
@@ -43,11 +43,11 @@ test.describe('Talents — activity view', () => {
     await expect(page.getByTestId('talent-view-roster')).not.toHaveAttribute('aria-current');
   });
 
-  test('drills down from the leaderboard to a talent page and back to the directory', async ({
+  test('drills down from the airtime list to a talent page and back to the directory', async ({
     page,
   }) => {
-    await page.getByTestId('airtime-leaderboard').locator('summary').click();
-    const link = page.getByTestId(/^leaderboard-link-/).first();
+    await page.getByTestId('airtime-by-talent').locator('summary').click();
+    const link = page.getByTestId(/^airtime-link-/).first();
     await expect(link).toBeVisible();
     await link.click();
 
@@ -83,7 +83,7 @@ test.describe('Talents — activity view in Japanese (#419)', () => {
       await page.setViewportSize({ width, height: 844 });
       await page.goto('/ja/talents?view=activity');
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Talents タレント');
-      await expect(page.getByTestId('celebration-calendar')).toBeVisible();
+      await expect(page.getByTestId('celebrations')).toBeVisible();
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );

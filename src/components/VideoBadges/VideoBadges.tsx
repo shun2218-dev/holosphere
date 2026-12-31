@@ -1,0 +1,77 @@
+import { Badge, type BadgeTone } from '@/components/ui/Badge';
+import { Icon, type IconName } from '@/components/ui/Icon';
+import type { AnniversaryBadge } from '@/domain/song/song-anniversary';
+import type { Locale } from '@/i18n/config';
+import type { Dictionary } from '@/i18n/types';
+import { cn } from '@/utils/cn';
+import { formatCount } from '@/utils/format';
+import { fillTemplate } from '@/utils/template';
+
+/**
+ * Celebration badges for one song card (issue #175) — a pure, thin renderer over
+ * {@link AnniversaryBadge} data the page derives with `anniversaryBadges()`. It
+ * states a fact ("3-year anniversary", "1M+ views") and never ranks or compares,
+ * so it is safe on any card under the no-shaming rule.
+ *
+ * Renders nothing when there is nothing to celebrate (empty `badges`), so callers
+ * can drop it in unconditionally without guarding.
+ */
+export type VideoBadgesLabels = Dictionary['music']['anniversary'];
+
+export const DEFAULT_LABELS: VideoBadgesLabels = {
+  listAria: 'Milestones',
+  anniversary: '{years}-year anniversary',
+  viewMilestone: '{value}+ views',
+};
+
+export interface VideoBadgesProps {
+  badges: readonly AnniversaryBadge[];
+  locale?: Locale;
+  labels?: VideoBadgesLabels;
+  className?: string;
+}
+
+function badgeText(badge: AnniversaryBadge, locale: Locale, labels: VideoBadgesLabels): string {
+  if (badge.kind === 'anniversary') {
+    return fillTemplate(labels.anniversary, { years: badge.years });
+  }
+  return fillTemplate(labels.viewMilestone, { value: formatCount(badge.threshold, locale) });
+}
+
+/** Per-kind icon + tint (icon is `aria-hidden`; the text carries the meaning). */
+const BADGE_STYLE: Record<AnniversaryBadge['kind'], { icon: IconName; tone: BadgeTone }> = {
+  anniversary: { icon: 'cake', tone: 'rose' },
+  view_milestone: { icon: 'trophy', tone: 'amber' },
+};
+
+/** Marks on a video's card. Most videos have none, so without any it shows nothing (#529). */
+export function VideoBadges({
+  badges,
+  locale = 'en',
+  labels = DEFAULT_LABELS,
+  className,
+}: VideoBadgesProps) {
+  if (badges.length === 0) return null;
+
+  return (
+    <ul
+      aria-label={labels.listAria}
+      className={cn('flex flex-wrap items-center gap-1.5', className)}
+      data-testid="video-badges"
+    >
+      {badges.map((badge) => {
+        const style = BADGE_STYLE[badge.kind];
+        const key =
+          badge.kind === 'anniversary' ? `anniversary-${badge.years}` : `views-${badge.threshold}`;
+        return (
+          <li key={key}>
+            <Badge tone={style.tone} data-testid={`video-badge-${badge.kind}`}>
+              <Icon name={style.icon} />
+              {badgeText(badge, locale, labels)}
+            </Badge>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

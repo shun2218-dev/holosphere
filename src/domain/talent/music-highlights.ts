@@ -5,7 +5,7 @@
 
 import { isOwnVideo } from '@/data/shared-channel';
 
-import { buildOshiTop } from '../song/oshi-song-top';
+import { buildTopSongs } from '../song/top-songs';
 import { nextViewMilestone } from '../song/view-milestones';
 import {
   isDance,
@@ -134,7 +134,7 @@ export function buildMusicHighlights(
   const art = vertical.length > 0 ? vertical : own.slice(0, 1);
   const { singing, karaoke } = countSinging(newest);
 
-  const top = buildOshiTop(songs, TOP)
+  const top = buildTopSongs(songs, TOP)
     .filter((row) => row.rank !== null)
     .map((row) => pick(row.video));
   const originals = songs

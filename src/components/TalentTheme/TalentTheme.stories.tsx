@@ -17,7 +17,7 @@ const Sample = () => (
 );
 
 const meta = {
-  title: 'Talent/TalentTheme',
+  title: 'Shared/TalentTheme',
   component: TalentTheme,
   parameters: { layout: 'fullscreen' },
   args: { children: <Sample /> },

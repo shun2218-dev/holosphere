@@ -1,6 +1,7 @@
 import Link from 'next/link';
 
 import { VideoArt } from '@/components/VideoArt/VideoArt';
+import { watchUrl } from '@/domain/view/refs';
 import { cn } from '@/utils/cn';
 
 export interface NewSongView {
@@ -67,7 +68,7 @@ export function TalentMusicEmpty({ heading, body, recent, newSongs }: TalentMusi
             {newSongs.songs.map((song) => (
               <li key={song.id} className="border-white/12 border-t py-4">
                 <a
-                  href={`https://www.youtube.com/watch?v=${song.id}`}
+                  href={watchUrl(song.id)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={cn('group grid grid-cols-[128px_minmax(0,1fr)] gap-3.5', FOCUS)}

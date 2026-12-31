@@ -17,12 +17,12 @@ import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { LIST_PAGE } from '@/components/ui/list-page';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SummaryText } from '@/components/ui/SummaryText';
-import { formatMusicDate } from '@/components/VideoCard/VideoCard';
 import { ENDED_IDS } from '@/data/ended-activities';
 import { LIVES } from '@/data/lives';
 import { ROSTER_ORDER } from '@/data/roster-order';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
-import { getHostTotals, getMusicCatalog, getTalents } from '@/db/queries';
+import { getBranchSongs } from '@/db/music-pages';
+import { getHostTotals, getTalents } from '@/db/queries';
 import { BRANCH_PARAM, branchPath, parseBranchParam } from '@/domain/branch/branch-param';
 import { type BranchMember, buildBranchGroups, buildBranchView } from '@/domain/branch/branch-view';
 import { livesPath } from '@/domain/live/live-url';
@@ -36,7 +36,7 @@ import {
 import { branchOf } from '@/domain/talent/talent-directory';
 import { talentPath, talentsHref } from '@/domain/talent/talent-url';
 import { BRANCH_LABELS, BRANCHES, type BranchId } from '@/domain/types';
-import { isShorts, listBranchSongs } from '@/domain/video/music';
+import { isShorts } from '@/domain/video/music';
 import { musicCatalogHref } from '@/domain/video/video-url';
 import { talentRef } from '@/domain/view/refs';
 import { affiliationParts } from '@/i18n/affiliation-label';
@@ -47,8 +47,9 @@ import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd, buildItemListJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
-import { formatDuration } from '@/utils/format';
+import { formatDuration, formatVideoDate } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
+
 import { livePeople } from '../../lives/live-people';
 import { liveRow } from '../../lives/live-row';
 import NotFound from '../../not-found';
@@ -207,11 +208,11 @@ async function BranchTop({ branch, locale }: BranchProps) {
 }
 
 async function BranchContent({ branch, locale }: BranchProps) {
-  const [dict, roster, totals, catalog, livePersonOf] = await Promise.all([
+  const [dict, roster, totals, songs, livePersonOf] = await Promise.all([
     getDictionary(locale),
     getTalents(),
     getHostTotals(),
-    getMusicCatalog(),
+    getBranchSongs(branch, SONGS_SHOWN),
     livePeople(locale),
   ]);
   // "Today" is different on every request, so it waits for one. It is the day in Japan.
@@ -264,8 +265,6 @@ async function BranchContent({ branch, locale }: BranchProps) {
       headCount: live.talentIds.length,
     }));
 
-  const songs = listBranchSongs(catalog.videos, branch, roster);
-
   const active = roster.filter((talent) => isInBranch(talent.id) && !ENDED_IDS.has(talent.id));
   const monthDay = new Intl.DateTimeFormat(locale, {
     // 「1月4日」, "Jan 4": it fits its column on a phone.
@@ -284,16 +283,17 @@ async function BranchContent({ branch, locale }: BranchProps) {
     ),
   }));
 
+  const [newestSong] = songs.newest;
   const toc = [
     { id: 'lives', label: t.toc.lives, count: lives.length },
-    { id: 'songs', label: t.toc.songs, count: songs.length },
+    { id: 'songs', label: t.toc.songs, count: songs.count },
     { id: 'celebrations', label: t.toc.celebrations, count: celebrations.length },
   ].filter(({ count }) => count > 0);
 
   return (
     <>
-      {songs[0] ? (
-        <Backdrop art={[{ videoId: songs[0].id, vertical: isShorts(songs[0]) }]} />
+      {newestSong ? (
+        <Backdrop art={[{ videoId: newestSong.id, vertical: isShorts(newestSong) }]} />
       ) : null}
       <BranchToc items={toc} label={t.toc.aria} />
       <BranchGroups groups={groups} labels={t.groups} />
@@ -305,16 +305,16 @@ async function BranchContent({ branch, locale }: BranchProps) {
         rowLabels={dict.lives}
       />
       <BranchSongs
-        songs={songs.slice(0, SONGS_SHOWN).map((video) => ({
+        songs={songs.newest.map((video) => ({
           id: video.id,
           title: video.title,
           people: videoOwnerNames(video, nameOf, locale),
-          date: formatMusicDate(video.startedAt, locale),
+          date: formatVideoDate(video.startedAt, locale),
         }))}
         more={{
-          label: fillTemplate(songs.length === 1 ? t.songs.allOne : t.songs.allOther, {
+          label: fillTemplate(songs.count === 1 ? t.songs.allOne : t.songs.allOther, {
             branch: label,
-            count: number.format(songs.length),
+            count: number.format(songs.count),
           }),
           href: musicCatalogHref(locale, { branch }),
         }}

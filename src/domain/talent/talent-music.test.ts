@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { searchSongKeys, videoIdsOfSongs } from '../song/song-search';
+import { groupSongs } from '../song/song-tags';
 import { listSongs, type MusicVideo } from '../video/music';
 import { buildMusicHighlights } from './music-highlights';
 import {
@@ -23,6 +25,7 @@ import {
   tabLinkState,
   talentMusicHref,
   talentMusicVideos,
+  talentSongGroups,
   visibleTabs,
 } from './talent-music';
 
@@ -497,5 +500,45 @@ describe('groupByYear', () => {
       { startedAt: '2025-12-31T14:00:00.000Z' },
     ];
     expect(groupByYear(items).map((g) => g.year)).toEqual([2026, 2025]);
+  });
+});
+
+describe('talentSongGroups (#697)', () => {
+  const same = (tag: string) => (tag === 'phony' ? 'フォニイ' : tag);
+  const all = [
+    video('mine-1', '2026-03-01', { tags: ['cover', 'フォニイ'] }),
+    video('mine-2', '2026-02-01', { tags: ['cover', 'アイドル', 'メドレー'] }),
+    video('other-1', '2026-01-03', { tags: ['cover', 'phony'], participantIds: ['toko'] }),
+    video('other-2', '2026-01-02', { tags: ['cover', 'アイドル'], participantIds: ['toko'] }),
+    video('other-3', '2026-01-01', { tags: ['cover', '王道アイドル'], participantIds: ['toko'] }),
+  ];
+  const groups = groupSongs(all, new Set(['cover']), same);
+  const mine = talentMusicVideos(all, [], 'me');
+  const songs = talentSongGroups(groups, mine);
+
+  it('keeps only the songs they have a video of, with everyone’s count', () => {
+    expect(new Map([...songs].map(([key, song]) => [key, song.total]))).toEqual(
+      new Map([
+        ['フォニイ', 2],
+        ['アイドル', 2],
+        ['メドレー', 1],
+      ]),
+    );
+  });
+
+  // `phony` is a spelling only someone else's video uses, and 王道 is a song they don't have.
+  it.each([
+    'フォニイ',
+    'phony',
+    'アイドル',
+    'アイ',
+    'メド',
+    '王道',
+    'x',
+  ])('a search for %s finds the same videos of theirs as in the whole catalog', (q) => {
+    const ownIds = new Set(ids(mine));
+    const whole = videoIdsOfSongs(groups, searchSongKeys(q, groups, same));
+    const own = videoIdsOfSongs(songs, searchSongKeys(q, songs, same));
+    expect(own).toEqual(new Set([...whole].filter((id) => ownIds.has(id))));
   });
 });

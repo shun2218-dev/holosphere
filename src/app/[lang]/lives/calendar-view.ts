@@ -1,10 +1,10 @@
 import type { LiveCalendarProps } from '@/components/LiveCalendar/LiveCalendar';
-import type { LiveRowItem } from '@/components/LiveTimeline/LiveTimeline';
 import type { Live } from '@/domain/live/live';
 import { type CalendarMonth, calendarYears } from '@/domain/live/live-calendar';
 import { longLiveDate } from '@/domain/live/live-date';
 import { type LiveListChoice, livesPath } from '@/domain/live/live-url';
 import { talentNameColor } from '@/domain/talent/talent-theme';
+import type { LiveRowItem } from '@/domain/view/live';
 import type { Locale } from '@/i18n/config';
 
 /** A live of this many or more is in the site's colour, not the first one's. Guests don't count. */

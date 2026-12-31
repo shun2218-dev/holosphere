@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
-import type { LivePerson } from '@/components/LiveTimeline/LiveTimeline';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
+import type { LivePerson } from '@/domain/view/live';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 

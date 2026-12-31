@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildOshiTop } from '../song/oshi-song-top';
+import { buildTopSongs } from '../song/top-songs';
 import { isDance, listSongs, type MusicFilter, type MusicVideo } from '../video/music';
 import { musicHrefAt } from '../video/video-url';
 import { buildMusicHighlights } from './music-highlights';
@@ -129,7 +129,7 @@ describe('buildMusicHighlights', () => {
       video('first', 4, { viewCount: 20 }),
     ];
     const songs = listSongs(videos);
-    const top5 = buildOshiTop(songs).map((row) => row.video.id);
+    const top5 = buildTopSongs(songs).map((row) => row.video.id);
     expect(top5).toEqual(['first', 'second']);
     expect(ids(buildMusicHighlights(videos, 'me').top)).toEqual(top5);
 

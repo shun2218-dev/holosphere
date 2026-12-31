@@ -9,6 +9,8 @@ import NotFound from '../../../not-found';
 import TalentMusicPage, { generateMetadata } from './page';
 
 vi.mock('server-only', () => ({}));
+// Outside Next there is no cache to configure.
+vi.mock('next/cache', () => ({ cacheLife: () => {}, cacheTag: () => {} }));
 
 const reads = vi.hoisted(() => ({
   catalog: 0,
