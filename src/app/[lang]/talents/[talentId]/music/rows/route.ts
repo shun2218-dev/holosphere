@@ -26,8 +26,8 @@ const notFound = () =>
  * first segment isn't a locale to the 404 page before dynamic routes match, so a
  * dynamic route under `/api/` never runs. The proxy passes locale paths through.
  *
- * Every read is a `use cache` query (the catalog, the roster, the talent's karaoke
- * streams), so this adds no database read of its own. An unknown talent is a 404,
+ * Every read is a `use cache` query (the roster, and what the talent's page needs of
+ * their videos), so this adds no database read of its own. An unknown talent is a 404,
  * checked before the per-talent read.
  */
 export async function GET(

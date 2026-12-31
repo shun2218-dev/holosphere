@@ -7,6 +7,8 @@ import type { MusicVideo } from '@/domain/video/music';
 import { GET } from './route';
 
 vi.mock('server-only', () => ({}));
+// Outside Next there is no cache to configure.
+vi.mock('next/cache', () => ({ cacheLife: () => {}, cacheTag: () => {} }));
 
 const short = (i: number): MusicVideo => ({
   id: `short-${String(i).padStart(3, '0')}`,
