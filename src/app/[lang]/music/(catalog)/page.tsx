@@ -52,7 +52,8 @@ import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
 import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
-import { getSiteUrl, SITE_NAME } from '@/site';
+import { pageTrail } from '@/seo/page-trail';
+import { getSiteUrl } from '@/site';
 import { cn } from '@/utils/cn';
 import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
@@ -123,10 +124,10 @@ export default async function MusicPage({ params, searchParams }: PageProps) {
   return (
     <main className={LIST_PAGE}>
       <JsonLd
-        data={buildBreadcrumbJsonLd(getSiteUrl(), [
-          { name: SITE_NAME, path: `/${locale}` },
-          { name: dict.meta.musicTitle, path: `/${locale}/music` },
-        ])}
+        data={buildBreadcrumbJsonLd(
+          getSiteUrl(),
+          pageTrail(locale, dict, { name: dict.meta.musicTitle, path: `/${locale}/music` }),
+        )}
       />
       <MusicHeader locale={locale} dict={dict} view="videos" />
       <PageSuspense>

@@ -114,8 +114,10 @@ it('shows the other order as it is: the first id first, with the same collabs', 
   const { html, errors } = await htmlOf('ja', 'miko', 'hoshimachi-suisei', { host: 'miko' });
   expect(errors).toEqual([]);
   expect(navigation.permanentRedirect).not.toHaveBeenCalled();
-  // さくらみこ first: the way back is to her, and her name comes before 星街すいせい.
-  expect(html).toMatch(/data-testid="pair-back"[^>]*href="\/ja\/talents\/miko"/);
+  // さくらみこ's name comes first. The trail is the same in both orders (#701).
+  const trail = html.match(/<nav[^>]*data-testid="breadcrumb".*?<\/nav>/)?.[0];
+  expect(trail).toContain('href="/ja/talents/hoshimachi-suisei"');
+  expect(trail).toContain('星街すいせいとさくらみこ</span>');
   expect(html.indexOf('data-testid="pair-name-miko"')).toBeLessThan(
     html.indexOf('data-testid="pair-name-hoshimachi-suisei"'),
   );

@@ -46,7 +46,8 @@ import type { Dictionary } from '@/i18n/types';
 import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd, buildItemListJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
-import { getSiteUrl, SITE_NAME } from '@/site';
+import { pageTrail } from '@/seo/page-trail';
+import { getSiteUrl } from '@/site';
 
 import { calendarView } from './calendar-view';
 import { livePeople } from './live-people';
@@ -93,10 +94,10 @@ export default async function LivesPage({ params, searchParams }: PageProps) {
   return (
     <main className={LIST_PAGE}>
       <JsonLd
-        data={buildBreadcrumbJsonLd(siteUrl, [
-          { name: SITE_NAME, path: `/${locale}` },
-          { name: t.title, path: livesPath(locale) },
-        ])}
+        data={buildBreadcrumbJsonLd(
+          siteUrl,
+          pageTrail(locale, dict, { name: t.title, path: livesPath(locale) }),
+        )}
       />
       <PageHeader
         title={<SectionTitle section="lives" locale={locale} label={t.title} />}

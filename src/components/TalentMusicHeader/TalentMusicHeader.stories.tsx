@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
+import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENTS } from '@/data/hololive';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
@@ -10,6 +11,7 @@ import { talentTheme } from '@/domain/talent/talent-theme';
 import type { MusicVideo } from '@/domain/video/music';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
+import { pageTrail } from '@/seo/page-trail';
 
 import { TalentMusicHeader } from './TalentMusicHeader';
 
@@ -50,17 +52,29 @@ const summaryOf = (name: string, list: MusicVideo[], lang: 'ja' | 'en' = 'ja') =
     lang,
   );
 
+const trailOf = (name: string, lang: 'ja' | 'en') => {
+  const dict = lang === 'ja' ? ja : en;
+  return (
+    <Breadcrumb
+      crumbs={pageTrail(
+        lang,
+        dict,
+        { name: dict.meta.talentsTitle, path: `/${lang}/talents` },
+        { name, path: `/${lang}/talents/id` },
+        { name: dict.meta.musicTitle, path: `/${lang}/talents/id/music` },
+      )}
+      navLabel={dict.nav.breadcrumb}
+    />
+  );
+};
+
 const meta = {
   title: 'Talent/TalentMusicHeader',
   component: TalentMusicHeader,
   parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
   args: {
     title: '星街すいせいの歌',
-    back: {
-      label: '星街すいせい',
-      href: '/ja/talents/hoshimachi-suisei',
-      navLabel: 'パンくずリスト',
-    },
+    trail: trailOf('星街すいせい', 'ja'),
     count: { value: '92', unit: '本' },
     summary: summaryOf('星街すいせい', songs(92, 46, 8)),
     note: ja.music.talent.note,
@@ -88,10 +102,10 @@ export const Populated: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent('星街すいせいの歌');
     await expect(canvas.getByTestId('talent-music-count')).toHaveTextContent('92');
-    await expect(canvas.getByTestId('talent-music-back')).toHaveAttribute(
-      'href',
-      '/ja/talents/hoshimachi-suisei',
-    );
+    // Four pictures with no space between the two rows, however tall the text beside them is.
+    const art = canvas.getByTestId('talent-music-art');
+    const boxes = [...art.children].map((picture) => picture.getBoundingClientRect());
+    await expect(boxes[2].top).toBeCloseTo(boxes[0].bottom, 0);
     await expect(canvas.getByTestId('talent-music-art').children).toHaveLength(4);
     // The kinds in a sentence (#445), without the most viewed song.
     await expect(canvas.getByTestId('talent-music-summary')).toHaveTextContent(
@@ -104,11 +118,7 @@ export const Populated: Story = {
 export const English: Story = {
   args: {
     title: 'Hoshimachi Suisei’s songs',
-    back: {
-      label: 'Hoshimachi Suisei',
-      href: '/en/talents/hoshimachi-suisei',
-      navLabel: 'Breadcrumb',
-    },
+    trail: trailOf('Hoshimachi Suisei', 'en'),
     count: { value: '30', unit: 'songs' },
     summary: summaryOf('Hoshimachi Suisei', songs(30, 4, 6), 'en'),
     note: en.music.talent.note,
@@ -133,6 +143,7 @@ export const OnANarrowPhone: Story = {
 export const OneSongLongName: Story = {
   args: {
     title: 'ラオーラ・パンテーラ・ジ・アンブレイカブル・ウルトラロングネームの歌',
+    trail: trailOf('ラオーラ・パンテーラ・ジ・アンブレイカブル・ウルトラロングネーム', 'ja'),
     count: { value: '1', unit: '本' },
     summary: summaryOf(
       'ラオーラ・パンテーラ・ジ・アンブレイカブル・ウルトラロングネーム',
@@ -147,7 +158,7 @@ export const Empty: Story = {
   parameters: { talentId: 'sorashina-sopia' },
   args: {
     title: '宙科そぴあの歌',
-    back: { label: '宙科そぴあ', href: '/ja/talents/sorashina-sopia', navLabel: 'パンくずリスト' },
+    trail: trailOf('宙科そぴあ', 'ja'),
     count: null,
     summary: null,
     note: null,

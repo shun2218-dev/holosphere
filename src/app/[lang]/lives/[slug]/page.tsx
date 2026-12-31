@@ -44,7 +44,8 @@ import type { Dictionary } from '@/i18n/types';
 import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
-import { getSiteUrl, SITE_NAME } from '@/site';
+import { pageTrail } from '@/seo/page-trail';
+import { getSiteUrl } from '@/site';
 import { fillTemplate } from '@/utils/template';
 
 import NotFound from '../../not-found';
@@ -111,28 +112,24 @@ export default async function LivePage({ params, searchParams }: PageProps) {
     .map((person) => (person.id === null ? undefined : person.picture))
     .find((found) => found !== undefined);
 
+  const trail = pageTrail(
+    locale,
+    dict,
+    { name: dict.lives.title, path: livesPath(locale) },
+    { name: live.title, path: livePath(locale, live.slug) },
+  );
+
   return (
     <TalentTheme theme={theme}>
-      <main className="mx-auto w-full max-w-[1280px] flex-1 px-5 pt-5 pb-12 text-ink md:px-10 md:pt-7 md:pb-[72px]">
-        <JsonLd
-          data={buildBreadcrumbJsonLd(getSiteUrl(), [
-            { name: SITE_NAME, path: `/${locale}` },
-            { name: dict.lives.title, path: livesPath(locale) },
-            { name: live.title, path: livePath(locale, live.slug) },
-          ])}
-        />
+      <main className="mx-auto w-full max-w-[1280px] flex-1 px-5 pb-12 text-ink md:px-10 md:pb-[72px]">
+        <JsonLd data={buildBreadcrumbJsonLd(getSiteUrl(), trail)} />
         {picture ? (
           <Backdrop
             art={[{ videoId: picture.videoId, vertical: false }]}
             tone={theme ? 'faint' : 'site'}
           />
         ) : null}
-        <Breadcrumb
-          href={livesPath(locale)}
-          label={t.back}
-          navLabel={dict.nav.breadcrumb}
-          testId="back-to-lives"
-        />
+        <Breadcrumb crumbs={trail} navLabel={dict.nav.breadcrumb} />
         <LiveHeader
           title={live.title}
           date={longLiveDate(live, locale)}

@@ -31,6 +31,7 @@
   },
   "nav": {
     "home": "HoloSphere home",
+    "homeCrumb": "Home",
     "music": "Music",
     "menu": "Menu",
     "main": "Primary",
@@ -226,7 +227,6 @@
       "caveat": "“See other covers” links group videos by their song-name tag, which covers about 98% of the music catalog — a video without one still appears here, just without the cross-song link."
     },
     "songHub": {
-      "backToMusic": "Back to Music",
       "videoCountOne": "1 video",
       "videoCountOther": "{count} videos",
       "talentCountOne": "1 talent",
@@ -277,7 +277,6 @@
       }
     },
     "talent": {
-      "backToTalent": "{name}",
       "title": "{name}'s songs",
       "countUnit": "songs",
       "note": "Not counting Shorts, karaoke streams or dance covers without singing. Songs they sang on other channels are included.",
@@ -387,7 +386,6 @@
     }
   },
   "talent": {
-    "backToTalents": "Back to talents",
     "frame": {
       "toc": {
         "aria": "On this page",
@@ -739,7 +737,6 @@
     "hostOne": "1 host",
     "hostOther": "{count} hosts",
     "empty": "No streams have this tag yet.",
-    "backToTags": "Back to all tags",
     "videos": {
       "heading": "Recent streams",
       "separator": ", ",
@@ -764,7 +761,6 @@
     "membersAria": "Talents in {branch}",
     "airtimeNote": "Includes covers, music videos and Shorts.",
     "empty": "No talents are listed in this branch yet.",
-    "backToTalents": "Back to talents",
     "switchAria": "Branches",
     "toc": {
       "aria": "On this page",
@@ -865,7 +861,6 @@
     "empty": "No lives match.",
     "clearAll": "Clear filters",
     "detail": {
-      "back": "Lives",
       "description": "The venue, performers and setlist of {title} ({date}).",
       "header": {
         "date": "Date",

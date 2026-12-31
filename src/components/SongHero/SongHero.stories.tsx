@@ -63,11 +63,6 @@ function propsOf(name: string, videos: MusicVideo[], lang: 'ja' | 'en' = 'ja'): 
       videoId: hero.id,
       label: heroWatchLabel(hero, videos, dict.music.songHub, nameOf),
     },
-    back: {
-      href: `/${lang}/music`,
-      label: dict.music.songHub.backToMusic,
-      navLabel: dict.nav.breadcrumb,
-    },
   };
 }
 

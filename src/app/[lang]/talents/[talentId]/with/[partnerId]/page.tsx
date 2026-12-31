@@ -5,6 +5,7 @@ import { cache } from 'react';
 import { PageSuspense } from '@/components/PageLoading/PageSuspense';
 import { TalentPair, type TalentPairPerson } from '@/components/TalentPair/TalentPair';
 import { TalentTheme } from '@/components/TalentTheme/TalentTheme';
+import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { TALENT_PICTURES } from '@/data/talent-pictures';
 import { getLatestStreamDate, getTalentPairData, getTalents } from '@/db/queries';
@@ -33,7 +34,8 @@ import { localizedTalentName } from '@/i18n/talent-name';
 import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
-import { getSiteUrl, SITE_NAME } from '@/site';
+import { pageTrail } from '@/seo/page-trail';
+import { getSiteUrl } from '@/site';
 import { fillTemplate } from '@/utils/template';
 import NotFound from '../../../../not-found';
 import { SAMPLE_PARTNER_ID, SAMPLE_TALENT_ID } from '../../../sample-params';
@@ -182,30 +184,31 @@ async function TalentPairContent({ params, searchParams }: PageProps) {
   }
 
   // The breadcrumb follows the canonical URL (ids in code-unit order), so both orders
-  // describe the same page the same way.
+  // show and describe the same way to the page.
   const canonical = canonicalPair(found.first.id, found.second.id);
   const [canonicalFirst, canonicalSecond] =
     canonical.first === found.first.id ? [found.first, found.second] : [found.second, found.first];
   const firstName = localizedTalentName(canonicalFirst, locale);
   const secondName = localizedTalentName(canonicalSecond, locale);
 
+  const trail = pageTrail(
+    locale,
+    dict,
+    { name: dict.meta.talentsTitle, path: talentsHref(locale) },
+    { name: firstName, path: talentPath(locale, canonicalFirst.id) },
+    {
+      name: fillTemplate(dict.meta.talentPairTitle, {
+        first: firstName,
+        second: secondName,
+      }),
+      path: canonicalTalentPairPath(locale, found.first.id, found.second.id),
+    },
+  );
+
   return (
     <TalentTheme theme={theme?.page ?? talentTheme(found.first.color)} gradient={theme}>
-      <PageContainer gap="md">
-        <JsonLd
-          data={buildBreadcrumbJsonLd(getSiteUrl(), [
-            { name: SITE_NAME, path: `/${locale}` },
-            { name: dict.meta.talentsTitle, path: talentsHref(locale) },
-            { name: firstName, path: talentPath(locale, canonicalFirst.id) },
-            {
-              name: fillTemplate(dict.meta.talentPairTitle, {
-                first: firstName,
-                second: secondName,
-              }),
-              path: canonicalTalentPairPath(locale, found.first.id, found.second.id),
-            },
-          ])}
-        />
+      <PageContainer gap="md" trail={<Breadcrumb crumbs={trail} navLabel={dict.nav.breadcrumb} />}>
+        <JsonLd data={buildBreadcrumbJsonLd(getSiteUrl(), trail)} />
         <TalentPair
           first={person(found.first, locale, names.first)}
           second={person(found.second, locale, names.second)}
@@ -223,7 +226,6 @@ async function TalentPairContent({ params, searchParams }: PageProps) {
           shorts={shorts}
           allShorts={asked.allShorts && data.shorts.length > PAIR_SHORTS_PREVIEW}
           labels={dict.talent.pair}
-          breadcrumbLabel={dict.nav.breadcrumb}
           summaryLabels={dict.summary.pair}
           locale={locale}
         />

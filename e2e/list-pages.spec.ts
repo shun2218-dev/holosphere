@@ -124,7 +124,9 @@ for (const lang of ['ja', 'en']) {
       for (const path of ALL) {
         await open(page, `/${lang}${path}`);
         await expect(title(page), path).toHaveCount(1);
-        tops.set(path, (await boxOf(title(page))).y);
+        // A page inside a list has its trail above the title, 8px higher (#701).
+        const lower = (await page.getByTestId('breadcrumb').count()) * 8;
+        tops.set(path, (await boxOf(title(page))).y - lower);
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );

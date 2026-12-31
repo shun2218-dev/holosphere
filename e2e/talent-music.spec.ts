@@ -28,7 +28,10 @@ test.describe('Talent music sub-view', () => {
 
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Sora');
     // The parent of a sub-view is its object, not the section it used to live in.
-    await expect(page.getByTestId('talent-music-back')).toHaveAttribute('href', '/en/talents/sora');
+    await expect(page.getByTestId('breadcrumb').getByRole('link').last()).toHaveAttribute(
+      'href',
+      '/en/talents/sora',
+    );
     await expect(page.getByTestId('talent-music-empty')).toBeVisible();
     // To their recent videos, or to their page when it has none to jump to.
     await expect(page.getByTestId('talent-music-recent-link')).toHaveAttribute(

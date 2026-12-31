@@ -15,6 +15,7 @@ import {
   SongVideos,
   shownSongVideos,
 } from '@/components/SongVideos/SongVideos';
+import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { getSongPageData, songTagStoplist } from '@/db/music-pages';
 import { getTalents } from '@/db/queries';
@@ -43,7 +44,8 @@ import { canonicalTagForSongKey } from '@/ingestion/tags';
 import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd, buildSongJsonLd } from '@/seo/json-ld';
 import { fullTitle, pageMetadata } from '@/seo/page-metadata';
-import { getSiteUrl, SITE_NAME } from '@/site';
+import { pageTrail } from '@/seo/page-trail';
+import { getSiteUrl } from '@/site';
 import { formatCount, formatVideoDate } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
@@ -369,6 +371,14 @@ async function SongHubContent({
   // The song and the videos on screen, as their cards show them (#440, #441).
   const siteUrl = getSiteUrl();
   const songPath = songHubHref(locale, key);
+  const trail = pageTrail(
+    locale,
+    dict,
+    { name: dict.meta.musicTitle, path: `/${locale}/music` },
+    { name: dict.songs.title, path: `/${locale}/music/songs` },
+    { name: hub.displayName, path: songPath },
+  );
+
   const structuredData = [
     buildSongJsonLd({
       siteUrl,
@@ -377,16 +387,11 @@ async function SongHubContent({
       description: songDescription(dict, hub, locale),
       recordings: shownSongVideos(items, allHref),
     }),
-    buildBreadcrumbJsonLd(siteUrl, [
-      { name: SITE_NAME, path: `/${locale}` },
-      { name: dict.meta.musicTitle, path: `/${locale}/music` },
-      { name: dict.songs.title, path: `/${locale}/music/songs` },
-      { name: hub.displayName, path: songPath },
-    ]),
+    buildBreadcrumbJsonLd(siteUrl, trail),
   ];
 
   return (
-    <PageContainer gap="lg">
+    <PageContainer gap="lg" trail={<Breadcrumb crumbs={trail} navLabel={dict.nav.breadcrumb} />}>
       {structuredData.map((data) => (
         <JsonLd key={data['@type']} data={data} />
       ))}
@@ -402,7 +407,6 @@ async function SongHubContent({
             label: heroWatchLabel(hero, group, sh, ownerNames),
           }
         }
-        back={{ href: `/${locale}/music`, label: sh.backToMusic, navLabel: dict.nav.breadcrumb }}
       />
 
       <SongVideos

@@ -18,7 +18,8 @@ import { canonicalTagRedirect } from '@/ingestion/tags';
 import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
-import { getSiteUrl, SITE_NAME } from '@/site';
+import { pageTrail } from '@/seo/page-trail';
+import { getSiteUrl } from '@/site';
 import { fillTemplate } from '@/utils/template';
 
 interface PageProps {
@@ -106,26 +107,20 @@ async function TagContent({ params }: PageProps) {
   ].join(t.separator);
   const [newest] = view.recent;
 
+  const trail = pageTrail(
+    locale,
+    dict,
+    { name: dict.tags.title, path: `/${locale}/tags` },
+    { name: fillTemplate(t.heading, { tag }), path: `/${locale}/tags/${tagSegment(tag)}` },
+  );
+
   return (
     <main className={LIST_PAGE}>
-      <JsonLd
-        data={buildBreadcrumbJsonLd(getSiteUrl(), [
-          { name: SITE_NAME, path: `/${locale}` },
-          { name: dict.tags.title, path: `/${locale}/tags` },
-          { name: fillTemplate(t.heading, { tag }), path: `/${locale}/tags/${tagSegment(tag)}` },
-        ])}
-      />
+      <JsonLd data={buildBreadcrumbJsonLd(getSiteUrl(), trail)} />
       {newest ? <Backdrop art={[{ videoId: newest.id, vertical: newest.vertical }]} /> : null}
       <PageHeader
         title={tag ? fillTemplate(t.heading, { tag }) : dict.tags.title}
-        back={
-          <Breadcrumb
-            href={`/${locale}/tags`}
-            label={t.backToTags}
-            navLabel={dict.nav.breadcrumb}
-            testId="back-to-tags"
-          />
-        }
+        trail={<Breadcrumb crumbs={trail} navLabel={dict.nav.breadcrumb} />}
         intro={
           <span className="tabular-nums" data-testid={newest ? 'tag-summary' : 'tag-empty'}>
             {newest ? summary : t.empty}
