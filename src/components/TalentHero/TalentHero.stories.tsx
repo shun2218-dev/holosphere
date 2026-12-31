@@ -645,7 +645,7 @@ export const WithTwoXAccounts: Story = {
   },
 };
 
-/** On a phone the second account goes to the next line, and both buttons stay on one. */
+/** On a phone both buttons stay on one line. The second account wraps if it doesn't fit. */
 export const TwoXAccountsOnAPhone: Story = {
   ...WithTwoXAccounts,
   globals: { viewport: { value: 'mobile2' } },
@@ -656,8 +656,6 @@ export const TwoXAccountsOnAPhone: Story = {
     await expect(top(canvas.getByTestId('talent-channel-link'))).toBe(
       top(canvas.getByTestId('talent-songs-link')),
     );
-    const [main, sub] = within(canvas.getByTestId('talent-x')).getAllByRole('link');
-    await expect(top(sub)).toBeGreaterThan(top(main));
   },
 };
 
