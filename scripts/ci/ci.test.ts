@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { verdict } from './all-passed.mjs';
-import { artifactName, findVerifiedRun } from './verified-tree.mjs';
+import { artifactName, CI_FILES, findVerifiedRun } from './verified-tree.mjs';
 
 const REPO = 'shun2218-dev/holosphere';
 const TREE = 'a'.repeat(40);
@@ -10,15 +10,30 @@ const RUN = {
   path: '.github/workflows/ci.yml',
   conclusion: 'success',
   head_repository: { full_name: REPO },
+  head_sha: 'c'.repeat(40),
+};
+const [YML, SCRIPTS] = CI_FILES;
+const CI = { [YML]: 'yml1', [SCRIPTS]: 'dir1' };
+/** The API's listing of the folder and commit in `url`; only the run's commit is known. */
+const listing = (url: string, files: Record<string, string>) => {
+  const [, folder, ref] = /\/contents\/(.+)\?ref=(.+)$/.exec(url) ?? [];
+  if (ref !== RUN.head_sha) throw new Error(`asked for another commit: ${url}`);
+  return Object.entries({ 'scripts/other': 'x', ...files })
+    .filter(([path]) => path.slice(0, path.lastIndexOf('/')) === folder)
+    .map(([path, sha]) => ({ path, sha }));
 };
 const ARTIFACT = { name: artifactName(TREE), expired: false, workflow_run: { id: 7 } };
 
-const find = (artifact: object, run: object, attempt = 1, tree = TREE) =>
+const find = (artifact: object, run: object, attempt = 1, tree = TREE, theirs = CI) =>
   findVerifiedRun({
     tree,
+    ciFiles: CI,
     repo: REPO,
     attempt,
-    api: (url: string) => (url.includes('/artifacts?') ? { artifacts: [artifact] } : run),
+    api: (url: string) => {
+      if (url.includes('/contents/')) return listing(url, theirs);
+      return url.includes('/artifacts?') ? { artifacts: [artifact] } : run;
+    },
   });
 
 describe('findVerifiedRun', () => {
@@ -32,6 +47,7 @@ describe('findVerifiedRun', () => {
     ['another workflow', { ...RUN, path: '.github/workflows/other.yml' }],
     ['a failed run', { ...RUN, conclusion: 'failure' }],
     ['a run that is not over', { ...RUN, conclusion: null }],
+    ['a run without a commit', { ...RUN, head_sha: undefined }],
   ])('does not trust %s', (_, run) => {
     expect(find(ARTIFACT, run)).toBeNull();
   });
@@ -49,13 +65,22 @@ describe('findVerifiedRun', () => {
     expect(find(ARTIFACT, RUN, 1, '')).toBeNull();
   });
 
+  it.each([
+    ['ci.yml', { ...CI, [YML]: 'yml2' }],
+    ['scripts/ci', { ...CI, [SCRIPTS]: 'dir2' }],
+    ['no ci.yml', { [SCRIPTS]: 'dir1' }],
+  ])('does not trust a run whose commit had another %s', (_, theirs) => {
+    expect(find(ARTIFACT, RUN, 1, TREE, theirs as typeof CI)).toBeNull();
+  });
+
   it('tries the next artifact when one is not trusted', () => {
     const api = (url: string) => {
+      if (url.includes('/contents/')) return listing(url, CI);
       if (url.includes('/artifacts?'))
         return { artifacts: [ARTIFACT, { ...ARTIFACT, workflow_run: { id: 8 } }] };
       return url.endsWith('/7') ? { ...RUN, conclusion: 'cancelled' } : RUN;
     };
-    expect(findVerifiedRun({ tree: TREE, repo: REPO, attempt: 1, api })).toBe(8);
+    expect(findVerifiedRun({ tree: TREE, ciFiles: CI, repo: REPO, attempt: 1, api })).toBe(8);
   });
 });
 
