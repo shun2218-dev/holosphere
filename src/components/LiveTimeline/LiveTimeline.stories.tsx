@@ -2,10 +2,11 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
 import { TALENT_PICTURES } from '@/data/talent-pictures';
+import type { LivePerson, LiveRowItem } from '@/domain/view/live';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
-import { type LivePerson, type LiveRowItem, LiveTimeline } from './LiveTimeline';
+import { LiveTimeline } from './LiveTimeline';
 
 const everyone: LivePerson[] = TALENT_PICTURES.slice(0, 14).map((picture, index) => ({
   id: picture.talentId,

@@ -1,6 +1,7 @@
 import { BranchSection } from '@/components/BranchSection/BranchSection';
 import { yearIfNew } from '@/components/LiveRow/LiveRow';
-import { LiveFaceRow, type LiveRowItem } from '@/components/LiveTimeline/LiveTimeline';
+import { LiveFaceRow } from '@/components/LiveTimeline/LiveTimeline';
+import type { LiveRowItem } from '@/domain/view/live';
 import type { Dictionary } from '@/i18n/types';
 import { fillTemplate } from '@/utils/template';
 

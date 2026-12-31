@@ -1,9 +1,9 @@
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-import type { LivePerson } from '@/components/LiveTimeline/LiveTimeline';
+import { LivePersonName } from '@/components/LivePersonName/LivePersonName';
 import { TalentAvatar } from '@/components/TalentAvatar/TalentAvatar';
 import { Icon } from '@/components/ui/Icon';
+import type { LivePerson } from '@/domain/view/live';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
 
@@ -54,7 +54,7 @@ export function LiveHeader({
         </h1>
         {artist ? (
           <p className="mt-3.5 text-accent text-lg">
-            <PersonName person={artist} />
+            <LivePersonName person={artist} className={LINK} />
           </p>
         ) : null}
         <dl className="mt-5 grid grid-cols-[72px_minmax(0,1fr)] gap-2 text-[15px] md:mt-[30px] md:flex md:flex-wrap md:gap-x-11 md:gap-y-4 md:text-[17px]">
@@ -68,7 +68,7 @@ export function LiveHeader({
               {guests.map((guest, index) => (
                 <span key={guest.name}>
                   {index > 0 ? labels.nameJoin : null}
-                  <PersonName person={guest} />
+                  <LivePersonName person={guest} className={LINK} />
                 </span>
               ))}
             </Fact>
@@ -105,15 +105,5 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
       <dt className="text-[13px] text-muted max-md:pt-0.5">{term}</dt>
       <dd className="min-w-0">{children}</dd>
     </div>
-  );
-}
-
-/** Someone in the roster links to their page. Anyone else is a name. */
-function PersonName({ person }: { person: LivePerson }) {
-  if (person.id === null) return person.name;
-  return (
-    <Link href={person.href} className={LINK}>
-      {person.name}
-    </Link>
   );
 }

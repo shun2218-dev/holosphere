@@ -1,12 +1,11 @@
 import Link from 'next/link';
 import { LIST_WALL } from '@/components/ui/list-page';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
-import { formatMusicDate } from '@/components/VideoCard/VideoCard';
 import type { TalentRef, VideoRef } from '@/domain/view/refs';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
-import { formatDuration } from '@/utils/format';
+import { formatDuration, formatVideoDate } from '@/utils/format';
 
 export type TagVideosLabels = Dictionary['tag']['videos'];
 
@@ -206,7 +205,7 @@ function VideoLink({
   );
 }
 
-function TalentName({ talent }: { talent: TalentRef }) {
+function TalentLink({ talent }: { talent: TalentRef }) {
   return talent.href ? (
     <Link
       href={talent.href}
@@ -234,14 +233,14 @@ function Details({
     <div className={cn('text-[13px] leading-normal', className)}>
       {video.coOwner ? (
         <div className="flex flex-wrap gap-x-4">
-          <TalentName talent={video.talent} />
-          <TalentName talent={video.coOwner} />
+          <TalentLink talent={video.talent} />
+          <TalentLink talent={video.coOwner} />
         </div>
       ) : (
-        <TalentName talent={video.talent} />
+        <TalentLink talent={video.talent} />
       )}
       <p className="text-muted tabular-nums">
-        {formatMusicDate(video.startedAt, locale)}
+        {formatVideoDate(video.startedAt, locale)}
         {labels.separator}
         {video.durationMin > 0 ? (
           formatDuration(video.durationMin, locale)

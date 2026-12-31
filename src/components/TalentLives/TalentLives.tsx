@@ -1,7 +1,8 @@
 import Link from 'next/link';
 
-import { LiveRow, type LiveRowData, yearIfNew } from '@/components/LiveRow/LiveRow';
+import { LiveRow, yearIfNew } from '@/components/LiveRow/LiveRow';
 import { Icon } from '@/components/ui/Icon';
+import type { LiveRowData } from '@/domain/view/live';
 import type { Dictionary } from '@/i18n/types';
 import { fillTemplate } from '@/utils/template';
 

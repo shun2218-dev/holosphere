@@ -11,6 +11,7 @@ import { SearchField } from '@/components/ui/SearchField';
 import { StatusMessage } from '@/components/ui/StatusMessage';
 import { SEARCH_BOX } from '@/components/ui/search-line';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
+import { watchUrl } from '@/domain/view/refs';
 import type { Locale } from '@/i18n/config';
 import { cn } from '@/utils/cn';
 import { STICKY_BAND } from '@/utils/sticky-band';
@@ -642,7 +643,7 @@ function SongRow({
       <span className="sr-only">{gainLabels.none}</span>
     </>
   );
-  const youtube = `https://www.youtube.com/watch?v=${row.id}`;
+  const youtube = watchUrl(row.id);
   return (
     <li
       data-testid={`talent-song-${row.id}`}

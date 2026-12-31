@@ -1,11 +1,11 @@
 import { VideoArt } from '@/components/VideoArt/VideoArt';
-import { formatMusicDate } from '@/components/VideoCard/VideoCard';
 import { type SongGains, songGrowth } from '@/domain/song/song-growth';
 import type { HighlightVideo } from '@/domain/talent/music-highlights';
+import { watchUrl } from '@/domain/view/refs';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
-import { formatCount, formatCountUp } from '@/utils/format';
+import { formatCount, formatCountUp, formatVideoDate } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
 export interface TalentSongsProps {
@@ -86,7 +86,7 @@ export function TalentSongs({
               className={cn('relative min-w-0', large && 'w-[270px] shrink-0 snap-start md:w-auto')}
             >
               <a
-                href={`https://www.youtube.com/watch?v=${video.id}`}
+                href={watchUrl(video.id)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="group block tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4"
@@ -96,7 +96,7 @@ export function TalentSongs({
                   {video.title}
                 </span>
                 <span className={cn('block text-[13px] text-muted', large && 'max-md:hidden')}>
-                  {formatMusicDate(video.startedAt, locale)}
+                  {formatVideoDate(video.startedAt, locale)}
                 </span>
                 <span
                   className={cn(

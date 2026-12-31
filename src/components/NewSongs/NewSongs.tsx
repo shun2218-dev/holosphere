@@ -2,6 +2,7 @@ import Link from 'next/link';
 
 import { Icon } from '@/components/ui/Icon';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
+import { watchUrl } from '@/domain/view/refs';
 import { cn } from '@/utils/cn';
 
 export interface NewSongItem {
@@ -89,7 +90,7 @@ export function NewSongs({
         {songs.map((song) => (
           <li key={song.id} className="w-[236px] shrink-0 snap-start md:w-auto md:min-w-0">
             <a
-              href={`https://www.youtube.com/watch?v=${song.id}`}
+              href={watchUrl(song.id)}
               target="_blank"
               rel="noopener noreferrer"
               className={cn('group block', FOCUS)}

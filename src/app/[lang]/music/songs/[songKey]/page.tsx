@@ -16,7 +16,6 @@ import {
   shownSongVideos,
 } from '@/components/SongVideos/SongVideos';
 import { PageContainer } from '@/components/ui/PageContainer';
-import { formatMusicDate } from '@/components/VideoCard/VideoCard';
 import { getMusicCatalog, getTalents } from '@/db/queries';
 import { JAPAN_TIME_ZONE } from '@/domain/japan-year';
 import type { LocalizedText } from '@/domain/live/live';
@@ -50,7 +49,7 @@ import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd, buildSongJsonLd } from '@/seo/json-ld';
 import { fullTitle, pageMetadata } from '@/seo/page-metadata';
 import { getSiteUrl, SITE_NAME } from '@/site';
-import { formatCount } from '@/utils/format';
+import { formatCount, formatVideoDate } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
 import { livePeople } from '../../../lives/live-people';
@@ -254,7 +253,7 @@ async function SongHubContent({
     dict.summary.song,
     {
       number: (value) => number.format(value),
-      date: (iso) => formatMusicDate(iso, locale),
+      date: (iso) => formatVideoDate(iso, locale),
       views: (value) => formatCount(value, locale),
       name: ownerNames,
     },

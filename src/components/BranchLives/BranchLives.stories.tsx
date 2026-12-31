@@ -2,8 +2,8 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
 import { person } from '@/components/BranchPeople/branch-fixtures';
-import type { LiveRowItem } from '@/components/LiveTimeline/LiveTimeline';
 import { LIST_PAGE } from '@/components/ui/list-page';
+import type { LiveRowItem } from '@/domain/view/live';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 

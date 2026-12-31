@@ -3,10 +3,11 @@ import { Fragment } from 'react';
 
 import { ClearChoiceLink } from '@/components/ClearChoiceLink/ClearChoiceLink';
 import { LinkPendingRing } from '@/components/LinkPendingRing/LinkPendingRing';
-import type { LivePerson } from '@/components/LiveTimeline/LiveTimeline';
+import { LivePersonName } from '@/components/LivePersonName/LivePersonName';
 import { TalentAvatar } from '@/components/TalentAvatar/TalentAvatar';
 import { SECTION_HEADING } from '@/components/ui/type-scale';
 import type { LivePhase } from '@/domain/live/live';
+import type { LivePerson } from '@/domain/view/live';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
 import { fillTemplate } from '@/utils/template';
@@ -178,12 +179,10 @@ function Chosen({
     >
       <TalentAvatar picture={person.picture} color={person.color} />
       <p className="min-w-0 flex-1">
-        <Link
-          href={person.href}
+        <LivePersonName
+          person={person}
           className={`relative -my-2 inline-block py-2 text-accent underline decoration-1 underline-offset-4 ${FOCUS}`}
-        >
-          {person.name}
-        </Link>
+        />
         {before}
         <span className="whitespace-nowrap">
           <span className="text-[34px] tracking-[-0.02em]">{figure}</span>
@@ -317,21 +316,14 @@ function Singers({
   );
 }
 
-/** Someone in the roster links to their page. Anyone else is a name. */
 function Names({ people, join }: { people: readonly LivePerson[]; join: string }) {
   return people.map((person, index) => (
     <Fragment key={person.name}>
       {index > 0 ? join : null}
-      {person.id === null ? (
-        person.name
-      ) : (
-        <Link
-          href={person.href}
-          className={`decoration-1 underline-offset-4 hover:text-accent hover:underline ${FOCUS}`}
-        >
-          {person.name}
-        </Link>
-      )}
+      <LivePersonName
+        person={person}
+        className={`decoration-1 underline-offset-4 hover:text-accent hover:underline ${FOCUS}`}
+      />
     </Fragment>
   ));
 }

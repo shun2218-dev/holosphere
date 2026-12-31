@@ -1,7 +1,7 @@
-import type { LiveRowItem } from '@/components/LiveTimeline/LiveTimeline';
 import { shortLiveDates } from '@/domain/live/live-date';
 import { livePath } from '@/domain/live/live-url';
 import { isOnToday, type ListedLive } from '@/domain/live/talent-lives';
+import type { LiveRowItem } from '@/domain/view/live';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 

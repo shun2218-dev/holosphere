@@ -8,7 +8,7 @@ import {
   type FilterPerformer,
   LivePerformerFilter,
 } from '@/components/LivePerformerFilter/LivePerformerFilter';
-import { type LiveRowItem, LiveTimeline } from '@/components/LiveTimeline/LiveTimeline';
+import { LiveTimeline } from '@/components/LiveTimeline/LiveTimeline';
 import { OnlyInServerHtml } from '@/components/PageLoading/OnlyInServerHtml';
 import { PageSuspense } from '@/components/PageLoading/PageSuspense';
 import { LIST_FILTERS, LIST_PAGE } from '@/components/ui/list-page';
@@ -38,6 +38,7 @@ import { type ListedLive, listLives, wholeLive } from '@/domain/live/talent-live
 import { first, type RawSearchParams } from '@/domain/search-params';
 import { japanToday } from '@/domain/talent/next-celebration';
 import { compareByDebut } from '@/domain/talent/talent-directory';
+import type { LiveRowItem } from '@/domain/view/live';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { localizedTalentName } from '@/i18n/talent-name';

@@ -1,6 +1,7 @@
 import type { TopVideo } from '@/db/queries';
 import { viewGainStat } from '@/domain/talent/talent-frame';
 import { axisTicks, type ViewGains, type ViewSegment } from '@/domain/talent/weekly-views';
+import { watchUrl } from '@/domain/view/refs';
 import type { Locale } from '@/i18n/config';
 import { sentenceGap } from '@/i18n/sentences';
 import type { Dictionary } from '@/i18n/types';
@@ -184,7 +185,7 @@ function TopList({
         >
           <span className="text-muted">{first + index}</span>
           <a
-            href={`https://www.youtube.com/watch?v=${video.id}`}
+            href={watchUrl(video.id)}
             target="_blank"
             rel="noopener noreferrer"
             className="flex min-h-11 items-center py-2 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none"

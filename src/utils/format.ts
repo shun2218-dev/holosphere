@@ -1,4 +1,5 @@
 import type { Granularity } from '@/domain/buckets';
+import { JAPAN_TIME_ZONE } from '@/domain/japan-year';
 import type { Locale } from '@/i18n/config';
 
 /**
@@ -115,4 +116,17 @@ export function formatPeriod(start: string, granularity: Granularity, locale: Lo
         : { year: 'numeric', month: 'short', day: 'numeric' };
   // A bucket start is its Japan calendar date written at 00:00 UTC (`@/domain/buckets`).
   return new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(new Date(start));
+}
+
+/**
+ * The day a video went up or its stream started, in words. It is the date in Japan, like the
+ * rest of the site, whatever the server's zone (#309).
+ */
+export function formatVideoDate(iso: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(locale, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    timeZone: JAPAN_TIME_ZONE,
+  }).format(new Date(iso));
 }

@@ -8,6 +8,7 @@ import { StatusMessage } from '@/components/ui/StatusMessage';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
 import type { MomentKind, TalentMomentsLabels } from '@/domain/talent/moments';
 import { MOMENT_KINDS } from '@/domain/talent/moments';
+import { watchUrl } from '@/domain/view/refs';
 import { cn } from '@/utils/cn';
 import { fillTemplate } from '@/utils/template';
 
@@ -147,7 +148,7 @@ function MomentItem({
         {row.videoId ? (
           <a
             ref={rowRef}
-            href={`https://www.youtube.com/watch?v=${row.videoId}`}
+            href={watchUrl(row.videoId)}
             target="_blank"
             rel="noopener noreferrer"
             className={cn(
