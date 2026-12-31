@@ -1,13 +1,12 @@
 /**
- * A talent's top songs (epic #153, issue #154) — the ONE place in the
- * music pages where rank numbers are allowed (hard gate G2): a talent's most
- * viewed music videos, measured only against their own catalog. Nothing here
- * ever sees another talent's numbers.
+ * A talent's top songs (epic #153, issue #154): their most viewed music videos,
+ * measured only against their own catalog. Nothing here ever sees another
+ * talent's numbers (hard gate G2), and the talent page lists them without the
+ * rank.
  *
  * Null-view videos (a hidden count is not zero) are never ranked — they can
- * pad the tail of the list unranked (`rank: null`, rendered "—") when fewer
- * than `n` ranked rows exist, so a mostly-hidden catalog still shows songs
- * instead of an empty box.
+ * pad the tail of the list (`rank: null`) when fewer than `n` ranked rows
+ * exist. The talent page leaves those out.
  */
 
 import type { MusicVideo } from '../video/music';

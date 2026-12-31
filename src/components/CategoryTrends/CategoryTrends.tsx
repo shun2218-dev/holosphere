@@ -108,8 +108,8 @@ const isScreenReaderPress = ({ nativeEvent: press }: PointerEvent) =>
     press.detail === 0);
 
 /**
- * Game & Category Trends — a pure-SVG stacked area chart of hololive's stream
- * mix over time. The pure domain layer aggregates the streams and works out the
+ * Category trends — a pure-SVG stacked area chart of hololive's stream mix over
+ * time. The pure domain layer aggregates the streams and works out the
  * shapes. This component owns the toggles and the chosen point.
  *
  * Each stream is attributed to a single primary category, so the stacked height
