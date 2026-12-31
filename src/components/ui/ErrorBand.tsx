@@ -22,7 +22,7 @@ export interface ErrorBandProps {
 /**
  * Something failed (#528): a red line on the left, a light red band, the warning icon
  * and white text. The shape and the icon say it too, because a talent's own colour can
- * be the same red. Put it in a `LiveMessage`, so that it is read out.
+ * be the same red. Put it in a `StatusMessage`, so that it is read out.
  */
 export function ErrorBand({ children, size = 'md', busy = false, className }: ErrorBandProps) {
   return (

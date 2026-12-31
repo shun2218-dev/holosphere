@@ -3,11 +3,11 @@ import { expect, within } from 'storybook/test';
 
 import { MenuLines } from '@/components/SiteNav/MenuLines';
 
-import { Button } from './Button';
+import { IconButton } from './IconButton';
 
 const meta = {
-  title: 'UI/Button',
-  component: Button,
+  title: 'UI/IconButton',
+  component: IconButton,
   decorators: [
     (Story) => (
       <div className="p-8">
@@ -15,7 +15,7 @@ const meta = {
       </div>
     ),
   ],
-} satisfies Meta<typeof Button>;
+} satisfies Meta<typeof IconButton>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
