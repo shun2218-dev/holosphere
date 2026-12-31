@@ -159,7 +159,7 @@ describe('Backdrop', () => {
     for (const [name, text, behind] of pairs) {
       expect(contrast(text, behind), name).toBeGreaterThanOrEqual(4.5);
     }
-    // Graphics need 3:1: past years' bars, and the markers in `CelebrationCalendar`
+    // Graphics need 3:1: past years' bars, and the markers in `Celebrations`
     // (on its card, next to their own ring, and in its tooltips and dialog).
     const graphics: [string, Rgb, Rgb][] = [
       ['past bars', mix(white, page, 0.42), page],

@@ -8,7 +8,7 @@ import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 import { localizeTalentNames } from '@/i18n/talent-name';
 
-import { CelebrationCalendar } from './CelebrationCalendar';
+import { Celebrations } from './Celebrations';
 
 const PICTURES = Object.fromEntries(
   TALENT_PICTURES.map((picture) => [
@@ -24,8 +24,8 @@ const byId = (id: string): Talent => {
 };
 
 const meta = {
-  title: 'Activity/CelebrationCalendar',
-  component: CelebrationCalendar,
+  title: 'Activity/Celebrations',
+  component: Celebrations,
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
@@ -42,7 +42,7 @@ const meta = {
     labels: ja.activity.celebrations,
     locale: 'ja',
   },
-} satisfies Meta<typeof CelebrationCalendar>;
+} satisfies Meta<typeof Celebrations>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

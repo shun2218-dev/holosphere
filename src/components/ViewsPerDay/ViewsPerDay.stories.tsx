@@ -5,7 +5,7 @@ import type { FandomPulsePoint } from '@/domain/analytics';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
-import { FandomPulse } from './FandomPulse';
+import { ViewsPerDay } from './ViewsPerDay';
 
 /** `views.length` readings 12 hours apart, the last at 2026-12-03 21:00 UTC. */
 const readings = (views: number[]): FandomPulsePoint[] =>
@@ -26,8 +26,8 @@ const FIFTEEN = readings([
 ]);
 
 const meta = {
-  title: 'Activity/FandomPulse',
-  component: FandomPulse,
+  title: 'Activity/ViewsPerDay',
+  component: ViewsPerDay,
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
@@ -37,7 +37,7 @@ const meta = {
     ),
   ],
   args: { points: FIFTEEN, labels: ja.activity.pulse, locale: 'ja' },
-} satisfies Meta<typeof FandomPulse>;
+} satisfies Meta<typeof ViewsPerDay>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -46,11 +46,11 @@ type Story = StoryObj<typeof meta>;
 export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('fandom-pulse-headline')).toHaveTextContent(
+    await expect(canvas.getByTestId('views-per-day-headline')).toHaveTextContent(
       'ホロライブ全体で1日あたり2,840万回。1週間前より6%多い',
     );
-    await expect(canvas.getAllByTestId('fandom-pulse-bar')).toHaveLength(15);
-    await expect(canvas.queryByTestId('fandom-pulse-gap')).not.toBeInTheDocument();
+    await expect(canvas.getAllByTestId('views-per-day-bar')).toHaveLength(15);
+    await expect(canvas.queryByTestId('views-per-day-gap')).not.toBeInTheDocument();
   },
 };
 
@@ -67,7 +67,7 @@ export const Fewer: Story = {
     ]),
   },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByTestId('fandom-pulse-headline')).toHaveTextContent(
+    await expect(within(canvasElement).getByTestId('views-per-day-headline')).toHaveTextContent(
       '1週間前より45%少ない',
     );
   },
@@ -77,7 +77,7 @@ export const Fewer: Story = {
 export const NoWeekEarlier: Story = {
   args: { points: readings([20e6, 21e6, 22e6, 23e6, 24e6, 25e6]) },
   play: async ({ canvasElement }) => {
-    const headline = within(canvasElement).getByTestId('fandom-pulse-headline');
+    const headline = within(canvasElement).getByTestId('views-per-day-headline');
     await expect(headline).toHaveTextContent('ホロライブ全体で1日あたり2,500万回。');
     await expect(headline).not.toHaveTextContent('1週間前');
   },
@@ -112,11 +112,11 @@ export const IrregularGaps: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getAllByTestId('fandom-pulse-gap')).toHaveLength(2);
-    await expect(canvas.getByTestId('fandom-pulse-caption')).toHaveTextContent(
+    await expect(canvas.getAllByTestId('views-per-day-gap')).toHaveLength(2);
+    await expect(canvas.getByTestId('views-per-day-caption')).toHaveTextContent(
       '10月23日から12月3日までの10回の記録',
     );
-    await expect(canvas.getByTestId('fandom-pulse-headline')).not.toHaveTextContent('1週間前');
+    await expect(canvas.getByTestId('views-per-day-headline')).not.toHaveTextContent('1週間前');
   },
 };
 
@@ -136,8 +136,8 @@ export const PartialSweep: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('fandom-pulse-headline')).not.toHaveTextContent('1週間前');
-    const bars = canvas.getAllByTestId('fandom-pulse-bar');
+    await expect(canvas.getByTestId('views-per-day-headline')).not.toHaveTextContent('1週間前');
+    const bars = canvas.getAllByTestId('views-per-day-bar');
     await expect(bars[13].style.height).toBe('0%');
   },
 };
@@ -152,11 +152,13 @@ export const SingleReadingInEnglish: Story = {
   args: { points: readings([18e6]), labels: en.activity.pulse, locale: 'en' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('fandom-pulse-bars')).toHaveAttribute(
+    await expect(canvas.getByTestId('views-per-day-bars')).toHaveAttribute(
       'aria-label',
       expect.stringMatching(/^Daily view gain at one reading, on /),
     );
-    await expect(canvas.getByTestId('fandom-pulse-caption')).toHaveTextContent(/^One reading, on /);
+    await expect(canvas.getByTestId('views-per-day-caption')).toHaveTextContent(
+      /^One reading, on /,
+    );
   },
 };
 
@@ -164,7 +166,7 @@ export const SingleReadingInEnglish: Story = {
 export const Empty: Story = {
   args: { points: [] },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByTestId('fandom-pulse-empty')).toBeVisible();
+    await expect(within(canvasElement).getByTestId('views-per-day-empty')).toBeVisible();
   },
 };
 

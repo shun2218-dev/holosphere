@@ -8,12 +8,12 @@ import { fillNodes } from '@/utils/fill-nodes';
 import { formatCount } from '@/utils/format';
 import { fillTemplate } from '@/utils/template';
 
-export type FandomPulseLabels = Dictionary['activity']['pulse'];
+export type ViewsPerDayLabels = Dictionary['activity']['pulse'];
 
-export interface FandomPulseProps {
+export interface ViewsPerDayProps {
   /** The `fandom_pulse` snapshot's readings, ascending by time. */
   points: readonly FandomPulsePoint[];
-  labels: FandomPulseLabels;
+  labels: ViewsPerDayLabels;
   locale: Locale;
   className?: string;
 }
@@ -37,17 +37,17 @@ function formatDay(iso: string, locale: Locale): string {
  * long stretch without readings shows as a dashed line, and the dates under the bars
  * and the caption's span and count are the readings' own. A Server Component.
  */
-export function FandomPulse({ points, labels, locale, className }: FandomPulseProps) {
+export function ViewsPerDay({ points, labels, locale, className }: ViewsPerDayProps) {
   const summary = summarizePulse(points);
   const headingId = 'fandom-pulse-heading';
 
   if (!summary) {
     return (
-      <section aria-labelledby={headingId} className={className} data-testid="fandom-pulse">
+      <section aria-labelledby={headingId} className={className} data-testid="views-per-day">
         <h2 id={headingId} className={SECTION_HEADING}>
           {labels.heading}
         </h2>
-        <p className="mt-4 text-muted" data-testid="fandom-pulse-empty">
+        <p className="mt-4 text-muted" data-testid="views-per-day-empty">
           {labels.empty}
         </p>
       </section>
@@ -74,11 +74,11 @@ export function FandomPulse({ points, labels, locale, className }: FandomPulsePr
           });
 
   return (
-    <section aria-labelledby={headingId} className={className} data-testid="fandom-pulse">
+    <section aria-labelledby={headingId} className={className} data-testid="views-per-day">
       <h2 id={headingId} className={SECTION_HEADING}>
         {labels.heading}
       </h2>
-      <p className={cn(SECTION_LEAD, 'mt-3 md:mt-3.5')} data-testid="fandom-pulse-headline">
+      <p className={cn(SECTION_LEAD, 'mt-3 md:mt-3.5')} data-testid="views-per-day-headline">
         {fillNodes(labels.headline, {
           value: <span className={LEAD_FIGURE}>{formatCount(last.viewsPerDay, locale)}</span>,
         })}
@@ -93,14 +93,14 @@ export function FandomPulse({ points, labels, locale, className }: FandomPulsePr
           end: endDay,
         })}
         className="relative mt-6 h-28 md:mt-7 md:h-40"
-        data-testid="fandom-pulse-bars"
+        data-testid="views-per-day-bars"
       >
         {layout.gaps.map((gap) => (
           <span
             key={gap.left}
             className="absolute bottom-0 border-white/40 border-b border-dashed"
             style={{ left: `${gap.left}%`, width: `${gap.width}%` }}
-            data-testid="fandom-pulse-gap"
+            data-testid="views-per-day-gap"
           />
         ))}
         {layout.bars.map((bar, index) => (
@@ -111,7 +111,7 @@ export function FandomPulse({ points, labels, locale, className }: FandomPulsePr
               index === layout.bars.length - 1 ? 'bg-accent' : 'bg-white/40',
             )}
             style={{ left: `${bar.left}%`, width: `${bar.width}%`, height: `${bar.height}%` }}
-            data-testid="fandom-pulse-bar"
+            data-testid="views-per-day-bar"
           />
         ))}
       </div>
@@ -130,7 +130,7 @@ export function FandomPulse({ points, labels, locale, className }: FandomPulsePr
           </span>
         ))}
       </p>
-      <p className="mt-3 text-muted text-xs md:text-[13px]" data-testid="fandom-pulse-caption">
+      <p className="mt-3 text-muted text-xs md:text-[13px]" data-testid="views-per-day-caption">
         {fillTemplate(points.length === 1 ? labels.captionOne : labels.caption, {
           count: points.length,
           start: startDay,
