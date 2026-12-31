@@ -1,19 +1,19 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { LiveMessage } from './LiveMessage';
+import { StatusMessage } from './StatusMessage';
 
-describe('LiveMessage (#528)', () => {
+describe('StatusMessage (#528)', () => {
   it('is there before any result', () => {
-    render(<LiveMessage turn={0}>{null}</LiveMessage>);
+    render(<StatusMessage turn={0}>{null}</StatusMessage>);
     expect(screen.getByRole('status')).toHaveTextContent('');
   });
 
   it('puts the same words in again for a second result, and holds them back in between', () => {
     const at = (turn: number, busy: boolean) => (
-      <LiveMessage turn={turn} busy={busy}>
+      <StatusMessage turn={turn} busy={busy}>
         <p>失敗</p>
-      </LiveMessage>
+      </StatusMessage>
     );
     const { rerender } = render(at(1, false));
     const area = screen.getByRole('status');

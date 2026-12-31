@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-export interface LiveMessageProps {
+export interface StatusMessageProps {
   /** Count up with every result, so the same words twice in a row are said twice. */
   turn: number;
   /** Trying again: the last result stays to be seen, but is no longer there to be read out. */
@@ -18,7 +18,7 @@ export interface LiveMessageProps {
  * it already knows. `busy` empties it for a screen reader, and a new `turn` replaces
  * the text, so a second failure in the same words is news again.
  */
-export function LiveMessage({ turn, busy = false, children, ...rest }: LiveMessageProps) {
+export function StatusMessage({ turn, busy = false, children, ...rest }: StatusMessageProps) {
   return (
     <div role="status" {...rest}>
       <div key={turn} aria-hidden={busy || undefined}>
