@@ -92,4 +92,4 @@ CI（`.github/workflows/ci.yml`）は、`main` か `develop` への PR とマー
 - `stories`：Storybook のストーリーのテスト
 - `e2e`：データベース、本番ビルド、Playwright E2E。3つに分けて動かす
 
-すでに CI が通ったものとファイルがすべて同じなら、テストを省いて合格にします（`scripts/ci/verified-tree.mjs`）。マージした後や、リリースを `develop` に戻すときがこれに当たります。記録は3日で消えます。同じファイルでもう一度全部動かしたいときは、GitHub の「Re-run all jobs」を使います。ジョブを足したら、`verify` の `needs` にも足してください。
+すでに CI が通ったものとファイルがすべて同じなら、テストを省いて合格にします（`scripts/ci/verified-tree.mjs`）。マージした後や、リリースを `develop` に戻すときがこれに当たります。使うのは、CI の仕組み（`ci.yml` と `scripts/ci/`）が今と同じコミットの記録だけです。記録は3日で消えます。同じファイルでもう一度全部動かしたいときは、GitHub の「Re-run all jobs」を使います。ジョブを足したら、`verify` の `needs` にも足してください。
