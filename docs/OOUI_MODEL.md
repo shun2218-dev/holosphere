@@ -338,6 +338,13 @@ route          src/app/[lang]/…            composition + URL state; no derivat
                  └─ db   src/db/queries.ts cached reads
 ```
 
+**Names of components (#669).** Name a component after the object it shows and how those
+were chosen or arranged (`NearMilestoneVideos`, `RisingVideos`), never after a metaphor or a
+look. A component used on one page may have a specific name. Move it to `ui/` under a general
+name when a second place needs the same look and behaviour and it holds no domain rule. If a
+redesign changes what it shows, rename it in the same PR: folder, story title, test ids and
+docs. The names of stored data stay.
+
 `SongRef` was added with its first caller, the Song collection (§3.2).
 
 The view models live at **`src/domain/view/`**, not a sibling `src/view/`: they are pure,
@@ -345,7 +352,7 @@ framework-free, and serializable exactly like the rest of `src/domain`, and keep
 inside it means the Phase 3 reorganization moves one tree rather than reconciling two.
 
 - **A component is named after the object it presents**, not the board it appears on. Boards
-  are compositions of refs: `RisingVideos` and `CrystalBall` take rows of `VideoRef` +
+  are compositions of refs: `RisingVideos` and `NearMilestoneVideos` take rows of `VideoRef` +
   `TalentRef` rather than re-declaring a talent's fields (since #419 they replace
   `NowRising`, `Comeback` and the old ranked `RankingBoard`, which are gone).
 - **A view model is the only shape that crosses into a client component.** Raw stream rows

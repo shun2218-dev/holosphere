@@ -1,5 +1,5 @@
 /**
- * "Crystal Ball" per-video milestone ETA countdowns (issue #124; planning
+ * Per-video milestone ETA countdowns (issue #124; planning
  * `docs/planning/dashboard_roadmap_phase3.md` §3 v1.10.0 "The Oracle", §5 "predictions are
  * ranges, suppressed for plateaus"). Given a video's recent `video_stats_history`, it estimates
  * **when** that video will cross its next round-number view milestone ("Road to 1M") and emits the

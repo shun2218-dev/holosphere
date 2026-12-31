@@ -630,7 +630,7 @@ export async function getComebacks(): Promise<ComebackView> {
 }
 
 /**
- * "Crystal Ball" board (#124) — the curated top-N per-video ETA countdowns to the next round-number
+ * The videos near a milestone (#124) — the curated top-N per-video ETA countdowns to the next round-number
  * view milestone ("Road to 1M"), read from the single `predictions` snapshot row the nightly job
  * UPSERTs. A dedicated read (not folded into {@link getAnalyticsSnapshots}) so the countdown board
  * can be cached and revalidated independently.

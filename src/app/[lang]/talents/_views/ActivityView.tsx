@@ -4,8 +4,11 @@ import { ActivityHeatmap } from '@/components/ActivityHeatmap/ActivityHeatmap';
 import { AirtimeLeaderboard } from '@/components/AirtimeLeaderboard/AirtimeLeaderboard';
 import { GradientBackdrop } from '@/components/Backdrop/GradientBackdrop';
 import { CelebrationCalendar } from '@/components/CelebrationCalendar/CelebrationCalendar';
-import { CrystalBall, type CrystalBallRow } from '@/components/CrystalBall/CrystalBall';
 import { FandomPulse } from '@/components/FandomPulse/FandomPulse';
+import {
+  type NearMilestoneVideo,
+  NearMilestoneVideos,
+} from '@/components/NearMilestoneVideos/NearMilestoneVideos';
 import {
   type ComebackVideoRow,
   type RisingVideoRow,
@@ -113,7 +116,7 @@ export async function ActivityView({ locale }: { locale: Locale }) {
   // The estimate stays the honest range the nightly job computed, never an exact date,
   // but counted from now rather than from the video's reading, which can be days old.
   // A video whose whole range has passed has probably got there, so it isn't shown.
-  const milestoneRows: CrystalBallRow[] = withObjectRefs(
+  const milestoneRows: NearMilestoneVideo[] = withObjectRefs(
     predictions.entries.filter((entry) =>
       isCurrentTarget(entry.targetMilestone, entry.currentViews),
     ),
@@ -174,7 +177,12 @@ export async function ActivityView({ locale }: { locale: Locale }) {
         labels={t.rising}
         locale={locale}
       />
-      <CrystalBall className={SECTION} rows={milestoneRows} labels={t.milestones} locale={locale} />
+      <NearMilestoneVideos
+        className={SECTION}
+        rows={milestoneRows}
+        labels={t.milestones}
+        locale={locale}
+      />
       <FandomPulse
         className={SECTION}
         points={fandomPulse.points}
