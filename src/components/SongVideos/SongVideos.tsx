@@ -154,7 +154,8 @@ export function SongVideos({
           <h2 id="song-videos" className="font-light text-2xl tracking-[-0.02em]">
             {sort === 'views' ? labels.headingViews : labels.headingChrono}
           </h2>
-          {videos.length > 1 ? (
+          {/* The order is within each shape, so one of each has nothing to sort. */}
+          {groups.some(({ total }) => total > 1) ? (
             <Link
               href={sortHref}
               scroll={false}

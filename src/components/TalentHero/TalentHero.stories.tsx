@@ -619,8 +619,8 @@ export const WithCelebrationAndChannel: Story = {
   },
 };
 
-const X_MAIN = { handle: 'shirakamifubuki', href: 'https://x.com/shirakamifubuki' };
-const X_SUB = { handle: 'fubuchandayo', href: 'https://x.com/fubuchandayo', note: 'サブ' };
+const X_MAIN = { handle: 'sakuramiko35', href: 'https://x.com/sakuramiko35' };
+const X_SUB = { handle: 'mikochisub', href: 'https://x.com/mikochisub', note: 'サブ' };
 
 /** Two X accounts under the buttons (#670): the second one says it is one. */
 export const WithTwoXAccounts: Story = {
@@ -631,8 +631,8 @@ export const WithTwoXAccounts: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const [main, sub] = within(canvas.getByTestId('talent-x')).getAllByRole('link');
-    await expect(main).toHaveAccessibleName(/^X @shirakamifubuki ?（新しいタブで開きます）$/);
-    await expect(sub).toHaveAccessibleName(/^X @fubuchandayo ?サブ ?（新しいタブで開きます）$/);
+    await expect(main).toHaveAccessibleName(/^X @sakuramiko35 ?（新しいタブで開きます）$/);
+    await expect(sub).toHaveAccessibleName(/^X @mikochisub サブ ?（新しいタブで開きます）$/);
     for (const link of [main, sub]) {
       await expect(link).toHaveAttribute('target', '_blank');
       await expect(link).toHaveAttribute('rel', 'noopener noreferrer');

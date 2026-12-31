@@ -18,8 +18,8 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ### Changed
 
-- **A song's page** shows its wide videos and its Shorts under two headings, each in its own shape. A
-  wide video no longer sits in a vertical box (#671).
+- **A song's page** shows its wide videos and its Shorts apart, each in its own shape, under two
+  headings when it has both. A wide video no longer sits in a vertical box (#671).
 
 ## [1.39.1] - 2026-12-31
 
