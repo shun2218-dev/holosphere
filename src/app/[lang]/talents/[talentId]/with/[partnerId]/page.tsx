@@ -110,7 +110,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  * in, linked from the talent page's collaborators.
  *
  * The URL's first id is whose page you came from (owner, 2026-12-03): their name
- * first, the gradient from their colour, the way back to them, their filter first.
+ * first, the gradient from their colour, their filter first. The breadcrumb is the
+ * same in both orders, the canonical page's (owner, 2027-01-01, #701).
  * Either order is a page, with the same streams and numbers from the same cache
  * entries; the code-unit order is the canonical URL. An unknown id, or the same id
  * twice, is not found. That is checked against the cached roster before anything

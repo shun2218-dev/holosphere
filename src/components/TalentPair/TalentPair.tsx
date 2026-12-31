@@ -78,7 +78,6 @@ export interface TalentPairProps {
   /** Whether `shorts` is every Short (`?shorts=all`). */
   allShorts: boolean;
   labels: TalentPairLabels;
-  /** Names the way back for screen readers. */
   /** The sentence under their names (#445). */
   summaryLabels: PairSummaryLabels;
   locale: Locale;
@@ -168,7 +167,7 @@ export function TalentPair(props: TalentPairProps) {
 
   return (
     <div data-testid="talent-pair" className="flex flex-col">
-      <header className="flex flex-col gap-5 max-lg:-mt-3 lg:grid lg:grid-cols-[328px_minmax(0,1fr)] lg:items-end lg:gap-12">
+      <header className="flex flex-col gap-5 max-lg:-mt-2 lg:grid lg:grid-cols-[328px_minmax(0,1fr)] lg:items-end lg:gap-12">
         <div className="grid grid-cols-2 gap-1.5 lg:gap-2">
           <TalentAvatar picture={first.picture} color={first.color} size="tile" />
           <TalentAvatar picture={second.picture} color={second.color} size="tile" />

@@ -30,7 +30,12 @@ export function Breadcrumb({ crumbs, navLabel, className }: BreadcrumbProps) {
             key={path}
             className={cn(
               'flex items-center',
-              index === last ? 'min-w-[4.5em] shrink-[9999]' : index < 2 ? 'shrink-0' : 'min-w-0',
+              index === last
+                ? // 3em of name, after the separator.
+                  'min-w-[calc(3em+26px)] shrink-[9999] md:min-w-[calc(3em+30px)]'
+                : index < 2
+                  ? 'shrink-0'
+                  : 'min-w-0',
             )}
           >
             {index > 0 ? (
@@ -43,8 +48,9 @@ export function Breadcrumb({ crumbs, navLabel, className }: BreadcrumbProps) {
             ) : (
               <Link
                 href={path}
-                // `focus-box` makes it 44px each way to tap. The margin keeps the layout.
-                className="focus-box -my-3 flex min-w-0 text-ink hover:text-accent"
+                // `focus-box` makes it 44px each way, and the margin keeps the layout. The nav
+                // covers its top 12px (4px from `md`), so `::after` adds as much below it.
+                className="focus-box -my-3 flex min-w-0 text-ink after:absolute after:inset-x-0 after:top-full after:h-3 hover:text-accent"
               >
                 <span className="truncate underline decoration-1 decoration-white/40 underline-offset-4">
                   {name}

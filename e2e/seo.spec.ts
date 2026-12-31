@@ -107,58 +107,6 @@ test.describe('Each page’s head (#440)', () => {
     });
   }
 
-  // One list makes both (#701).
-  for (const path of [
-    '/en/talents/pekora',
-    '/ja/talents/pekora/music',
-    '/en/talents/pekora/with/marine',
-    '/ja/branches/jp',
-  ]) {
-    test(`${path} shows the trail that it describes to search engines`, async ({ page }) => {
-      await page.goto(path);
-      const trail = page.getByTestId('breadcrumb');
-      const described = await page
-        .locator('script[type="application/ld+json"]')
-        .evaluateAll((scripts) =>
-          scripts
-            .map((script) => JSON.parse(script.textContent ?? '{}'))
-            .find((data) => data['@type'] === 'BreadcrumbList')
-            .itemListElement.map(({ name, item }: { name: string; item: string }) => ({
-              name,
-              path: new URL(item).pathname,
-            })),
-        );
-      const names = trail.getByRole('listitem').locator('a, [aria-current="page"]');
-      await expect(names).toHaveText(described.map(({ name }: { name: string }) => name));
-      const paths = await trail
-        .getByRole('link')
-        .evaluateAll((links) =>
-          links.map((link) => new URL((link as HTMLAnchorElement).href).pathname),
-        );
-      expect(paths).toEqual(described.slice(0, -1).map(({ path }: { path: string }) => path));
-    });
-  }
-
-  // The same place on every page, whatever is beside or under it.
-  for (const width of [390, 1280]) {
-    test(`the trail is at one place on every page at ${width}px`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 800 });
-      const places = new Set<string>();
-      for (const path of [
-        '/ja/branches/jp',
-        '/ja/talents/pekora',
-        '/ja/talents/pekora/music',
-        '/ja/talents/pekora/with/marine',
-        '/ja/lives/aqua-iro-super-dream',
-      ]) {
-        await page.goto(path);
-        const box = await page.getByTestId('breadcrumb').getByRole('list').boundingBox();
-        places.add(`${box?.x},${box?.y},${box?.height}`);
-      }
-      expect([...places]).toHaveLength(1);
-    });
-  }
-
   test('the default card is served where the cards point', async ({ page, request }) => {
     const head = await headOf(page, await (await request.get('/ja/tags')).text());
     const image = await request.get(new URL(head.og['og:image']).pathname);

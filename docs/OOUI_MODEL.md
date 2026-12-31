@@ -267,7 +267,7 @@ Rules the graph implies:
    toggle, a facet chip), it keeps that meaning — and a separate, explicit affordance
    navigates to the object.
 3. **Every single view names its parent collection** through a shared `Breadcrumb`: the steps
-   from home down to the page, each one a link (#701). `pageTrail` makes one list for it and for
+   from home down to the page, a link for each one above it (#701). `pageTrail` makes one list for it and for
    the `BreadcrumbList` that search engines read. Views of one collection, such as `/music` and
    `/music/songs`, are joined by `ViewSwitch` instead (#641).
 4. **Cross-object arrows are symmetric.** If a Talent links to its Songs, the Song hub links
