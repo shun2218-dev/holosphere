@@ -6,10 +6,10 @@ import { talentRef } from '@/domain/view/refs';
 import { TalentName } from './TalentName';
 
 const meta = {
-  title: 'Shared/TalentName',
+  title: 'Activity/TalentName',
   component: TalentName,
   args: {
-    talent: talentRef('pekora', { name: '兎田ぺこら', color: '#64b5f6' }, '/ja/talents/pekora'),
+    talent: talentRef('pekora', { name: '兎田ぺこら', color: '#88D2FF' }, '/ja/talents/pekora'),
   },
   decorators: [
     (Story) => (

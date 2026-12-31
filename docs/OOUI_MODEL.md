@@ -86,7 +86,7 @@ These are always shown **in the context of an owner** and never get their own UR
 | Object | Owner | Notes |
 | --- | --- | --- |
 | **Generation / unit** | Branch | A sub-grouping used for ordering and labels, not a destination. |
-| **Milestone** | Talent | Shown in 盛り上がった動画 (`TalentMoments`); shareable via OG image, not via a page. |
+| **Milestone** | Talent | Shown in 盛り上がった動画 (`TalentMoments`). Sharing one links to that place on the talent's page, with a preview picture of its own; it has no page. |
 | **Anniversary** | Song, Talent | A computed badge on an existing view. |
 | **Collaboration** | Talent × Talent | A *relationship*, not a thing. It is rendered as an edge on a Talent-collection view (the orbit) and as a list on a Talent's single view. Since v1.24.0 (#400, owner decision 2026-12-03) a pair also has one subordinate view, `/talents/[a]/with/[b]`: the list of streams both were in. It is reached from the talent page's collaborators section and, since #430, from the collab view: each count on the map and in its list links to the pair (HPL-pc, HPL-sp). It is a filtered list of Streams under a Talent, not a Collaboration object: no ranking of pairs, no pair index, and only pairs that share streams are linked. Its count, like every collab count, is sessions: one event streamed from several channels is one, and Shorts are counted apart (#426, `UI_SPEC.md` §3.8). |
 

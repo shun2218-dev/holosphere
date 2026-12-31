@@ -1,6 +1,7 @@
 /**
  * Growth-trend geometry (UI_SPEC §3.3) — the pure, deterministic builder
- * of a talent's growth series. Like every other `src/domain/` builder (`buildEgoMap`), it is **framework-free**: no DOM, no I/O. It *does* read the timestamps it is given
+ * of a talent's growth series. Like every other `src/domain/` builder (`buildEgoMap`), it
+ * is **framework-free**: no DOM, no I/O. It *does* read the timestamps it is given
  * (parsing `capturedAt` is input-derived, not wall-clock), so the same samples
  * always produce the same series — exhaustively unit-testable, with the component
  * left a thin renderer.

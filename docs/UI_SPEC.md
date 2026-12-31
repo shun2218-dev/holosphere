@@ -714,8 +714,8 @@ serves, the **rendering approach** (see §4 for the hybrid-charting rationale), 
 | **Component** | `TalentMoments`, which replaced the Trophy Case in #387 |
 | **Consumes** | `talent_milestones` (`most_viewed_stream`, `nth_game_stream`, from `_milestones.ts`), the days a video's comments rose, and the video with the most likes and comments per view |
 | **Builder** | `src/domain/talent/moments.ts` |
-| **Render** | A list, newest first, each with its picture |
-| **Drill-in** | Each moment opens its video on YouTube |
+| **Render** | A list, newest first, each with its picture, or a plain panel when no video is known |
+| **Drill-in** | A moment opens its video on YouTube, when the video is known |
 
 **Guardrails:** celebratory only — **never** "ranked #N among talents"; a talent without any
 moment gets words that don't read as a lack, never a zero or a deficit (§1.6).

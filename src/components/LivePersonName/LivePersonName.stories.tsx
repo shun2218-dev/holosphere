@@ -7,7 +7,7 @@ const meta = {
   title: 'Lives/LivePersonName',
   component: LivePersonName,
   args: {
-    person: { id: 'pekora', name: '兎田ぺこら', color: '#64b5f6', href: '/ja/talents/pekora' },
+    person: { id: 'pekora', name: '兎田ぺこら', color: '#88D2FF', href: '/ja/talents/pekora' },
     className: 'underline decoration-1 underline-offset-4 hover:text-accent',
   },
   decorators: [
