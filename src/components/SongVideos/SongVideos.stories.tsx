@@ -242,6 +242,16 @@ export const SingleVideo: Story = {
   },
 };
 
+/** One wide video and one Short: two headings, and no order to change. */
+export const OneOfEach: Story = {
+  args: { videos: make(4).slice(2) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByRole('heading', { level: 3 })).toHaveLength(2);
+    await expect(canvas.queryByTestId('song-sort')).toBeNull();
+  },
+};
+
 /** Three people still fit, so nothing folds. Someone not in the roster is plain text. */
 export const ThreePeople: Story = {
   args: {
