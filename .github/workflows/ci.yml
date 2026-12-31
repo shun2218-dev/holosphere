@@ -11,10 +11,87 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
+# `gate` skips the tests when CI has already passed on exactly the same files. Otherwise
+# the test jobs run at the same time. `verify` is the only check that `main` and `develop`
+# require: it passes only when all of them did (#672).
 jobs:
-  verify:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      skip: ${{ steps.tree.outputs.skip }}
+      tree: ${{ steps.tree.outputs.tree }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Look for a pass on the same files
+        id: tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/verified-tree.mjs
+
+  static:
+    needs: gate
+    if: ${{ needs.gate.outputs.skip != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint & format check (Biome)
+        run: npm run lint
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Unit & component tests
+        run: npm test
+
+  stories:
+    needs: gate
+    if: ${{ needs.gate.outputs.skip != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Storybook story tests
+        run: npm run test:stories
+
+  e2e:
+    needs: gate
+    if: ${{ needs.gate.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
 
     # The dashboard is backed by Postgres; `next build` prerenders from it and
     # the e2e suite hits it at runtime, so CI runs against a real database.
@@ -46,15 +123,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Lint & format check (Biome)
-        run: npm run lint
-
-      - name: Typecheck
-        run: npx tsc --noEmit
-
-      - name: Unit & component tests
-        run: npm test
-
       - name: Apply database migrations
         run: npm run db:migrate
 
@@ -72,20 +140,47 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
-      - name: Storybook story tests
-        run: npm run test:stories
-
       - name: Build
         run: npm run build
 
+      # On CI, Playwright starts the build above instead of making another one.
       - name: End-to-end tests
-        run: npm run test:e2e
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: playwright-report/
           retention-days: 7
           if-no-files-found: ignore
+
+  verify:
+    # `always()`: a skipped required check would count as passed.
+    if: ${{ always() }}
+    needs: [gate, static, stories, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Check that every job passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/all-passed.mjs
+
+      # The name says which files passed. `gate` looks it up. Three days cover a merge and
+      # a release's way back into `develop`; after that, everything is tested again.
+      - name: Record these files as passed
+        if: ${{ needs.gate.outputs.skip != 'true' }}
+        run: echo "$GITHUB_SHA" > verified.txt
+
+      - name: Upload the record
+        if: ${{ needs.gate.outputs.skip != 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: verified-${{ needs.gate.outputs.tree }}
+          path: verified.txt
+          retention-days: 3
+          overwrite: true

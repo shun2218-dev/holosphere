@@ -86,4 +86,10 @@ npx tsx src/scripts/refresh-analytics.ts
 
 GitHub は、管理者も含めて、`main` と `develop` を保護しています。変更には、`verify` のチェックが通った PR が必要です。承認は要りません。force push と削除はできません。リポジトリで管理している `pre-push` フック（[README](../README.md#始め方) の手順1で設定）も、直接の push を手元で止めます。PR の進め方は [`WORKFLOW_RULES.md`](./WORKFLOW_RULES.md) にあります。
 
-CI（`.github/workflows/ci.yml`）は、`main` か `develop` への PR ごとに、lint、型チェック、ユニットとコンポーネントのテスト、テスト用データベースでのマイグレーション、シード、集計のジョブ、Storybook のストーリーのテスト、本番ビルド、Playwright E2E を実行します。
+CI（`.github/workflows/ci.yml`）は、`main` か `develop` への PR とマージごとに、lint、型チェック、ユニットとコンポーネントのテスト、テスト用データベースでのマイグレーション、シード、集計のジョブ、Storybook のストーリーのテスト、本番ビルド、Playwright E2E を実行します。次の3つは同時に動き、`verify` が全部の合格を確かめます（#672）。
+
+- `static`：lint、型チェック、ユニットとコンポーネントのテスト
+- `stories`：Storybook のストーリーのテスト
+- `e2e`：データベース、本番ビルド、Playwright E2E。3つに分けて動かす
+
+すでに CI が通ったものとファイルがすべて同じなら、テストを省いて合格にします（`scripts/ci/verified-tree.mjs`）。マージした後や、リリースを `develop` に戻すときがこれに当たります。使うのは、CI の仕組み（`ci.yml` と `scripts/ci/`）が今と同じコミットの記録だけです。記録は3日で消えます。同じファイルでもう一度全部動かしたいときは、GitHub の「Re-run all jobs」を使います。ジョブを足したら、`verify` の `needs` にも足してください。

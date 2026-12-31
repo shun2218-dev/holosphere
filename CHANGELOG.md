@@ -11,6 +11,19 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.39.1] - 2026-12-31
+
+### Changed
+
+- **CI** runs its test jobs at the same time, and skips them when the same files have already passed,
+  as after a merge or when a release goes back into `develop` (#672).
+
+### Fixed
+
+- Every page preloaded some 200 files of the Japanese font. They filled the connection, so the next
+  page, or "show the rest" on a song's page, could wait forever. A page now loads only the files that
+  its text needs (#674).
+
 ## [1.39.0] - 2026-12-31
 
 ### Added

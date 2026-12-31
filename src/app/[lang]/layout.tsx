@@ -19,13 +19,15 @@ import { getSiteUrl, SITE_NAME, TITLE_TEMPLATE } from '@/site';
 import '../globals.css';
 
 /*
- * `subsets` only picks what is preloaded. The Japanese glyphs ship as
- * unicode-range slices, so the browser fetches just the ones a page uses.
+ * The Japanese glyphs ship as unicode-range slices, so the browser fetches just the ones a
+ * page uses. `preload: false` keeps it so (#674): Google's CSS names no subset for most
+ * slices, so Next takes those after `latin` for Latin, and every page preloaded some 200 files.
  */
 const plex = IBM_Plex_Sans_JP({
   variable: '--font-plex',
   weight: ['300', '400', '500'],
   subsets: ['latin'],
+  preload: false,
 });
 
 interface LangParams {

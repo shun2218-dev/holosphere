@@ -11,6 +11,8 @@ describe('the site font', () => {
   it('is loaded with the same options in the layout, in Storybook and on the global error page', () => {
     const layout = fontOptions('src/app/[lang]/layout.tsx');
     expect(layout).toContain("variable:'--font-plex'");
+    // Otherwise every page preloads some 200 files of it (#674).
+    expect(layout).toContain('preload:false');
     expect(fontOptions('.storybook/preview.tsx')).toBe(layout);
     // It replaces the layout when the layout fails (#528).
     expect(fontOptions('src/app/global-error.tsx')).toBe(layout);

@@ -15,6 +15,7 @@ const plex = IBM_Plex_Sans_JP({
   variable: '--font-plex',
   weight: ['300', '400', '500'],
   subsets: ['latin'],
+  preload: false,
 });
 
 /** Never settles, so the button shows that it is trying again until the page is replaced. */

@@ -17,7 +17,8 @@ export default defineConfig({
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: 'npm run build && npx next start -p 3100',
+    // CI has just built the site in its own step.
+    command: `${process.env.CI ? '' : 'npm run build && '}npx next start -p 3100`,
     url: 'http://localhost:3100',
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
