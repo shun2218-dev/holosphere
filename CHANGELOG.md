@@ -11,6 +11,13 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.40.1] - 2027-01-01
+
+### Changed
+
+- Components, their files and their Storybook groups are named after what they show, and pieces that
+  several pages repeated are shared. Nothing looks different (#669).
+
 ### Fixed
 
 - Every song's page, talent's music page and branch page was saved in Vercel's cache together with
