@@ -864,9 +864,6 @@ nothing to show for the chosen numbers.
 - Buttons are at least 44px and wrap on narrow charts. A check mark shows the selected
   one.
 
-The talent page uses the same chart with all ten categories, their own colours and no
-outline (their contrast is #306). The buttons, layout, slider and translations are shared.
-
 **A tag's page** (`/tags/{tag}`) links back to `/tags`. `#tag` is the title, as on
 every list page (§1.0.1), and the newest video's picture is the backdrop, as on `/music`.
 
