@@ -52,6 +52,7 @@ import type { MomentVideo } from '@/domain/talent/moments';
 import { buildMusicHighlights, type TalentMusicHighlights } from '@/domain/talent/music-highlights';
 import { buildPairData } from '@/domain/talent/pair-summary';
 import { compareByDebut } from '@/domain/talent/talent-directory';
+import { buildTalentGames, type TalentGameList } from '@/domain/talent/talent-games';
 import {
   canonicalPair,
   mirrorPairSummary,
@@ -272,6 +273,8 @@ export interface TalentPageData {
   profile: TalentProfile;
   /** Built from hosted videos only. Null when no year has enough of them. */
   direction: TalentDirection | null;
+  /** The few games their page shows, from their own videos (#707). */
+  games: TalentGameList;
 }
 
 /** Only what the derivations on a talent's page use: a {@link StreamFacts} without its participants. */
@@ -393,7 +396,7 @@ export async function getTalentPageData(
     hostedStreams.map((stream) => stream.startedAt),
   );
 
-  return { profile, direction };
+  return { profile, direction, games: buildTalentGames(hostedStreams) };
 }
 
 /**

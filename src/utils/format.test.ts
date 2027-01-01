@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { formatCount, formatCountUp, formatDuration, formatPeriod, splitCount } from './format';
+import {
+  formatCount,
+  formatCountUp,
+  formatDuration,
+  formatPeriod,
+  formatRecentDate,
+  splitCount,
+} from './format';
 
 describe('formatCount', () => {
   it('writes counts below 10,000 as whole numbers with separators', () => {
@@ -150,5 +157,20 @@ describe('formatPeriod', () => {
   ] as const)('writes %s by %s as %s and %s', (start, granularity, ja, en) => {
     expect(formatPeriod(start, granularity, 'ja')).toBe(ja);
     expect(formatPeriod(start, granularity, 'en')).toBe(en);
+  });
+});
+
+describe('formatRecentDate', () => {
+  it('has the year only when it is not this year in Japan', () => {
+    expect(formatRecentDate('2026-10-24T15:30:00Z', '2026-12-03', 'ja')).toBe('10月25日');
+    expect(formatRecentDate('2026-10-24T15:30:00Z', '2026-12-03', 'en')).toBe('Oct 25');
+    expect(formatRecentDate('2026-10-24T15:30:00Z', '2027-01-02', 'ja')).toBe('2026年10月25日');
+    expect(formatRecentDate('2026-10-24T15:30:00Z', '2027-01-02', 'en')).toBe('Oct 25, 2026');
+    // 1 January in Japan, still 31 December in UTC.
+    expect(formatRecentDate('2026-12-31T16:00:00Z', '2027-01-02', 'ja')).toBe('1月1日');
+  });
+
+  it('leaves an unreadable time as it is', () => {
+    expect(formatRecentDate('soon', '2027-01-02', 'ja')).toBe('soon');
   });
 });

@@ -246,7 +246,6 @@ export function finalizeCollabSnapshot(
   for (const talent of talents) {
     const profile = buildTalentProfile(talent, talents, streamsOf.get(talent.id) ?? [], {
       collaboratorsLimit: Number.POSITIVE_INFINITY,
-      topGamesLimit: 0,
     });
     egos[talent.id] = {
       hostedStreamCount: acc.hosted.get(talent.id) ?? 0,

@@ -126,7 +126,7 @@ describe('buildTalentProfile', () => {
     expect(profile.guestAppearanceCount).toBe(0);
   });
 
-  it('summarises the category mix and top games over hosted streams only', () => {
+  it('summarises the category mix over hosted streams only', () => {
     const profile = buildTalentProfile(talent('a'), talents, [
       stream('s1', 'a', ['a'], ['game', 'Minecraft']),
       stream('s2', 'a', ['a'], ['game', 'Minecraft']),
@@ -138,42 +138,6 @@ describe('buildTalentProfile', () => {
       ['game', 2],
       ['singing_stream', 1],
     ]);
-    expect(profile.topGames).toEqual([{ tag: 'Minecraft', count: 2 }]);
-  });
-
-  it('counts games and topics, not format tags such as 初見 and 同時視聴 (#380)', () => {
-    const profile = buildTalentProfile(talent('a'), talents, [
-      stream('s1', 'a', ['a'], ['game', 'Minecraft', '初見']),
-      stream('s2', 'a', ['a'], ['game', '同時視聴', '初見']),
-      stream('s3', 'a', ['a'], ['chatting', '雑談', '縦型']),
-      stream('s4', 'a', ['a'], ['game', 'Minecraft', 'コラボ']),
-    ]);
-    expect(profile.topGames).toEqual([{ tag: 'Minecraft', count: 2 }]);
-    // The streams themselves still count in the category mix.
-    expect(profile.hostedStreamCount).toBe(4);
-  });
-
-  it('counts two spellings of one game as one game, and a video with both once (#383)', () => {
-    const profile = buildTalentProfile(talent('a'), talents, [
-      stream('s1', 'a', ['a'], ['game', 'Tetris 99']),
-      stream('s2', 'a', ['a'], ['game', 'テトリス99']),
-      stream('s3', 'a', ['a'], ['game', 'Tetris 99', 'テトリス99']),
-      stream('s4', 'a', ['a'], ['game', 'Corpse Party (2021)']),
-      stream('s5', 'a', ['a'], ['game', 'Corpse Party']),
-      stream('s6', 'a', ['a'], ['game', 'Tetris Effect']), // a different game
-    ]);
-    expect(profile.topGames).toEqual([
-      { tag: 'Tetris 99', count: 3 },
-      { tag: 'Corpse Party', count: 2 },
-      { tag: 'Tetris Effect', count: 1 },
-    ]);
-  });
-
-  it('has no games when every tag is a format', () => {
-    const profile = buildTalentProfile(talent('a'), talents, [
-      stream('s1', 'a', ['a'], ['game', '初見', '同時視聴']),
-    ]);
-    expect(profile.topGames).toEqual([]);
   });
 
   it('handles a talent with no streams', () => {
@@ -182,17 +146,14 @@ describe('buildTalentProfile', () => {
     expect(profile.avgMinutes).toBeNull();
     expect(profile.firstStreamAt).toBeNull();
     expect(profile.collaborators).toEqual([]);
-    expect(profile.topGames).toEqual([]);
   });
 
-  it('respects the collaborator and top-game limits', () => {
+  it('respects the collaborator limit', () => {
     const many = Array.from({ length: 12 }, (_, i) => talent(`g${i}`));
     const streams = many.map((g, i) => stream(`s${i}`, 'a', ['a', g.id], ['game', `Game${i}`]));
     const profile = buildTalentProfile(talent('a'), [talent('a'), ...many], streams, {
       collaboratorsLimit: 3,
-      topGamesLimit: 2,
     });
     expect(profile.collaborators).toHaveLength(3);
-    expect(profile.topGames).toHaveLength(2);
   });
 });

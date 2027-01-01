@@ -511,6 +511,23 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
 - A live's page and a song's page decide with the same function (`songKeyOfTitle`) which song
   a title is, so a link one way always has one back.
 
+### 1.4.2.1 The games on a talent's page (#707)
+
+`TalentGames`, under 「よく遊ぶゲーム」. The choice is `buildTalentGames` (`domain/talent/talent-games.ts`).
+
+- **What counts:** tags on the talent's own videos that have the `game` category. Categories,
+  formats (「初見」), hashtags, talents' names and a short list of other topics (`Cooking`) don't.
+  The categories and tags are automatic, so a few mistakes remain.
+- **Spellings** that share a tag page are one game (`SYNONYM_GROUPS`, #383): `ARK` and
+  `ARK: Survival Evolved`. The tag page also lists other talents' videos, and those without the
+  `game` category, so its numbers can be higher.
+- **Up to four games with their newest stream:** the picture and title go to YouTube, the name and
+  count to the tag page. Never a Short, a video that 「最近の動画」 shows, or the same video twice.
+  A game without such a stream goes to the text links, and the next one takes its place.
+- **「ほかのゲーム」:** the rest of the eight most played, as text links.
+- Four columns from `lg`, two below. Fewer games keep the width of their column.
+- The order is one person's own. Never compare talents by a game.
+
 ### 1.4.3 The one video at the top of a song's page (#616)
 
 A song's page is about one video. Its picture, the backdrop, the button and the summary all use

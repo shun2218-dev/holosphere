@@ -500,6 +500,34 @@ describe('getTalentPageData', () => {
     expect(cache.cacheTag).toHaveBeenCalledWith('talents', 'streams', 'talent:pekora');
   });
 
+  it('keeps only the chosen games, from their own videos (#707)', async () => {
+    const own = Array.from({ length: 9 }, (_, i) => ({
+      ...s1,
+      id: `own-${i}`,
+      startedAt: new Date(`2026-10-0${i + 1}T00:00:00Z`),
+    }));
+    dbMock.talentsFindFirst.mockResolvedValue(pekora);
+    serveStreams([...own, s2]);
+    dbMock.talentsFindMany.mockResolvedValue([marine]);
+
+    // The newest six are in 「最近の動画」, and the Apex stream is Marine's.
+    expect((await getTalentPageData('pekora', 'en'))?.games).toEqual({
+      top: [
+        {
+          tag: 'Minecraft',
+          count: 9,
+          video: {
+            id: 'own-2',
+            title: 'Minecraft',
+            startedAt: '2026-10-03T00:00:00.000Z',
+            durationMin: 120,
+          },
+        },
+      ],
+      others: [],
+    });
+  });
+
   it('dates the direction by a hosted video in its last shown year', async () => {
     const stream = (id: string, hostId: string, startedAt: string) => ({
       ...s1,

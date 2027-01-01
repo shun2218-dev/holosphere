@@ -12,12 +12,10 @@
  * leaderboard's host-only convention so the two views agree.
  */
 import { channelPartnerOf, isOwnVideo } from '@/data/shared-channel';
-import { canonicalizeTag } from '@/ingestion/tags';
 
 import { type CollabCount, countCollab } from '../collab/collab-sessions';
 import { primaryCategory } from '../tag/category-trends';
-import { isFormatTag } from '../tag/format-tags';
-import { isStreamCategory, type StreamCategory } from '../tag/tags';
+import type { StreamCategory } from '../tag/tags';
 import {
   type BranchId,
   GENERATION_BRANCH,
@@ -30,12 +28,6 @@ export interface CategoryCount {
   category: StreamCategory;
   count: number;
   minutes: number;
-}
-
-export interface TopGame {
-  /** The specific sub-tag (a game / work / project name). */
-  tag: string;
-  count: number;
 }
 
 /**
@@ -75,11 +67,6 @@ export interface TalentProfile {
   /** Category mix over hosted streams, sorted by count desc. */
   categories: CategoryCount[];
   /**
-   * Most-streamed specific sub-tags over hosted streams: games and topics. Format
-   * tags such as 「初見」 and 「同時視聴」 are left out (`tag/format-tags.ts`).
-   */
-  topGames: TopGame[];
-  /**
    * Most-frequent collaborators across all appearances, by sessions. Someone with only
    * Shorts together isn't here: they have no session. Nor is the other talent on a
    * shared channel (#541), and the limit counts without them.
@@ -88,11 +75,9 @@ export interface TalentProfile {
 }
 
 export interface TalentProfileOptions {
-  topGamesLimit?: number;
   collaboratorsLimit?: number;
 }
 
-const DEFAULT_TOP_GAMES = 8;
 const DEFAULT_COLLABORATORS = 8;
 
 /**
@@ -119,7 +104,6 @@ export function buildTalentProfile(
   let lastStreamAt: string | null = null;
 
   const categoryMap = new Map<StreamCategory, CategoryCount>();
-  const gameMap = new Map<string, number>();
   /** Each collaborator's videos with this talent, to be grouped into sessions. */
   const collabMap = new Map<string, StreamFacts[]>();
 
@@ -162,28 +146,11 @@ export function buildTalentProfile(
     } else {
       categoryMap.set(category, { category, count: 1, minutes });
     }
-
-    // Two spellings of one game (`Tetris 99` / `テトリス99`) count as one (#383): rows
-    // written before an alias existed keep their old spelling, so fold them here. A video
-    // carrying both counts once.
-    const games = new Set<string>();
-    for (const raw of stream.tags) {
-      const tag = canonicalizeTag(raw);
-      if (isStreamCategory(tag)) continue; // categories are summarised separately
-      if (isFormatTag(tag)) continue; // 「初見」「同時視聴」: how, not what (#380)
-      games.add(tag);
-    }
-    for (const tag of games) gameMap.set(tag, (gameMap.get(tag) ?? 0) + 1);
   }
 
   const categories = Array.from(categoryMap.values()).sort(
     (a, b) => b.count - a.count || b.minutes - a.minutes || a.category.localeCompare(b.category),
   );
-
-  const topGames = Array.from(gameMap.entries())
-    .map(([tag, count]) => ({ tag, count }))
-    .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
-    .slice(0, options.topGamesLimit ?? DEFAULT_TOP_GAMES);
 
   const collaborators = Array.from(collabMap.entries())
     .map(([id, shared]): Collaborator => {
@@ -213,7 +180,6 @@ export function buildTalentProfile(
     firstStreamAt,
     lastStreamAt,
     categories,
-    topGames,
     collaborators,
   };
 }

@@ -11,6 +11,12 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Changed
+
+- 「よく遊ぶゲーム」 on a talent's page only has games, without cooking and other topics. The four they
+  play most each have their newest stream with its picture; the others are links below (#707).
+- "ARK" and "ARK: Survival Evolved" are one game, on a talent's page and on the tag's own page (#707).
+
 ### Fixed
 
 - The list of songs is fast again. Since 1.41.0 every visit read the whole music catalog for the

@@ -1,5 +1,5 @@
 import type { Granularity } from '@/domain/buckets';
-import { JAPAN_TIME_ZONE } from '@/domain/japan-year';
+import { JAPAN_TIME_ZONE, japanYear } from '@/domain/japan-year';
 import type { Locale } from '@/i18n/config';
 
 /**
@@ -116,6 +116,22 @@ export function formatPeriod(start: string, granularity: Granularity, locale: Lo
         : { year: 'numeric', month: 'short', day: 'numeric' };
   // A bucket start is its Japan calendar date written at 00:00 UTC (`@/domain/buckets`).
   return new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(new Date(start));
+}
+
+/**
+ * Month and day in Japan, for a list of videos that are mostly recent: `10月25日`, `Oct 25`.
+ * The year too when it isn't this year in Japan, so an older video never looks recent.
+ * `today` is the day in Japan, `YYYY-MM-DD` (`japanToday`).
+ */
+export function formatRecentDate(iso: string, today: string, locale: Locale): string {
+  const time = Date.parse(iso);
+  if (Number.isNaN(time)) return iso;
+  return new Intl.DateTimeFormat(locale, {
+    year: String(japanYear(time)) === today.slice(0, 4) ? undefined : 'numeric',
+    month: locale === 'ja' ? 'long' : 'short',
+    day: 'numeric',
+    timeZone: JAPAN_TIME_ZONE,
+  }).format(time);
 }
 
 /**
