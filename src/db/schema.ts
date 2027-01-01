@@ -504,7 +504,7 @@ export const musicSongs = pgTable('music_songs', {
     .default([]),
   /**
    * The video whose picture is at the top of the song's page (`pickSongHero`), for the list of
-   * songs (#706). NULL only until the job first runs after the migration.
+   * songs (#706). NULL until a job that knows this column has run.
    */
   artVideoId: text('art_video_id'),
   /** That video is a Short, so its picture is vertical. */

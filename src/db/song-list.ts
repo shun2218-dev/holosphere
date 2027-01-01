@@ -14,11 +14,10 @@ import { canonicalTagForSongKey, KNOWN_SERIES } from '@/ingestion/tags';
 import { getMusicCatalog, getSongCatalog, getTalents } from './queries';
 
 /**
- * Every song with a page, under its current key: what `/music/songs` lists and
- * the sitemap links to. Rows stored before the nightly job merged spellings are
- * replaced with the song page's numbers. That needs the much larger catalog, so
- * it is only read when there are such rows, or songs without a stored picture: all of them,
- * from the migration of #706 until the job next ran.
+ * Every song with a page, under its current key: what `/music/songs` lists. Rows stored
+ * before the nightly job merged spellings are replaced with the song page's numbers. That
+ * needs the much larger catalog, so it is only read when there are such rows, or songs
+ * without a stored picture: all of them until a job that stores it has run (#706).
  *
  * Cached itself, so a page is saved with this list and never with the catalog (#697). It takes
  * the tags of what it reads.

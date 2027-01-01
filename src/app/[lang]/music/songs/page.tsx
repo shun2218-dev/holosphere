@@ -56,7 +56,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  *
  * Reads the nightly-derived `music_songs` summary (no `videos` JSONB, so the
  * payload stays small), with each song's picture (#652, #706), through one cached read that
- * is saved with the page. So a request reads nothing from the database.
+ * is saved with the page. So a visit doesn't wait for the database, except when that read
+ * is out of date and has to run again.
  */
 export default async function SongsPage({ params, searchParams }: PageProps) {
   const { lang } = await params;

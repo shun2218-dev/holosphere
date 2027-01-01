@@ -96,7 +96,7 @@ phone), and at the same heights on every page.
   title, which is 8px lower. A line of introduction can go under the row.
 - **`SongRow`** (#652) is one song in a list: a 16:9 picture (112px wide, 96 on a phone), its name on
   up to two lines, and what is known of it. A line above each row, no box and no place number. The
-  picture is the one at the top of the song's page (`pickSongHero`); a Short's vertical picture is
+  picture is the one at the top of the song's page (`pickSongHero`; `/music/songs` has last night's); a Short's vertical picture is
   zoomed to fill the box. `/music/songs` has three columns (two from `md`, one on a phone), and
   `SongBoard` uses the same row for the two lists under `/music`'s videos.
 - **`Breadcrumb`** (#701) is on every page below a list, and not on home or the lists in the nav. It

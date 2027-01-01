@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import { TALENTS } from '@/data/hololive';
@@ -76,4 +78,11 @@ it('gives songs without a stored picture the one their page has today (#706)', a
     { videoId: 'v1', vertical: false },
     null,
   ]);
+});
+
+// Without it, the catalog it may read is saved with the page (#697). Vitest ignores it.
+it('is cached as a whole', () => {
+  expect(readFileSync('src/db/song-list.ts', 'utf8')).toMatch(
+    /function listSongs\(\)[^{]*\{\s*'use cache';/,
+  );
 });
