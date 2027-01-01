@@ -62,8 +62,9 @@ export async function getSongPageData(key: string): Promise<SongPageData | null>
 
 /**
  * The picture at the top of every song's page, by song key, for the lists of songs (#652).
- * One entry for all: a page of the list then costs no read of the catalog. Read it only while
- * answering a request, so that it isn't saved with a page.
+ * One entry for all pages of the list, in the server's memory: a server that has just started
+ * reads the whole catalog once, as `/music` does. Read it only while answering a request, so
+ * that it isn't saved with a page.
  */
 export async function getSongArts(): Promise<Record<string, SongArt>> {
   'use cache';

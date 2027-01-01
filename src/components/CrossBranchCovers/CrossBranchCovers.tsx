@@ -72,7 +72,7 @@ export function CrossBranchCovers({
               >
                 {branchLabel}
               </h3>
-              <span className="text-muted text-sm tabular-nums">
+              <span className="whitespace-nowrap text-muted text-sm tabular-nums">
                 {fillTemplate(labels.versions, { count: versionCount })}
               </span>
             </div>
