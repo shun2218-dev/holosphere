@@ -385,6 +385,9 @@ export function musicFormatOf(
   return isKaraoke(video) ? 'karaoke' : 'video';
 }
 
+/** Alone or with others, in the order the filter offers them. */
+export const MUSIC_MODES = ['solo', 'collab'] as const satisfies StreamKind[];
+
 /** Without a choice, only regular videos show (rulings D5/D6). */
 export const DEFAULT_FORMATS: readonly MusicFormat[] = ['video'];
 

@@ -62,6 +62,14 @@ describe('listSongVideos', () => {
     ]);
   });
 
+  it('takes a karaoke Short for a Short (#708)', () => {
+    const group = [
+      video('both', { day: 1, title: '歌枠', tags: ['cover', 'singing_stream'], min: 1 }),
+    ];
+    expect(ids(listSongVideos(group, { sort: 'chrono', shorts: 'include' }))).toEqual(['both']);
+    expect(ids(listSongVideos(group, { sort: 'chrono', karaoke: true }))).toEqual([]);
+  });
+
   it('sorts by views with unknown counts last, never as zero', () => {
     expect(ids(listSongVideos(GROUP, { sort: 'views' })).slice(0, 2)).toEqual([
       'original',

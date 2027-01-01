@@ -37,8 +37,8 @@ export interface SongHubView {
   all?: boolean;
   /**
    * `?shorts=` and `?karaoke=1` from older links, with the catalog's meaning.
-   * When either is present, whichever isn't asked for is hidden. When both are
-   * absent, every video shows. The page itself no longer adds them.
+   * When either is present, whichever isn't asked for is hidden; a karaoke Short
+   * counts as a Short (#708). When both are absent, every video shows. The page itself no longer adds them.
    */
   shorts?: ShortsParam;
   karaoke?: boolean;

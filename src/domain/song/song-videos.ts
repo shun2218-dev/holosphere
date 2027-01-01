@@ -3,7 +3,8 @@
  *
  * The page lists every video, so the whole song can be followed in posting
  * order. Links shared with `?shorts=` or `?karaoke=` keep the catalog's meaning,
- * where whichever of the two isn't asked for stays hidden.
+ * where whichever of the two isn't asked for stays hidden and a karaoke Short counts
+ * as a Short (#708).
  */
 
 import { formatsOfParams } from '../search-params';

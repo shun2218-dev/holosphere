@@ -43,7 +43,7 @@ export const Default: Story = {
     const canvas = within(canvasElement);
     const href = (id: string) => canvas.getByTestId(`facet-${id}`).getAttribute('href');
 
-    const checked = canvasElement.querySelectorAll('[aria-current="true"]');
+    const checked = canvasElement.querySelectorAll('[data-checked]');
     await expect([...checked].map((box) => box.getAttribute('data-testid'))).toEqual([
       'facet-format-video',
     ]);
@@ -64,7 +64,7 @@ export const SelectedFilters: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const jp = canvas.getByTestId('facet-branch-jp');
-    await expect(jp).toHaveAttribute('aria-current', 'true');
+    await expect(jp).toHaveAttribute('data-checked');
     await expect(jp.querySelector('[data-testid="icon-check"]')).toBeInTheDocument();
     await expect(jp).toHaveTextContent('Selected');
     // Unchecking takes out that value only.
@@ -93,7 +93,7 @@ export const NothingChecked: Story = {
   args: { filter: { formats: [] } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvasElement.querySelectorAll('[aria-current="true"]')).toHaveLength(0);
+    await expect(canvasElement.querySelectorAll('[data-checked]')).toHaveLength(0);
     await expect(canvas.getByTestId('facet-summary')).toHaveTextContent('All');
     await expect(canvas.getByTestId('facet-clear-all')).toHaveAttribute('href', '/en/music');
   },
@@ -133,7 +133,7 @@ export const Localized: Story = {
     const canvas = within(canvasElement);
     const karaoke = canvas.getByTestId('facet-format-karaoke');
     await expect(karaoke).toHaveTextContent('歌枠 41');
-    await expect(karaoke).toHaveAttribute('aria-current', 'true');
+    await expect(karaoke).toHaveAttribute('data-checked');
     await expect(karaoke).toHaveAttribute('href', '/ja/music');
     await expect(canvas.getByTestId('facet-summary')).toHaveTextContent('通常の動画、歌枠');
     await expect(canvas.getByTestId('facet-clear-all')).toHaveTextContent('絞り込みを外す');

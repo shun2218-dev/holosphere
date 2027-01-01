@@ -174,7 +174,7 @@ test.describe('Branch view', () => {
       await page.goto(`/en/talents?branch=${branch}`);
       await expect(page.getByTestId('talent-branch-JP')).toHaveAttribute('aria-current', 'true');
       await page.goto(`/en/music?branch=${branch}`);
-      await expect(page.getByTestId('facet-branch-jp')).toHaveAttribute('aria-current', 'true');
+      await expect(page.getByTestId('facet-branch-jp')).toHaveAttribute('data-checked');
     }
   });
 

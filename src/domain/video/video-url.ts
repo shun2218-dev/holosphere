@@ -30,7 +30,13 @@ import {
   type RawSearchParams,
 } from '../search-params';
 import { BRANCHES } from '../types';
-import { DEFAULT_FORMATS, MUSIC_CATEGORIES, type MusicFilter } from './music';
+import {
+  DEFAULT_FORMATS,
+  MUSIC_CATEGORIES,
+  MUSIC_FORMATS,
+  MUSIC_MODES,
+  type MusicFilter,
+} from './music';
 
 /** Parsed URL state: the facet/search filter plus the requested 1-based page. */
 export interface MusicCatalogQuery {
@@ -38,9 +44,6 @@ export interface MusicCatalogQuery {
   /** ≥ 1; malformed/absent input parses to 1 (final clamping is `paginate`'s job). */
   page: number;
 }
-
-/** The modes in the order the filter offers them. */
-export const MUSIC_MODES = ['solo', 'collab'] as const;
 
 /**
  * A comma list (`?branch=jp,en`) as the known values in it, in the order of `known`, so a
@@ -104,9 +107,7 @@ const isDefaultFormats = (formats: MusicFilter['formats'] = DEFAULT_FORMATS): bo
  * takes the regular videos out, and by itself means that nothing is chosen.
  */
 function formatParams(formats: NonNullable<MusicFilter['formats']>): [string, string][] {
-  const [regular, shorts, karaoke] = (['video', 'shorts', 'karaoke'] as const).map((format) =>
-    formats.includes(format),
-  );
+  const [regular, shorts, karaoke] = MUSIC_FORMATS.map((format) => formats.includes(format));
   if (shorts && !regular && !karaoke) return [['shorts', 'only']];
   const params: [string, string][] = [];
   if (!regular) params.push(['video', '0']);
@@ -124,11 +125,15 @@ export function musicFilterParams(filter: MusicFilter): [string, string][] {
   const params: [string, string][] = [];
   const q = filter.q?.trim();
   if (q) params.push(['q', q]);
-  if (filter.types?.length) params.push(['type', filter.types.join(',')]);
-  if (filter.modes?.length) params.push(['mode', filter.modes.join(',')]);
+  // In the order `parseList` reads them, so a state has one URL.
+  const types = MUSIC_CATEGORIES.filter((type) => filter.types?.includes(type));
+  if (types.length > 0) params.push(['type', types.join(',')]);
+  const modes = MUSIC_MODES.filter((mode) => filter.modes?.includes(mode));
+  if (modes.length > 0) params.push(['mode', modes.join(',')]);
   params.push(...formatParams(filter.formats ?? DEFAULT_FORMATS));
-  if (filter.branches?.length) {
-    params.push(['branch', filter.branches.map((branch) => BRANCH_PARAM[branch]).join(',')]);
+  const branches = BRANCHES.filter((branch) => filter.branches?.includes(branch));
+  if (branches.length > 0) {
+    params.push(['branch', branches.map((branch) => BRANCH_PARAM[branch]).join(',')]);
   }
   return params;
 }

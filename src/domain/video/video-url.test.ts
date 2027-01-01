@@ -104,6 +104,11 @@ describe('musicCatalogHref', () => {
     expect(musicCatalogHref('en', { types: ['cover'] }, 1)).toBe('/en/music?type=cover');
   });
 
+  it('writes a list in one order, however it was given', () => {
+    const filter: MusicFilter = { types: ['original', 'cover'], branches: ['EN', 'JP'] };
+    expect(musicCatalogHref('en', filter)).toBe('/en/music?type=cover,original&branch=jp,en');
+  });
+
   it('percent-encodes the query text', () => {
     expect(musicCatalogHref('ja', { q: '歌' })).toBe('/ja/music?q=%E6%AD%8C');
   });

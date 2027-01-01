@@ -6,10 +6,11 @@ import {
   DEFAULT_FORMATS,
   MUSIC_CATEGORIES,
   MUSIC_FORMATS,
+  MUSIC_MODES,
   type MusicFacetCounts,
   type MusicFilter,
 } from '@/domain/video/music';
-import { MUSIC_MODES, musicHiddenFormParams, musicHrefAt } from '@/domain/video/video-url';
+import { musicHiddenFormParams, musicHrefAt } from '@/domain/video/video-url';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
@@ -24,8 +25,8 @@ import { cn } from '@/utils/cn';
  *   - Changing a choice always goes back to page 1 (the page-reset rule).
  *   - The number is how many videos are that value under the other groups' choices, so a
  *     group's checked values add up to the list.
- *   - A checked choice has `aria-current="true"`, a tick and an sr-only hint: never
- *     colour alone.
+ *   - A checked choice has a tick and an sr-only hint: never colour alone. No
+ *     `aria-current`, which is for one item of a set, and several can be checked.
  *   - A choice without videos is hidden, unless it is checked, so it can always be taken
  *     out. With nothing to choose or clear, the whole filter is hidden.
  *   - "Clear" shows when the choices differ from the first view. It keeps the search text
@@ -208,7 +209,10 @@ export function MusicFacetBar({
           <div className="flex flex-col gap-1.5 lg:grid lg:grid-cols-[max-content_max-content] lg:gap-x-10 xl:gap-x-18">
             {shown.map((group) => (
               <div key={group.key}>
-                <p className="text-[13px] text-muted">{group.name}</p>
+                {/* The list has the name too. */}
+                <p aria-hidden="true" className="text-[13px] text-muted">
+                  {group.name}
+                </p>
                 <ul className="flex flex-wrap gap-x-5" aria-label={group.name}>
                   {group.choices.map((choice) => (
                     <li key={choice.key}>
@@ -257,7 +261,7 @@ function FacetCheckbox({
       // Several are often chosen in a row, so the page stays where it is.
       scroll={false}
       rel="nofollow"
-      aria-current={checked ? 'true' : undefined}
+      data-checked={checked || undefined}
       data-testid={`facet-${key}`}
       className="group/box inline-flex min-h-11 items-center gap-2 text-[15px] hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
     >
@@ -272,9 +276,9 @@ function FacetCheckbox({
       >
         {checked ? <Icon name="check" /> : null}
       </span>
-      {checked ? <span className="sr-only">{checkedHint}</span> : null}
       <span className={cn('whitespace-nowrap', checked && 'text-accent')}>{label}</span>{' '}
       <span className="text-[13px] text-muted tabular-nums">{count}</span>
+      {checked ? <span className="sr-only"> {checkedHint}</span> : null}
     </Link>
   );
 }
