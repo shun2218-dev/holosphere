@@ -20,7 +20,6 @@ export const MAJOR_GAME_TAGS: ReadonlySet<string> = new Set(
     'Mario Kart 8 Deluxe',
     'Mario Kart',
     'ARK: Survival Evolved',
-    'ARK',
     'RUST',
     'ELDEN RING',
     'Street Fighter 6',

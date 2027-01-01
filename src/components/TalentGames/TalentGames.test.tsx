@@ -1,60 +1,119 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 
 import { tagPath } from '@/domain/tag/tag-url';
+import type { TalentGameList } from '@/domain/talent/talent-games';
 import en from '@/i18n/dictionaries/en.json';
 import ja from '@/i18n/dictionaries/ja.json';
 
 import { TalentGames } from './TalentGames';
 
+// See `RecentVideos.test.tsx`: the jsdom project doesn't load next.config.
+vi.mock('next/image', () => ({
+  __esModule: true,
+  default: ({ src, alt }: { src: string; alt: string }) => (
+    // biome-ignore lint/performance/noImgElement: test stub for next/image
+    <img src={src} alt={alt} />
+  ),
+}));
+
+const GAMES: TalentGameList = {
+  top: [
+    {
+      tag: 'Minecraft',
+      count: 1327,
+      video: {
+        id: 'mc',
+        title: '人狼するぞ',
+        startedAt: '2026-09-16T12:00:00.000Z',
+        durationMin: 190,
+      },
+    },
+    {
+      tag: 'テトリス99',
+      count: 1,
+      video: {
+        id: 'tetris',
+        title: '1位とる',
+        startedAt: '2027-01-01T12:00:00.000Z',
+        durationMin: 0,
+      },
+    },
+  ],
+  others: [
+    { tag: 'RUST', count: 33 },
+    { tag: 'ELDEN RING', count: 1 },
+  ],
+};
+
+const renderGames = (games: TalentGameList, locale: 'ja' | 'en' = 'ja') =>
+  render(
+    <TalentGames
+      headingId="games-heading"
+      labels={(locale === 'ja' ? ja : en).talent.games}
+      locale={locale}
+      today="2027-01-02"
+      games={games}
+    />,
+  );
+
 describe('<TalentGames />', () => {
-  it('links each game to its tag page, most first, with its count', () => {
-    render(
-      <TalentGames
-        headingId="games-heading"
-        labels={ja.talent.games}
-        locale="ja"
-        games={[
-          { tag: 'Minecraft', count: 68 },
-          { tag: 'テトリス99', count: 87 },
-          { tag: 'Apex Legends', count: 68 },
-        ]}
-      />,
+  it('links the name and count to the tag page, and the title to the video in a new tab', () => {
+    renderGames(GAMES);
+    expect(screen.getByRole('heading', { level: 2, name: 'よく遊ぶゲーム' })).toHaveAttribute(
+      'id',
+      'games-heading',
     );
-    const items = screen.getAllByRole('listitem');
-    expect(items.map((item) => item.textContent)).toEqual([
-      'テトリス9987本',
-      'Apex Legends68本',
-      'Minecraft68本',
-    ]);
-    expect(screen.getByRole('link', { name: /^テトリス99\s*87本$/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^Minecraft\s*1,327本$/ })).toHaveAttribute(
       'href',
-      tagPath('ja', 'テトリス99'),
+      tagPath('ja', 'Minecraft'),
     );
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
-      'よく配信するゲームとトピック',
-    );
+    const video = screen.getByRole('link', { name: /^人狼するぞ\s*2026年9月16日・3時間10分$/ });
+    expect(video).toHaveAttribute('href', 'https://www.youtube.com/watch?v=mc');
+    expect(video).toHaveAttribute('target', '_blank');
+    expect(video).toHaveAttribute('rel', expect.stringContaining('noopener'));
   });
 
-  it('counts one video in the singular in English', () => {
-    render(
-      <TalentGames
-        headingId="h"
-        labels={en.talent.games}
-        locale="en"
-        games={[
-          { tag: 'Minecraft', count: 1 },
-          { tag: 'Tetris 99', count: 1200 },
-        ]}
-      />,
-    );
-    expect(screen.getByText('1 video')).toBeInTheDocument();
-    expect(screen.getByText('1,200 videos')).toBeInTheDocument();
+  it('leaves out this year and an unknown length', () => {
+    renderGames(GAMES);
+    expect(screen.getByTestId('game-video-tetris')).toHaveTextContent(/^1位とる\s*1月1日$/);
+  });
+
+  it('lists the other games by name, in the order given', () => {
+    renderGames(GAMES);
+    const others = screen.getByRole('list', { name: 'ほかのゲーム' });
+    expect(
+      within(others)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['RUST 33本', 'ELDEN RING 1本']);
+  });
+
+  it('has no list of other games when there are none', () => {
+    renderGames({ ...GAMES, others: [] });
+    expect(screen.queryByText('ほかのゲーム')).toBeNull();
+    expect(screen.queryByTestId('other-games')).toBeNull();
+  });
+
+  it('doesn’t say "other" when no game has a stream to show', () => {
+    renderGames({ ...GAMES, top: [] });
+    expect(screen.queryByText('ほかのゲーム')).toBeNull();
+    expect(screen.getByRole('list', { name: 'よく遊ぶゲーム' })).toBeInTheDocument();
+    expect(screen.queryByTestId('talent-games-empty')).toBeNull();
+  });
+
+  it('says it in English, with one video in the singular', () => {
+    renderGames(GAMES, 'en');
+    expect(screen.getByText('1,327 videos')).toBeInTheDocument();
+    expect(screen.getAllByText('1 video')).toHaveLength(2);
+    expect(screen.getByTestId('game-video-mc')).toHaveTextContent(/Sep 16, 2026 · 3h 10m$/);
   });
 
   it('says so when there are no games (#529)', () => {
-    render(<TalentGames headingId="h" labels={ja.talent.games} locale="ja" games={[]} />);
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(ja.talent.games.heading);
-    expect(screen.getByTestId('talent-games-empty')).toHaveTextContent(ja.talent.games.empty);
+    renderGames({ top: [], others: [] });
+    expect(screen.getByTestId('talent-games-empty')).toHaveTextContent(
+      'ゲームの配信はまだありません。',
+    );
+    expect(screen.queryByRole('list')).toBeNull();
   });
 });

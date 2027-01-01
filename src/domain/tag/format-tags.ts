@@ -1,10 +1,10 @@
 /**
  * Tags that say how a stream is run, not what it is about (#380): 「初見」, 「同時視聴」,
- * 「雑談」, 「耐久」, 「コラボ」. A talent's "games and topics" card counts only what
- * they played or talked about, so these are left out of it.
+ * 「雑談」, 「耐久」, 「コラボ」. A talent's games (`talent/talent-games.ts`) are only
+ * what they played, so these are left out of it.
  *
  * Display-side only. The tag pipeline keeps these tags on a stream, and the tag
- * pages still list them; this list only decides what the games card counts.
+ * pages still list them; this list only decides what those games count.
  * Matched by `formatKey`: `normalizeTagKey` (NFKC, lower case, no spaces) with
  * hyphens, underscores, dots and 「・」 dropped too, so 「初見 プレイ」 and
  * 「初見プレイ」, and `watch party`, `watch-party` and `watch_party`, are each one

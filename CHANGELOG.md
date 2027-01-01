@@ -13,6 +13,9 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ### Changed
 
+- 「よく遊ぶゲーム」 on a talent's page only has games, without cooking and other topics. The four they
+  play most each have their newest stream with its picture; the others are links below (#707).
+- "ARK" and "ARK: Survival Evolved" are one game, on a talent's page and on the tag's own page (#707).
 - The filter of the music page is groups of checkboxes: kind of video, kind of song, people and
   branch. Several values can be checked in each, a video shows when it is any of them, and every
   number is that value's own. 「〜も」 and 「〜のみ」 are gone. On a phone the choices are behind a

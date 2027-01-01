@@ -354,7 +354,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
       getTalentSongGains(talentId),
     ]);
   if (!data) notFound();
-  const { profile, direction } = data;
+  const { profile, direction, games } = data;
   const talent = profile.talent;
 
   const art =
@@ -668,7 +668,7 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
       moments: hasOwnVideos,
       recent: recent.length > 0,
       direction: hasOwnVideos || direction !== null,
-      games: hasOwnVideos || profile.topGames.length > 0,
+      games: hasOwnVideos,
       collab: hasOwnVideos || profile.collaborators.length > 0,
     },
     f.toc,
@@ -917,10 +917,11 @@ async function TalentAnalytics({ params }: { params: PageParams['params'] }) {
             {shows.has('games') ? (
               <PageSection id="games" labelledBy="games-heading">
                 <TalentGames
-                  games={profile.topGames}
+                  games={games}
                   headingId="games-heading"
                   labels={t.games}
                   locale={locale}
+                  today={today}
                 />
               </PageSection>
             ) : null}

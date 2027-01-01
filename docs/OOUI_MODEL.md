@@ -188,7 +188,7 @@ people who graduated, and the branch's total streams and airtime.
 | Single | — | `/{lang}/tags/{tag}` | ✅ |
 
 A Tag single view lists recent Videos carrying it and the Talents who stream it. A talent's
-top games (`topGames`) and the tags on `/tags` (`EngagementByTag`) link to it.
+most played games (`TalentGames`) and the tags on `/tags` (`EngagementByTag`) link to it.
 **Not** `WordCloud`: those are terms extracted from stream titles, not tags, so most of them have no tag view to reach.
 
 **Revised in Phase 4: Tag does get a collection view.** The original decision here was that
