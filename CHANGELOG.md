@@ -11,6 +11,11 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Fixed
+
+- The list of songs is fast again. Since 1.41.0 every visit read the whole music catalog for the
+  pictures; the nightly job now chooses them (#706).
+
 ## [1.41.0] - 2027-01-01
 
 ### Changed

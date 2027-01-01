@@ -143,6 +143,7 @@ describe.each(Object.entries(CASES))('%s', (_name, videos) => {
       displayName: songKey,
       videoCount,
       talentCount: 1,
+      art: null,
     });
     // What the old job stored: one row per spelling.
     const old = [...groupSongs(videos, STOP, (key) => key)].map(([key, group]) =>
@@ -151,7 +152,13 @@ describe.each(Object.entries(CASES))('%s', (_name, videos) => {
     const other = row('other', 2);
     expect(hasOldSongKeys([...old, other], canonical)).toBe(true);
     expect(mergeStoredSongs([other, ...old], groupsOf(videos), STOP, canonical)).toEqual([
-      { songKey: KEY, displayName: 'フォニイ', videoCount: 3, talentCount: 2 },
+      {
+        songKey: KEY,
+        displayName: 'フォニイ',
+        videoCount: 3,
+        talentCount: 2,
+        art: { videoId: 'v1', vertical: false },
+      },
       other,
     ]);
   });
@@ -205,20 +212,22 @@ describe('search, next to songs with similar names', () => {
 
 describe('stored rows', () => {
   it('are left alone when every key is current', () => {
-    const rows = [{ songKey: 'b', displayName: 'B', videoCount: 1, talentCount: 1 }];
+    const rows = [{ songKey: 'b', displayName: 'B', videoCount: 1, talentCount: 1, art: null }];
     expect(hasOldSongKeys(rows, canonical)).toBe(false);
     expect(mergeStoredSongs(rows, new Map(), STOP, canonical)).toEqual(rows);
   });
 
   it('drop an old key whose song has no videos left, so no link is dead', () => {
-    const rows = [{ songKey: 'phony', displayName: 'Phony', videoCount: 1, talentCount: 1 }];
+    const rows = [
+      { songKey: 'phony', displayName: 'Phony', videoCount: 1, talentCount: 1, art: null },
+    ];
     expect(mergeStoredSongs(rows, new Map(), STOP, canonical)).toEqual([]);
   });
 
   // `music_songs` is a nightly snapshot: new videos wait for the next run,
   // whichever spelling they use.
   it('wait for the next run to count a new video, also under an alternate spelling', () => {
-    const rows = [{ songKey: KEY, displayName: KEY, videoCount: 1, talentCount: 1 }];
+    const rows = [{ songKey: KEY, displayName: KEY, videoCount: 1, talentCount: 1, art: null }];
     const videos = [video('v1', 'a', 1, KEY), video('v2', 'b', 2, 'Phony')];
     expect(hasOldSongKeys(rows, canonical)).toBe(false);
     expect(mergeStoredSongs(rows, groupsOf(videos), STOP, canonical)).toEqual(rows);

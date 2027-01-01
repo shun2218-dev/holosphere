@@ -6,6 +6,7 @@
  * videos wait for the next run, whichever spelling they use.
  */
 
+import { heroArtOf, pickSongHero, type SongArt } from './song-hero';
 import { collectSongHub } from './song-hub';
 import { type CanonicalTag, type SongGroup, songOf } from './song-tags';
 
@@ -14,6 +15,8 @@ export interface StoredSong {
   displayName: string;
   videoCount: number;
   talentCount: number;
+  /** The picture at the top of the song's page. Null until the nightly job has chosen it (#706). */
+  art: SongArt | null;
 }
 
 const NO_STOPLIST: ReadonlySet<string> = new Set();
@@ -56,6 +59,7 @@ export function mergeStoredSongs(
         displayName: hub.displayName,
         videoCount: group.videos.length,
         talentCount: group.talents.size,
+        art: heroArtOf(pickSongHero(group.videos)),
       },
     ];
   });
@@ -67,6 +71,18 @@ export function mergeStoredSongs(
       b.videoCount - a.videoCount ||
       b.talentCount - a.talentCount ||
       (a.songKey < b.songKey ? -1 : 1),
+  );
+}
+
+/** Gives each song without a stored picture the one its page has today. */
+export function withArt(
+  songs: readonly StoredSong[],
+  groups: ReadonlyMap<string, SongGroup>,
+): StoredSong[] {
+  return songs.map((song) =>
+    song.art
+      ? song
+      : { ...song, art: heroArtOf(pickSongHero(groups.get(song.songKey)?.videos ?? [])) },
   );
 }
 

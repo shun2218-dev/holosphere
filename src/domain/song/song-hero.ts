@@ -44,8 +44,14 @@ const NOT_THE_RELEASE = new RegExp(
 
 const FORMAT_TAGS: ReadonlySet<string> = new Set(NON_SONG_FORMAT_TAGS.map(normalizeForSearch));
 
+/** What the choice looks at. The nightly job has no more than this (#706). */
+export type HeroVideo = Pick<
+  MusicVideo,
+  'id' | 'title' | 'hostId' | 'startedAt' | 'durationMin' | 'tags'
+> & { participantIds: readonly string[] };
+
 /** Smaller is better. A tag counts only when it names a format: the others may be the song. */
-function rankOf({ title, tags }: MusicVideo): number {
+function rankOf({ title, tags }: HeroVideo): number {
   const texts = [title, ...tags.filter((tag) => FORMAT_TAGS.has(normalizeForSearch(tag)))].map(
     (text) => text.normalize('NFKC').toLowerCase().replace(/\s+/g, ' '),
   );
@@ -53,7 +59,7 @@ function rankOf({ title, tags }: MusicVideo): number {
   return texts.some((text) => MUSIC_VIDEO.test(text)) ? 0 : 1;
 }
 
-const isNormal = (video: MusicVideo) => !isShorts(video) && !isKaraoke(video);
+const isNormal = (video: HeroVideo) => !isShorts(video) && !isKaraoke(video);
 
 /**
  * Pass every video of the song, never a filtered list. `null` only without videos.
@@ -64,7 +70,7 @@ const isNormal = (video: MusicVideo) => !isShorts(video) && !isKaraoke(video);
  *   - **Without one:** the first video. When that is a Short, the same person's earliest
  *     normal video, if they have one.
  */
-export function pickSongHero(videos: readonly MusicVideo[]): MusicVideo | null {
+export function pickSongHero<V extends HeroVideo>(videos: readonly V[]): V | null {
   const originals = videos.filter((video) => songDisplayKindOf(video) === 'original');
   if (originals.length > 0) {
     const [best] = originals
@@ -91,7 +97,7 @@ export interface SongArt {
 }
 
 /** The hero's picture, for the song's page, the search and the lists of songs (#652). A Short keeps its vertical shape. */
-export function heroArtOf(hero: MusicVideo | null): SongArt | null {
+export function heroArtOf(hero: HeroVideo | null): SongArt | null {
   return hero && { videoId: hero.id, vertical: isShorts(hero) };
 }
 

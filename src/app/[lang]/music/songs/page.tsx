@@ -5,7 +5,6 @@ import { PageSuspense } from '@/components/PageLoading/PageSuspense';
 import { SongRow } from '@/components/SongRow/SongRow';
 import { ListCount } from '@/components/ui/ListCount';
 import { LIST_AFTER_COUNT, LIST_PAGE, LIST_SEARCH } from '@/components/ui/list-page';
-import { getSongArts } from '@/db/music-pages';
 import { listSongs } from '@/db/song-list';
 import { songReach } from '@/domain/song/song-reach';
 import { songHubHref } from '@/domain/song/song-url';
@@ -56,9 +55,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  * named or ordered here; that is the hub's job, in first-sung order.
  *
  * Reads the nightly-derived `music_songs` summary (no `videos` JSONB, so the
- * payload stays small) through one cached query, and each song's picture through
- * another (`getSongArts`, #652). It reads the catalog itself only while some rows
- * still have old keys (`listSongs`).
+ * payload stays small), with each song's picture (#652, #706), through one cached read that
+ * is saved with the page. So a visit doesn't wait for the database, except when that read
+ * is out of date and has to run again.
  */
 export default async function SongsPage({ params, searchParams }: PageProps) {
   const { lang } = await params;
@@ -115,10 +114,7 @@ async function SongCollection({
     );
   }
 
-  // After the URL, so it isn't saved with the prerendered page (#697).
-  const arts = await getSongArts();
-  const artOf = (songKey: string) => (Object.hasOwn(arts, songKey) ? arts[songKey] : null);
-  const backdrop = items[0] && artOf(items[0].songKey);
+  const backdrop = items[0]?.art;
 
   return (
     <>
@@ -151,7 +147,7 @@ async function SongCollection({
             <li key={song.songKey} className="min-w-0 border-line border-t">
               <SongRow
                 song={songRef(song.songKey, song.displayName, songHubHref(locale, song.songKey))}
-                art={artOf(song.songKey)}
+                art={song.art}
                 reach={songReach(t, song.videoCount, song.talentCount)}
               />
             </li>
