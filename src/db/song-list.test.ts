@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import { TALENTS } from '@/data/hololive';
+import type { SongArt } from '@/domain/song/song-hero';
 import { canonicalTagForSongKey } from '@/ingestion/tags';
 
 import { listSongs } from './song-list';
@@ -10,6 +11,7 @@ const reads = vi.hoisted(() => ({
   getSongCatalog: vi.fn(),
   getTalents: vi.fn(),
 }));
+vi.mock('next/cache', () => ({ cacheLife: () => {} }));
 vi.mock('./queries', () => reads);
 
 const row = (songKey: string, videoCount = 1) => ({
@@ -17,6 +19,7 @@ const row = (songKey: string, videoCount = 1) => ({
   displayName: songKey,
   videoCount,
   talentCount: 1,
+  art: { videoId: `${songKey}-art`, vertical: false } as SongArt | null,
 });
 const video = (id: string, tags: string[], participantIds = ['miko']) => ({
   id,
@@ -25,6 +28,7 @@ const video = (id: string, tags: string[], participantIds = ['miko']) => ({
   participantIds,
   kind: 'solo',
   startedAt: '2025-01-01T00:00:00Z',
+  durationMin: 4,
   tags,
 });
 
@@ -54,4 +58,22 @@ it('replaces a row stored under an old spelling with today’s numbers', async (
     [1, 1],
   ]);
   expect(songs[0].displayName).toBe('フォニイ');
+  expect(songs.map(({ art }) => art?.videoId)).toEqual(['v1', 'ビビデバ-art']);
+});
+
+// From the migration until the nightly job next runs.
+it('gives songs without a stored picture the one their page has today (#706)', async () => {
+  reads.getSongCatalog.mockResolvedValue([
+    { ...row('ビビデバ', 2), art: null },
+    { ...row('アイドル'), art: null },
+  ]);
+  reads.getMusicCatalog.mockResolvedValue({
+    videos: [video('v2', ['cover', 'ビビデバ']), video('v1', ['original', 'ビビデバ'])],
+    statsAsOf: null,
+  });
+  // The catalog has lost the second song.
+  expect((await listSongs()).map(({ art }) => art)).toEqual([
+    { videoId: 'v1', vertical: false },
+    null,
+  ]);
 });

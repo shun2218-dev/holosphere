@@ -2,7 +2,6 @@ import 'server-only';
 
 import { cacheLife, cacheTag } from 'next/cache';
 import type { SongGains } from '@/domain/song/song-growth';
-import { heroArtOf, pickSongHero, type SongArt } from '@/domain/song/song-hero';
 import { collectSongHub, type SongHub } from '@/domain/song/song-hub';
 import { groupSongs } from '@/domain/song/song-tags';
 import { STREAM_CATEGORIES } from '@/domain/tag/tags';
@@ -58,27 +57,6 @@ export async function getSongPageData(key: string): Promise<SongPageData | null>
   const [catalog, roster] = await Promise.all([getMusicCatalog(), getTalents()]);
   const hub = collectSongHub(catalog.videos, songTagStoplist(roster), key, canonicalTagForSongKey);
   return hub && { hub, statsAsOf: catalog.statsAsOf };
-}
-
-/**
- * The picture at the top of every song's page, by song key, for the lists of songs (#652).
- * One entry for all pages of the list, in the server's memory: a server that has just started
- * reads the whole catalog once, as `/music` does. Read it only while answering a request, so
- * that it isn't saved with a page.
- */
-export async function getSongArts(): Promise<Record<string, SongArt>> {
-  'use cache';
-  cacheLife('hours');
-  cacheTag(STREAMS_TAG, MUSIC_TAG, TALENTS_TAG);
-
-  const [catalog, roster] = await Promise.all([getMusicCatalog(), getTalents()]);
-  const groups = groupSongs(catalog.videos, songTagStoplist(roster), canonicalTagForSongKey);
-  const arts: Record<string, SongArt> = {};
-  for (const [key, { videos }] of groups) {
-    const art = heroArtOf(pickSongHero(videos));
-    if (art) arts[key] = art;
-  }
-  return arts;
 }
 
 export interface TalentMusicPageData {

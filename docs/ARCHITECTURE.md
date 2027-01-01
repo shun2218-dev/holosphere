@@ -217,6 +217,9 @@ result is. So:
 - A page with a param (`[songKey]`, `[talentId]`, `[branch]`) must not call
   `getMusicCatalog()`, `getStreams()` or `getDataset()` before it waits for the request. Add
   a read to `src/db/music-pages.ts` that returns only what the page needs.
+- Don't move a big read to after the request instead. Vercel hardly reuses a `use cache` result
+  made while answering a request, so every visit pays for it: the list of songs went from 0.5 to
+  over 1 second (#706). Let the nightly job store what the page needs.
 - To check a page's size, build with a database of real size and look at its `.meta` file
   in `.next/server/app`. The saved data is in there. Only the pages in
   `generateStaticParams` are written, and the song page's entry is a 404, so put a real

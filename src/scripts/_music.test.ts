@@ -31,6 +31,7 @@ function video(
     hostId: 'pekora',
     participantIds: overrides.participantIds ?? [overrides.hostId ?? 'pekora'],
     startedAt: '2026-01-01T00:00:00.000Z',
+    durationMin: 4,
     tags: ['cover', 'フォニイ'],
     viewCount: 1000,
     ...overrides,
@@ -63,6 +64,26 @@ describe('groupMusicSongs', () => {
       same,
     );
     expect(songs).toEqual([]);
+  });
+
+  // The page's own rule (`pickSongHero`) is tested with it. This checks that its input is whole.
+  it('chooses the picture at the top of the song’s page (#706)', () => {
+    const [idol, short] = groupMusicSongs(
+      [
+        video({ videoId: 's', hostId: 'kanata', durationMin: 1, tags: ['cover', 'アイドル'] }),
+        video({
+          videoId: 'full',
+          hostId: 'kanata',
+          startedAt: '2026-02-01T00:00:00.000Z',
+          tags: ['cover', 'アイドル'],
+        }),
+        video({ videoId: 'only', durationMin: 1, tags: ['cover', 'フォニイ'] }),
+      ],
+      stoplistOf(),
+      same,
+    );
+    expect(idol.art).toEqual({ videoId: 'full', vertical: false });
+    expect(short.art).toEqual({ videoId: 'only', vertical: true });
   });
 
   it('counts a cover∩original video once, as an original (ruling D8)', () => {
@@ -207,6 +228,7 @@ function song(songKey: string, videoIds: string[], startedAt: string): MusicSong
     totalViews: 1000,
     originalCount: 0,
     coverCount: videoIds.length,
+    art: null,
     videos: videoIds.map((videoId) => ({
       videoId,
       hostId: 'pekora',

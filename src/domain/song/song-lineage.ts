@@ -13,13 +13,15 @@ import type { MusicVideo } from '../video/music';
 
 export type LineageSort = 'chrono' | 'views';
 
+type Dated = Pick<MusicVideo, 'id' | 'startedAt'>;
+
 /** The canonical chronological order: ascending `startedAt`, id tie-break. */
-export const chronoCompare = (a: MusicVideo, b: MusicVideo): number =>
+export const chronoCompare = (a: Dated, b: Dated): number =>
   a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id);
 
 /** The chronologically first video. The song page may be about a later one (`pickSongHero`). */
-export function pioneerOf(videos: readonly MusicVideo[]): MusicVideo | null {
-  let earliest: MusicVideo | null = null;
+export function pioneerOf<V extends Dated>(videos: readonly V[]): V | null {
+  let earliest: V | null = null;
   for (const video of videos) {
     if (earliest === null || chronoCompare(video, earliest) < 0) earliest = video;
   }

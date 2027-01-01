@@ -698,6 +698,7 @@ async function fetchMusicInputs(db: Db): Promise<MusicSongVideo[]> {
         title: streams.title,
         hostId: streams.hostId,
         startedAt: streams.startedAt,
+        durationMin: streams.durationMin,
         tags: streams.tags,
         viewCount: videoStats.viewCount,
         fetchedAt: videoStats.fetchedAt,
@@ -726,6 +727,7 @@ async function fetchMusicInputs(db: Db): Promise<MusicSongVideo[]> {
     // Union the host in defensively so the talent count is honest even if an edge is missing.
     participantIds: [...new Set([row.hostId, ...(participantsByStream.get(row.id) ?? [])])],
     startedAt: row.startedAt.toISOString(),
+    durationMin: row.durationMin,
     tags: row.tags,
     viewCount: row.viewCount,
     fetchedAt: row.fetchedAt === null ? null : row.fetchedAt.toISOString(),
@@ -1277,6 +1279,8 @@ async function main(): Promise<void> {
       originalCount: song.originalCount,
       coverCount: song.coverCount,
       videos: song.videos,
+      artVideoId: song.art?.videoId ?? null,
+      artVertical: song.art?.vertical ?? false,
     }));
     try {
       await db.transaction(async (tx) => {

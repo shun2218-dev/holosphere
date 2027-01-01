@@ -44,6 +44,7 @@ import {
   suggestionWindowEnd,
 } from '@/domain/collab/collab-suggestions';
 import type { SongGains } from '@/domain/song/song-growth';
+import type { SongArt } from '@/domain/song/song-hero';
 import { buildCategoryTrends } from '@/domain/tag/category-trends';
 import { buildDirection, type TalentDirection } from '@/domain/talent/direction';
 import type { GrowthSeries } from '@/domain/talent/growth';
@@ -733,6 +734,8 @@ export interface SongCatalogEntry {
   displayName: string;
   videoCount: number;
   talentCount: number;
+  /** Null until the nightly job has chosen it (#706). */
+  art: SongArt | null;
 }
 
 /**
@@ -741,7 +744,7 @@ export interface SongCatalogEntry {
  *
  * **Explicit columns, and deliberately NOT the `videos` JSONB**: that column holds every
  * version of every song and is what makes `music_songs` big on the wire. The collection
- * needs a name and two counts per row, so ~2.7K of those is a small payload the page can
+ * needs a name, two counts and a picture per row, so ~2.7K of those is a small payload the page can
  * filter and page in memory — the same shape as the video catalog (`getMusicCatalog`),
  * and no per-request re-grouping of the whole slice (ARCHITECTURE §3).
  *
@@ -754,15 +757,21 @@ export async function getSongCatalog(): Promise<SongCatalogEntry[]> {
   cacheLife('hours');
   cacheTag(ANALYTICS_TAG, MUSIC_TAG);
 
-  return db
+  const rows = await db
     .select({
       songKey: musicSongs.songKey,
       displayName: musicSongs.displayName,
       videoCount: musicSongs.videoCount,
       talentCount: musicSongs.talentCount,
+      artVideoId: musicSongs.artVideoId,
+      artVertical: musicSongs.artVertical,
     })
     .from(musicSongs)
     .orderBy(desc(musicSongs.videoCount), desc(musicSongs.talentCount), asc(musicSongs.songKey));
+  return rows.map(({ artVideoId, artVertical, ...song }) => ({
+    ...song,
+    art: artVideoId === null ? null : { videoId: artVideoId, vertical: artVertical },
+  }));
 }
 
 /**

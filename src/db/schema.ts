@@ -18,6 +18,7 @@
 import { relations } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   date,
   doublePrecision,
   index,
@@ -501,6 +502,13 @@ export const musicSongs = pgTable('music_songs', {
       }[]
     >()
     .default([]),
+  /**
+   * The video whose picture is at the top of the song's page (`pickSongHero`), for the list of
+   * songs (#706). NULL only until the job first runs after the migration.
+   */
+  artVideoId: text('art_video_id'),
+  /** That video is a Short, so its picture is vertical. */
+  artVertical: boolean('art_vertical').notNull().default(false),
   /** When the analytics job last (re)computed this row ("data as of" provenance). */
   computedAt: timestamp('computed_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 });

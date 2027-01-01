@@ -43,6 +43,7 @@ const songs = (count: number): StoredSong[] =>
     songKey: `song-${index}`,
     displayName: `Song ${index}`,
     videoCount: 2,
+    art: null,
     talentCount: 2,
   }));
 
