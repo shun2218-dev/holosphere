@@ -83,13 +83,15 @@ export const English: Story = {
   args: {
     labels: undefined,
     groups: [
-      group('JP', 2, 'en', ['hoshimachi-suisei']),
+      group('JP', 24, 'en', ['hoshimachi-suisei']),
       group('EN', 1, 'en', ['elizabeth-rose-bloodflame']),
     ],
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('cross-branch-JP')).toHaveTextContent('Videos: 2');
+    await expect(canvas.getByTestId('cross-branch-JP')).toHaveTextContent('Videos: 24');
+    // On one line, beside the branch's name.
+    await expect(canvas.getByText('Videos: 24').getBoundingClientRect().height).toBeLessThan(28);
     await expect(canvas.getByTestId('cross-branch-EN')).toHaveTextContent('Videos: 1');
   },
 };

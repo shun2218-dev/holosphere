@@ -111,7 +111,10 @@ async function TagContent({ params }: PageProps) {
     locale,
     dict,
     { name: dict.tags.title, path: `/${locale}/tags` },
-    { name: fillTemplate(t.heading, { tag }), path: `/${locale}/tags/${tagSegment(tag)}` },
+    // An empty tag has no page of its own to name.
+    ...(tag
+      ? [{ name: fillTemplate(t.heading, { tag }), path: `/${locale}/tags/${tagSegment(tag)}` }]
+      : []),
   );
 
   return (

@@ -26,10 +26,8 @@ const stream = (id: string, hostId: string): Stream => ({
 });
 const talent = (id: string) => ({ id, name: id, color: '#fff' }) as Talent;
 
-const show = async (lang: string) => {
-  const html = await renderToReadableStream(
-    <TagPage params={Promise.resolve({ lang, tag: 'minecraft' })} />,
-  );
+const show = async (lang: string, tag = 'minecraft') => {
+  const html = await renderToReadableStream(<TagPage params={Promise.resolve({ lang, tag })} />);
   await html.allReady;
   const text = await new Response(html).text();
   return {
@@ -55,6 +53,13 @@ describe('a tag’s page', () => {
     expect(en.summary).toBe('4 streams, 3 hosts');
     expect(en.heading).toBe('Streamed by 2 talents');
     expect(en.text).toContain('Hosts who aren’t on the Talents page aren’t included.');
+  });
+
+  it('ends the trail at the tags for an empty tag (#701)', async () => {
+    const { text } = await show('ja', '%20');
+    expect(text).toMatch(/aria-current="page"[^>]*>(<[^>]*>)*タグ</);
+    expect(text).not.toContain('/ja/tags/"');
+    expect((await show('ja')).text).toMatch(/aria-current="page"[^>]*>(<[^>]*>)*#minecraft</);
   });
 
   it('needs no note when every host is in the roster', async () => {
