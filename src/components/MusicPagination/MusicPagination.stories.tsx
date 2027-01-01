@@ -31,7 +31,7 @@ type Story = StoryObj<typeof meta>;
 
 /** Populated mid-range page: window + ellipses, prev/next live, filter preserved. */
 export const Default: Story = {
-  args: { filter: { type: 'cover' } },
+  args: { filter: { types: ['cover'] } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     // Current page is a non-link with aria-current.

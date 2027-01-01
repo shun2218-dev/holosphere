@@ -75,12 +75,25 @@ test.describe('Music catalog', () => {
       await page.goto('/en/music?q=cover&type=cover');
       await expect(page).toHaveURL(/type=cover/);
       await expect(page).toHaveURL(/q=cover/);
-      await expect(page.getByTestId('facet-type-cover')).toHaveAttribute('aria-current', 'true');
+      await expect(page.getByTestId('facet-type-cover')).toHaveAttribute('data-checked');
 
       // Clear-all drops the facet but keeps the search text.
       await page.getByTestId('facet-clear-all').click();
       await expect(page).toHaveURL(/q=cover/);
       await expect(page).not.toHaveURL(/type=/);
+    });
+
+    test('the filter stays open on a phone while choosing (#708)', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto('/ja/music?type=cover&mode=solo');
+      const solo = page.getByTestId('facet-mode-solo');
+      await expect(solo).toBeHidden();
+      await page.getByTestId('facet-toggle').locator('summary').click();
+      await page.getByTestId('facet-type-cover').click();
+      await expect(page).toHaveURL(/\/ja\/music\?mode=solo$/);
+      // The new choices, in the panel that was opened.
+      await expect(page.getByTestId('facet-summary')).toHaveText('通常の動画、ソロ');
+      await expect(solo).toBeVisible();
     });
   });
 });

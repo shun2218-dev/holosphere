@@ -27,25 +27,24 @@ describe('parseMusicSearchParams', () => {
     });
     expect(filter).toEqual({
       q: 'フォニイ',
-      type: 'cover',
-      mode: 'collab',
-      shorts: 'include',
-      karaoke: true,
-      branch: 'EN',
+      types: ['cover'],
+      modes: ['collab'],
+      formats: ['video', 'shorts', 'karaoke'],
+      branches: ['EN'],
     });
     expect(page).toBe(3);
   });
 
   it('maps every branch param to its canonical id', () => {
-    expect(parseMusicSearchParams({ branch: 'jp' }).filter.branch).toBe('JP');
-    expect(parseMusicSearchParams({ branch: 'en' }).filter.branch).toBe('EN');
-    expect(parseMusicSearchParams({ branch: 'id' }).filter.branch).toBe('ID');
+    expect(parseMusicSearchParams({ branch: 'jp' }).filter.branches).toEqual(['JP']);
+    expect(parseMusicSearchParams({ branch: 'en' }).filter.branches).toEqual(['EN']);
+    expect(parseMusicSearchParams({ branch: 'id' }).filter.branches).toEqual(['ID']);
   });
 
   it('reads the old DEV_IS branch as JP, and never writes it back', () => {
     for (const branch of ['dev_is', 'DEV_IS']) {
       const { filter } = parseMusicSearchParams({ branch });
-      expect(filter.branch).toBe('JP');
+      expect(filter.branches).toEqual(['JP']);
       expect(musicCatalogHref('en', filter)).toBe('/en/music?branch=jp');
     }
   });
@@ -56,6 +55,7 @@ describe('parseMusicSearchParams', () => {
       mode: 'trio',
       shorts: 'exclude', // the default is expressed by absence, not by value
       karaoke: 'yes',
+      video: 'no',
       branch: 'kr',
       page: 'abc',
     });
@@ -69,7 +69,7 @@ describe('parseMusicSearchParams', () => {
 
   it('keeps the first value of a repeated param', () => {
     const { filter } = parseMusicSearchParams({ type: ['original', 'cover'] });
-    expect(filter.type).toBe('original');
+    expect(filter.types).toEqual(['original']);
   });
 
   it('normalizes sub-1 and fractional pages to 1', () => {
@@ -88,21 +88,25 @@ describe('musicCatalogHref', () => {
   it('serializes every non-default dimension in canonical order', () => {
     const filter: MusicFilter = {
       q: 'Stellar Stellar',
-      type: 'original',
-      mode: 'solo',
-      shorts: 'only',
-      karaoke: true,
-      branch: 'JP',
+      types: ['original'],
+      modes: ['solo'],
+      formats: ['shorts', 'karaoke'],
+      branches: ['JP', 'EN'],
     };
     expect(musicCatalogHref('en', filter, 2)).toBe(
-      '/en/music?q=Stellar+Stellar&type=original&mode=solo&shorts=only&karaoke=1&branch=jp&page=2',
+      '/en/music?q=Stellar+Stellar&type=original&mode=solo&video=0&shorts=include&karaoke=1&branch=jp,en&page=2',
     );
   });
 
   it('omits page for facet links (the page-reset rule) and for page 1', () => {
     // A facet link never carries a page argument, so page 7 cannot survive a filter change.
-    expect(musicCatalogHref('en', { type: 'cover' })).toBe('/en/music?type=cover');
-    expect(musicCatalogHref('en', { type: 'cover' }, 1)).toBe('/en/music?type=cover');
+    expect(musicCatalogHref('en', { types: ['cover'] })).toBe('/en/music?type=cover');
+    expect(musicCatalogHref('en', { types: ['cover'] }, 1)).toBe('/en/music?type=cover');
+  });
+
+  it('writes a list in one order, however it was given', () => {
+    const filter: MusicFilter = { types: ['original', 'cover'], branches: ['EN', 'JP'] };
+    expect(musicCatalogHref('en', filter)).toBe('/en/music?type=cover,original&branch=jp,en');
   });
 
   it('percent-encodes the query text', () => {
@@ -110,7 +114,12 @@ describe('musicCatalogHref', () => {
   });
 
   it('round-trips through parseMusicSearchParams', () => {
-    const filter: MusicFilter = { q: 'phony', type: 'cover', shorts: 'include', branch: 'EN' };
+    const filter: MusicFilter = {
+      q: 'phony, or not',
+      types: ['cover', 'original'],
+      formats: ['video', 'shorts'],
+      branches: ['EN', 'ID'],
+    };
     const href = musicCatalogHref('en', filter, 4);
     const search = new URLSearchParams(href.split('?')[1]);
     const parsed = parseMusicSearchParams(Object.fromEntries(search.entries()));
@@ -119,19 +128,56 @@ describe('musicCatalogHref', () => {
   });
 });
 
+describe('the formats in the URL (#708)', () => {
+  const of = (query: string) =>
+    parseMusicSearchParams(Object.fromEntries(new URLSearchParams(query))).filter.formats;
+
+  it.each<[MusicFilter['formats'], string]>([
+    [undefined, ''],
+    [['video', 'shorts'], 'shorts=include'],
+    [['video', 'karaoke'], 'karaoke=1'],
+    [['video', 'shorts', 'karaoke'], 'shorts=include&karaoke=1'],
+    [['shorts'], 'shorts=only'],
+    [['karaoke'], 'video=0&karaoke=1'],
+    [['shorts', 'karaoke'], 'video=0&shorts=include&karaoke=1'],
+    [[], 'video=0'],
+  ])('%j is %s, both ways', (formats, query) => {
+    expect(musicCatalogHref('ja', { formats })).toBe(`/ja/music${query && `?${query}`}`);
+    expect(of(query)).toEqual(formats);
+  });
+
+  it('reads other spellings as one of those', () => {
+    expect(of('shorts=only&karaoke=1')).toEqual(['shorts']);
+    expect(of('video=0&shorts=include')).toEqual(['shorts']);
+    expect(of('video=1')).toBeUndefined();
+  });
+
+  it('keeps the known values of a list once, in one order', () => {
+    const { filter } = parseMusicSearchParams({
+      type: 'original,cover',
+      mode: 'trio,solo',
+      branch: 'id,JP,dev_is,kr,',
+    });
+    expect(filter).toEqual({
+      types: ['cover', 'original'],
+      modes: ['solo'],
+      branches: ['JP', 'ID'],
+    });
+  });
+});
+
 describe('musicFilterParams / musicHiddenFormParams', () => {
-  it('omits defaults entirely (shorts exclude, karaoke off, empty q)', () => {
-    expect(musicFilterParams({ shorts: 'exclude', karaoke: false, q: '  ' })).toEqual([]);
+  it('omits defaults entirely (regular videos only, empty lists, empty q)', () => {
+    expect(musicFilterParams({ formats: ['video'], types: [], branches: [], q: '  ' })).toEqual([]);
   });
 
   it('hidden form params carry every dimension except q (and never page)', () => {
     const filter: MusicFilter = {
       q: 'phony',
-      type: 'cover',
-      mode: 'collab',
-      shorts: 'include',
-      karaoke: true,
-      branch: 'JP',
+      types: ['cover'],
+      modes: ['collab'],
+      formats: ['video', 'shorts', 'karaoke'],
+      branches: ['JP'],
     };
     expect(musicHiddenFormParams(filter)).toEqual([
       ['type', 'cover'],
