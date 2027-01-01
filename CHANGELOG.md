@@ -11,6 +11,8 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.41.1] - 2027-01-02
+
 ### Fixed
 
 - The list of songs is fast again. Since 1.41.0 every visit read the whole music catalog for the
