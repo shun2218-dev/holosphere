@@ -12,8 +12,14 @@
  * already-awaited `searchParams` record, never a Next.js request object.
  */
 
-import { first, parseKaraokeParam, parseShortsParam, type RawSearchParams } from '../search-params';
-import type { MusicDisplayKind, ShortsFacet } from '../video/music';
+import {
+  first,
+  parseKaraokeParam,
+  parseShortsParam,
+  type RawSearchParams,
+  type ShortsParam,
+} from '../search-params';
+import type { MusicDisplayKind } from '../video/music';
 import { songKeySegment } from './song-key';
 import type { LineageSort } from './song-lineage';
 
@@ -31,10 +37,10 @@ export interface SongHubView {
   all?: boolean;
   /**
    * `?shorts=` and `?karaoke=1` from older links, with the catalog's meaning.
-   * When either is present, whichever isn't asked for is hidden. When both are
-   * absent, every video shows. The page itself no longer adds them.
+   * When either is present, whichever isn't asked for is hidden; a karaoke Short
+   * counts as a Short (#708). When both are absent, every video shows. The page itself no longer adds them.
    */
-  shorts?: ShortsFacet;
+  shorts?: ShortsParam;
   karaoke?: boolean;
 }
 

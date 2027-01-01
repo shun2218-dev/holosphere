@@ -1158,6 +1158,22 @@ each music video they hosted or took part in into exactly one tab:
   closest first, leaving out the cards above it. With none left, it says so, and says
   「ほかに」 when one of those cards is itself from 90% of the way.
 
+### 3.10 The filter of the music page (#708)
+
+- Four groups of checkboxes: 動画の種類, 曲の種類, 人数, ブランチ. Checked means included, and a
+  video shows when it is any of a group's checked values. A group with nothing checked lets
+  every video through. No 「〜も」 or 「〜のみ」.
+- Each video has one kind: a Short first, then 歌枠, and 通常の動画 otherwise. The page opens with
+  only 通常の動画 checked, at the bare URL.
+- A number is that value's own, under the search and the other groups' choices. So a group's
+  checked values add up to the list.
+- 「絞り込みを外す」 goes back to the first view and keeps the search. It shows only when
+  something differs from the first view.
+- From `lg` the groups are in two columns. Below it they are behind a 「絞り込み」 button, with
+  what is checked beside it. The panel stays open after a choice.
+- Every choice is a link and the button is a `<details>`, so the filter has no client code.
+  The links are `nofollow`.
+
 ---
 
 ## 4. Technical stack

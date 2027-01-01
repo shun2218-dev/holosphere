@@ -262,7 +262,7 @@ describe('MUSIC_SLICE_CATEGORIES (#189)', () => {
   it('keeps dance out of the sung type facet, so /music?type=cover never lists a 踊ってみた', () => {
     const danced = makeVideo({ id: 'd', tags: ['dance', 'フォニイ'], title: 'フォニイ' });
     const sung = makeVideo({ id: 's', tags: ['cover', 'フォニイ'], title: 'フォニイ' });
-    const kept = filterMusicItems([danced, sung], { type: 'cover' }, []);
+    const kept = filterMusicItems([danced, sung], { types: ['cover'] }, []);
     expect(kept.map((v) => v.id)).toEqual(['s']);
   });
 });
@@ -493,9 +493,9 @@ describe('filterMusicItems', () => {
     expect(filterMusicItems(all, {}, roster)).toEqual([cover, original, collab]);
   });
 
-  it('supports shorts=only and shorts=include', () => {
-    expect(filterMusicItems(all, { shorts: 'only' }, roster)).toEqual([short]);
-    expect(filterMusicItems(all, { shorts: 'include' }, roster)).toEqual([
+  it('shows Shorts alone or with the regular videos', () => {
+    expect(filterMusicItems(all, { formats: ['shorts'] }, roster)).toEqual([short]);
+    expect(filterMusicItems(all, { formats: ['video', 'shorts'] }, roster)).toEqual([
       cover,
       original,
       short,
@@ -504,22 +504,43 @@ describe('filterMusicItems', () => {
   });
 
   it('includes karaoke lives only when asked', () => {
-    expect(filterMusicItems(all, { karaoke: true }, roster)).toContain(karaoke);
+    expect(filterMusicItems(all, { formats: ['video', 'karaoke'] }, roster)).toContain(karaoke);
   });
 
   it('filters by type and mode', () => {
-    expect(filterMusicItems(all, { type: 'original' }, roster)).toEqual([original]);
-    expect(filterMusicItems(all, { mode: 'collab' }, roster)).toEqual([collab]);
+    expect(filterMusicItems(all, { types: ['original'] }, roster)).toEqual([original]);
+    expect(filterMusicItems(all, { modes: ['collab'] }, roster)).toEqual([collab]);
+  });
+
+  it('shows a video that is any of the values in a group, and passes every group (#708)', () => {
+    expect(filterMusicItems(all, { types: ['cover', 'original'] }, roster)).toEqual([
+      cover,
+      original,
+      collab,
+    ]);
+    expect(filterMusicItems(all, { branches: ['JP', 'EN'], types: ['cover'] }, roster)).toEqual([
+      cover,
+      collab,
+    ]);
+    expect(filterMusicItems(all, { formats: ['shorts', 'karaoke'] }, roster)).toEqual([
+      short,
+      karaoke,
+    ]);
+  });
+
+  it('lets everything through a group with nothing chosen (#708)', () => {
+    const none: MusicFilter = { formats: [], types: [], modes: [], branches: [] };
+    expect(filterMusicItems(all, none, roster, NO_IDS)).toEqual(all);
   });
 
   it('filters by host branch via the roster', () => {
-    expect(filterMusicItems(all, { branch: 'EN' }, roster)).toEqual([collab]);
-    expect(filterMusicItems(all, { branch: 'JP' }, roster)).toEqual([cover, original]);
+    expect(filterMusicItems(all, { branches: ['EN'] }, roster)).toEqual([collab]);
+    expect(filterMusicItems(all, { branches: ['JP'] }, roster)).toEqual([cover, original]);
   });
 
   it('does not leak unknown hosts through a branch filter', () => {
     const stray = makeVideo({ hostId: 'not-in-roster', participantIds: ['not-in-roster'] });
-    expect(filterMusicItems([stray], { branch: 'JP' }, roster)).toEqual([]);
+    expect(filterMusicItems([stray], { branches: ['JP'] }, roster)).toEqual([]);
   });
 
   it('matches search against title, tags, and talent names in either language', () => {
@@ -592,25 +613,30 @@ describe('buildFacetCounts', () => {
   const karaoke = makeVideo({ tags: ['cover', 'singing_stream'], durationMin: 90 });
   const all = [cover, original, short, karaoke];
 
-  it('reports additive deltas for the shorts/karaoke toggles', () => {
-    const counts = buildFacetCounts(all, {}, roster);
-    expect(counts.shortsAdditional).toBe(1);
-    expect(counts.shortsOnly).toBe(1);
-    expect(counts.karaokeAdditional).toBe(1);
+  it('counts each format by itself, whatever is chosen', () => {
+    for (const formats of [undefined, [], ['shorts'], ['video', 'karaoke']] as const) {
+      expect(buildFacetCounts(all, { formats }, roster).format).toEqual({
+        video: 2,
+        shorts: 1,
+        karaoke: 1,
+      });
+    }
   });
 
-  it('counts karaoke Shorts apart, because neither choice reveals them', () => {
+  it('takes a karaoke Short for a Short only (#708)', () => {
     const both = makeVideo({
       title: '歌枠の切り抜き',
       tags: ['cover', 'singing_stream', 'shorts'],
       durationMin: 1,
     });
-    const counts = buildFacetCounts([cover, both], {}, roster);
-    expect([counts.shortsAdditional, counts.karaokeAdditional, counts.bothAdditional]).toEqual([
-      0, 0, 1,
-    ]);
-    const on = { shorts: 'include', karaoke: true } as const;
-    expect(filterMusicItems([cover, both], on, roster)).toEqual([cover, both]);
+    const videos = [cover, both];
+    expect(buildFacetCounts(videos, {}, roster).format).toEqual({
+      video: 1,
+      shorts: 1,
+      karaoke: 0,
+    });
+    expect(filterMusicItems(videos, { formats: ['video', 'shorts'] }, roster)).toEqual(videos);
+    expect(filterMusicItems(videos, { formats: ['karaoke'] }, roster)).toEqual([]);
   });
 
   it('lists and counts a short cover tagged singing_stream like any other (#624)', () => {
@@ -620,13 +646,11 @@ describe('buildFacetCounts', () => {
     expect(filterMusicItems(videos, {}, roster)).toEqual([tagged]);
     const counts = buildFacetCounts(videos, {}, roster);
     expect(counts.type.cover).toBe(1);
-    expect([counts.shortsAdditional, counts.karaokeAdditional, counts.bothAdditional]).toEqual([
-      1, 0, 0,
-    ]);
+    expect(counts.format).toEqual({ video: 1, shorts: 1, karaoke: 0 });
   });
 
   it('keeps the other active facets applied while counting one dimension', () => {
-    const counts = buildFacetCounts(all, { type: 'cover' }, roster);
+    const counts = buildFacetCounts(all, { types: ['cover'] }, roster);
     // With type=cover held, the original video never enters any count.
     expect(counts.mode.solo).toBe(1);
     expect(counts.type.original).toBe(1); // ...except when re-counting `type` itself.
@@ -638,8 +662,7 @@ describe('buildFacetCounts', () => {
     expect(filterMusicItems(all, { q: '  ' }, roster, NO_IDS)).toEqual([cover, original]);
     const counts = buildFacetCounts([...all, cover], { q: '  ' }, roster, NO_IDS);
     expect(counts.type).toEqual({ cover: 2, original: 1 });
-    expect(counts.shortsOnly).toBe(1);
-    expect(counts.karaokeAdditional).toBe(1);
+    expect(counts.format).toEqual({ video: 3, shorts: 1, karaoke: 1 });
   });
 
   it('adds the given song videos to the title, tag and name matches', () => {
@@ -665,8 +688,9 @@ describe('buildFacetCounts', () => {
     expect(buildFacetCounts(all, filter, roster).type.cover).toBe(1);
   });
 
-  // The counts are defined as "how many results if I set this choice", so the
-  // one-pass tally must equal re-running the filter for every choice (#289).
+  // A count is the list with only that value chosen in its group, so the one-pass tally
+  // must equal re-running the filter for every choice (#289). It also proves that the
+  // chosen values of a group add up to the list.
   it('matches re-running filterMusicItems for every choice, in every state', () => {
     const videos: MusicVideo[] = [];
     for (const hostId of [suisei.id, gura.id, moona.id, 'not-on-the-roster']) {
@@ -687,43 +711,44 @@ describe('buildFacetCounts', () => {
       }
     }
 
-    const oracle = (filter: MusicFilter) => {
-      const count = (patch: Partial<MusicFilter>) =>
-        filterMusicItems(videos, { ...filter, ...patch }, roster, NO_IDS).length;
-      return {
-        type: { cover: count({ type: 'cover' }), original: count({ type: 'original' }) },
-        mode: { solo: count({ mode: 'solo' }), collab: count({ mode: 'collab' }) },
-        branch: {
-          JP: count({ branch: 'JP' }),
-          EN: count({ branch: 'EN' }),
-          ID: count({ branch: 'ID' }),
-        },
-        shortsOnly: count({ shorts: 'only' }),
-        shortsAdditional: Math.max(0, count({ shorts: 'include' }) - count({ shorts: 'exclude' })),
-        karaokeAdditional: Math.max(0, count({ karaoke: true }) - count({ karaoke: false })),
-        // Inclusion-exclusion: what both reveal beyond what each reveals alone.
-        bothAdditional:
-          filter.shorts || filter.karaoke
-            ? 0
-            : count({ shorts: 'include', karaoke: true }) -
-              count({ shorts: 'include' }) -
-              count({ karaoke: true }) +
-              count({}),
-      };
-    };
+    const count = (filter: MusicFilter) => filterMusicItems(videos, filter, roster, NO_IDS).length;
+    const sum = (numbers: number[]) => numbers.reduce((total, n) => total + n, 0);
 
     for (const q of [undefined, '  ', 'ふぉにい', '星街', 'moona', 'no such song']) {
-      for (const type of [undefined, 'cover', 'original'] as const) {
-        for (const mode of [undefined, 'solo', 'collab'] as const) {
-          for (const shorts of [undefined, 'only', 'include'] as const) {
-            for (const karaoke of [undefined, true]) {
-              for (const branch of [undefined, 'JP', 'EN', 'ID'] as const) {
-                const filter: MusicFilter = { q, type, mode, shorts, karaoke, branch };
-                expect(
-                  buildFacetCounts(videos, filter, roster, NO_IDS),
-                  JSON.stringify(filter),
-                ).toEqual(oracle(filter));
+      for (const types of [undefined, ['cover'], ['cover', 'original']] as const) {
+        for (const modes of [undefined, ['solo'], ['solo', 'collab']] as const) {
+          for (const formats of [undefined, [], ['shorts'], ['video', 'karaoke']] as const) {
+            for (const branches of [undefined, ['JP'], ['JP', 'EN']] as const) {
+              const filter: MusicFilter = { q, types, modes, formats, branches };
+              const counts = buildFacetCounts(videos, filter, roster, NO_IDS);
+              expect(counts, JSON.stringify(filter)).toEqual({
+                format: {
+                  video: count({ ...filter, formats: ['video'] }),
+                  shorts: count({ ...filter, formats: ['shorts'] }),
+                  karaoke: count({ ...filter, formats: ['karaoke'] }),
+                },
+                type: {
+                  cover: count({ ...filter, types: ['cover'] }),
+                  original: count({ ...filter, types: ['original'] }),
+                },
+                mode: {
+                  solo: count({ ...filter, modes: ['solo'] }),
+                  collab: count({ ...filter, modes: ['collab'] }),
+                },
+                branch: {
+                  JP: count({ ...filter, branches: ['JP'] }),
+                  EN: count({ ...filter, branches: ['EN'] }),
+                  ID: count({ ...filter, branches: ['ID'] }),
+                },
+              });
+              const total = count(filter);
+              const chosen = formats ?? ['video'];
+              if (chosen.length > 0) {
+                expect(sum(chosen.map((format) => counts.format[format]))).toBe(total);
               }
+              if (types) expect(sum(types.map((type) => counts.type[type]))).toBe(total);
+              if (modes) expect(sum(modes.map((mode) => counts.mode[mode]))).toBe(total);
+              if (branches) expect(sum(branches.map((b) => counts.branch[b]))).toBe(total);
             }
           }
         }

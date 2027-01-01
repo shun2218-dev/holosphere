@@ -213,8 +213,7 @@ const isTab = (value: string | undefined): value is MusicTab =>
 
 /**
  * Read the URL. Links from before #428 still work: `?shorts=only|include` opens
- * the Shorts tab and `?karaoke=1` the 歌枠 tab. The talent page's songs button
- * still writes these. `?page=` and `?branch=` are dropped.
+ * the Shorts tab and `?karaoke=1` the 歌枠 tab. `?page=` and `?branch=` are dropped.
  */
 export function parseTalentMusicParams(params: RawSearchParams): TalentMusicState {
   const state: TalentMusicState = {};
@@ -270,10 +269,9 @@ export interface SongList {
 /** Inside a tab, Shorts and karaoke are already settled: let them all through. */
 const inTab = (state: TalentMusicState): MusicFilter => ({
   q: state.q,
-  type: state.type,
-  mode: state.mode,
-  shorts: 'include',
-  karaoke: true,
+  types: state.type && [state.type],
+  modes: state.mode && [state.mode],
+  formats: [],
 });
 
 const byNewest = (a: MusicVideo, b: MusicVideo): number =>
@@ -329,7 +327,7 @@ export function buildSongList(
   const counts = buildFacetCounts(videos, filter, roster, songVideoIds);
   const all = filterMusicItems(
     videos,
-    { ...filter, type: undefined, mode: undefined },
+    { ...filter, types: undefined, modes: undefined },
     roster,
     songVideoIds,
   ).length;

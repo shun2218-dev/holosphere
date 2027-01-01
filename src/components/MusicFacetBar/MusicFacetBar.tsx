@@ -1,33 +1,41 @@
 import Link from 'next/link';
 
-import { FacetChip } from '@/components/ui/FacetChip';
+import { Icon } from '@/components/ui/Icon';
 import { BRANCH_LABELS, BRANCHES } from '@/domain/types';
-import type { MusicFacetCounts, MusicFilter } from '@/domain/video/music';
+import {
+  DEFAULT_FORMATS,
+  MUSIC_CATEGORIES,
+  MUSIC_FORMATS,
+  MUSIC_MODES,
+  type MusicFacetCounts,
+  type MusicFilter,
+} from '@/domain/video/music';
 import { musicHiddenFormParams, musicHrefAt } from '@/domain/video/video-url';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
-import { fillTemplate } from '@/utils/template';
+import { cn } from '@/utils/cn';
 
 /**
- * The catalog's facet chips (issue #155) — a pure Server Component made of real
- * `<Link>`s, so every filter change is a plain URL navigation (zero client JS)
- * and the URL stays the single source of truth.
+ * The catalog's filter (issues #155, #708): groups of checkboxes, each a real `<Link>`, so
+ * every choice is a plain URL navigation and the URL stays the single source of truth.
  *
- * Interaction rules:
- *   - Clicking a chip *toggles* its dimension: selecting replaces the value,
- *     selecting the active chip again removes it.
- *   - Every chip href is built by `musicCatalogHref` **without a page argument**
- *     — changing a facet always resets to page 1 (the page-reset rule).
- *   - A selected chip gets `aria-current="true"`, a check icon, and an sr-only
- *     hint — selection is never conveyed by color alone.
- *   - Counts come precomputed from `buildFacetCounts`: type/mode/branch chips
- *     show "(N)" result counts; the Shorts/karaoke inclusion toggles show the
- *     "+N" *delta* those normally-hidden slices would add.
- *   - A choice that would give no results is hidden, unless it is selected (so it
- *     can always be removed). With nothing to choose or clear, the whole bar is hidden.
- *   - "Clear all" appears whenever the URL filters the videos, even without a chip for
- *     it. It drops every facet but keeps the search text
- *     (clearing the query belongs to the search box).
+ * Rules:
+ *   - A video shows when it is any of a group's checked values. A group with nothing
+ *     checked lets every video through.
+ *   - Changing a choice always goes back to page 1 (the page-reset rule).
+ *   - The number is how many videos are that value under the other groups' choices, so a
+ *     group's checked values add up to the list.
+ *   - A checked choice has a tick and an sr-only hint: never colour alone. No
+ *     `aria-current`, which is for one item of a set, and several can be checked.
+ *   - A choice without videos is hidden, unless it is checked, so it can always be taken
+ *     out. With nothing to choose or clear, the whole filter is hidden.
+ *   - "Clear" shows when the choices differ from the first view. It keeps the search text
+ *     (clearing that belongs to the search box).
+ *   - Below `lg` the choices are behind a button, with what is checked beside it. The button
+ *     is a `<details>` and CSS shows what follows it, so the choices are written once and
+ *     no client code is needed. Next keeps the element after a choice, so it stays open.
+ *   - The links are `nofollow`: every combination is another address of the same list, and
+ *     its canonical page is `/music`.
  */
 export type MusicFacetBarLabels = Dictionary['music']['facets'];
 
@@ -39,7 +47,7 @@ export interface MusicFacetBarProps {
   /** Precomputed counts (`buildFacetCounts`) for the current state. */
   counts: MusicFacetCounts;
   /**
-   * Root the chip hrefs point at. Defaults to the catalog (`/{lang}/music`).
+   * Root the hrefs point at. Defaults to the catalog (`/{lang}/music`).
    */
   basePath?: string;
   /** Locale-resolved strings. Defaults to English so the component stands alone. */
@@ -51,31 +59,48 @@ export interface MusicFacetBarProps {
 
 export const DEFAULT_LABELS: MusicFacetBarLabels = {
   filtersAria: 'Music filters',
-  typeGroup: 'Type',
-  modeGroup: 'Format',
+  toggle: 'Filter',
+  nothingChosen: 'All',
+  formatGroup: 'Video type',
+  typeGroup: 'Song type',
+  modeGroup: 'People',
   branchGroup: 'Branch',
-  extrasGroup: 'Usually hidden',
+  formatVideo: 'Regular videos',
+  formatShorts: 'Shorts',
+  formatKaraoke: 'Karaoke streams',
   typeCover: 'Covers',
   typeOriginal: 'Originals',
   modeSolo: 'Solo',
   modeCollab: 'Collab',
-  shortsOnly: 'Shorts only',
-  shortsInclude: 'Include Shorts +{count}',
-  karaokeInclude: 'Include karaoke streams +{count}',
-  withCount: '{label} {count}',
-  bothInclude: 'Include karaoke Shorts +{count}',
   selectedHint: 'Selected — select again to remove',
   clearAll: 'Clear all filters',
 };
 
-interface ChipSpec {
+interface Choice {
   key: string;
   label: string;
-  /** Results this choice gives; a choice with none is hidden unless selected. */
   count: number;
-  selected: boolean;
-  /** The filter state this chip navigates to (page implicitly reset to 1). */
+  checked: boolean;
+  /** The filter this choice leads to (page implicitly reset to 1). */
   target: MusicFilter;
+}
+
+/** One group's choices. Checking adds the value to the others, unchecking takes it out. */
+function choicesOf<T extends string>(
+  key: string,
+  values: readonly T[],
+  chosen: readonly T[] = [],
+  labels: Record<T, string>,
+  counts: Record<T, number>,
+  targetOf: (next: T[]) => MusicFilter,
+): Choice[] {
+  return values.map((value) => ({
+    key: `${key}-${value.toLowerCase()}`,
+    label: labels[value],
+    count: counts[value],
+    checked: chosen.includes(value),
+    target: targetOf(values.filter((other) => (other === value) !== chosen.includes(other))),
+  }));
 }
 
 export function MusicFacetBar({
@@ -88,146 +113,172 @@ export function MusicFacetBar({
   className,
 }: MusicFacetBarProps) {
   const base = basePath ?? `/${lang}/music`;
-  const formatCount = (value: number) => new Intl.NumberFormat(locale).format(value);
-  const withCount = (label: string, count: number) =>
-    fillTemplate(labels.withCount, { label, count: formatCount(count) });
+  const number = new Intl.NumberFormat(locale);
 
-  const groups: { key: string; name: string; chips: ChipSpec[] }[] = [
+  const groups: { key: string; name: string; choices: Choice[] }[] = [
+    {
+      key: 'format',
+      name: labels.formatGroup,
+      choices: choicesOf(
+        'format',
+        MUSIC_FORMATS,
+        filter.formats ?? DEFAULT_FORMATS,
+        {
+          video: labels.formatVideo,
+          shorts: labels.formatShorts,
+          karaoke: labels.formatKaraoke,
+        },
+        counts.format,
+        (formats) => ({ ...filter, formats }),
+      ),
+    },
     {
       key: 'type',
       name: labels.typeGroup,
-      chips: [
-        {
-          key: 'type-cover',
-          label: withCount(labels.typeCover, counts.type.cover),
-          count: counts.type.cover,
-          selected: filter.type === 'cover',
-          target: { ...filter, type: filter.type === 'cover' ? undefined : 'cover' },
-        },
-        {
-          key: 'type-original',
-          label: withCount(labels.typeOriginal, counts.type.original),
-          count: counts.type.original,
-          selected: filter.type === 'original',
-          target: { ...filter, type: filter.type === 'original' ? undefined : 'original' },
-        },
-      ],
+      choices: choicesOf(
+        'type',
+        MUSIC_CATEGORIES,
+        filter.types,
+        { cover: labels.typeCover, original: labels.typeOriginal },
+        counts.type,
+        (types) => ({ ...filter, types }),
+      ),
     },
     {
       key: 'mode',
       name: labels.modeGroup,
-      chips: [
-        {
-          key: 'mode-solo',
-          label: withCount(labels.modeSolo, counts.mode.solo),
-          count: counts.mode.solo,
-          selected: filter.mode === 'solo',
-          target: { ...filter, mode: filter.mode === 'solo' ? undefined : 'solo' },
-        },
-        {
-          key: 'mode-collab',
-          label: withCount(labels.modeCollab, counts.mode.collab),
-          count: counts.mode.collab,
-          selected: filter.mode === 'collab',
-          target: { ...filter, mode: filter.mode === 'collab' ? undefined : 'collab' },
-        },
-      ],
+      choices: choicesOf(
+        'mode',
+        MUSIC_MODES,
+        filter.modes,
+        { solo: labels.modeSolo, collab: labels.modeCollab },
+        counts.mode,
+        (modes) => ({ ...filter, modes }),
+      ),
     },
     {
       key: 'branch',
       name: labels.branchGroup,
-      chips: BRANCHES.map((branch) => ({
-        key: `branch-${branch.toLowerCase()}`,
-        label: withCount(BRANCH_LABELS[branch], counts.branch[branch]),
-        count: counts.branch[branch],
-        selected: filter.branch === branch,
-        target: { ...filter, branch: filter.branch === branch ? undefined : branch },
-      })),
-    },
-    {
-      key: 'extras',
-      name: labels.extrasGroup,
-      chips: [
-        {
-          key: 'shorts-include',
-          label: fillTemplate(labels.shortsInclude, {
-            count: formatCount(counts.shortsAdditional),
-          }),
-          count: counts.shortsAdditional,
-          selected: filter.shorts === 'include',
-          target: { ...filter, shorts: filter.shorts === 'include' ? undefined : 'include' },
-        },
-        {
-          key: 'shorts-only',
-          label: withCount(labels.shortsOnly, counts.shortsOnly),
-          count: counts.shortsOnly,
-          selected: filter.shorts === 'only',
-          target: { ...filter, shorts: filter.shorts === 'only' ? undefined : 'only' },
-        },
-        {
-          key: 'karaoke',
-          label: fillTemplate(labels.karaokeInclude, {
-            count: formatCount(counts.karaokeAdditional),
-          }),
-          count: counts.karaokeAdditional,
-          selected: filter.karaoke === true,
-          target: { ...filter, karaoke: filter.karaoke ? undefined : true },
-        },
-        {
-          // Only when neither choice above would reveal anything by itself.
-          key: 'both',
-          label: fillTemplate(labels.bothInclude, { count: formatCount(counts.bothAdditional) }),
-          count:
-            counts.shortsAdditional === 0 && counts.karaokeAdditional === 0
-              ? counts.bothAdditional
-              : 0,
-          selected: false,
-          target: { ...filter, shorts: 'include', karaoke: true },
-        },
-      ],
+      choices: choicesOf(
+        'branch',
+        BRANCHES,
+        filter.branches,
+        BRANCH_LABELS,
+        counts.branch,
+        (branches) => ({ ...filter, branches }),
+      ),
     },
   ];
+
+  // Everything but `q` and the first view's values.
+  const isFiltered = musicHiddenFormParams(filter).length > 0;
+  const all = groups.flatMap((group) => group.choices);
+  // Nothing to choose from: the list right below says that it is empty (#529).
+  if (!isFiltered && all.every((choice) => choice.count === 0)) return null;
 
   const shown = groups
     .map((group) => ({
       ...group,
-      chips: group.chips.filter((chip) => chip.count > 0 || chip.selected),
+      choices: group.choices.filter((choice) => choice.count > 0 || choice.checked),
     }))
-    .filter((group) => group.chips.length > 0);
-  // Everything but `q` and default values.
-  const isFiltered = musicHiddenFormParams(filter).length > 0;
-  // Nothing to choose from: the list right below says that it is empty (#529).
-  if (shown.length === 0 && !isFiltered) return null;
+    .filter((group) => group.choices.length > 0);
+  const summary =
+    all
+      .filter((choice) => choice.checked)
+      .map((choice) => choice.label)
+      .join(locale === 'ja' ? '、' : ', ') || labels.nothingChosen;
 
   return (
     <nav aria-label={labels.filtersAria} className={className} data-testid="music-facet-bar">
-      <div className="flex flex-wrap gap-x-6 gap-y-2">
-        {shown.map((group) => (
-          <ul key={group.key} className="flex flex-wrap items-center gap-2" aria-label={group.name}>
-            {group.chips.map((chip) => (
-              <li key={chip.key}>
-                <FacetChip
-                  href={musicHrefAt(base, chip.target)}
-                  selected={chip.selected}
-                  selectedHint={labels.selectedHint}
-                  testId={`facet-${chip.key}`}
-                >
-                  {chip.label}
-                </FacetChip>
-              </li>
+      <details className="group peer lg:hidden" data-testid="facet-toggle">
+        <summary className="flex cursor-pointer list-none items-center gap-3.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-4 [&::-webkit-details-marker]:hidden">
+          <span className="inline-flex min-h-11 flex-none items-center gap-2.5 border border-accent px-4 text-sm">
+            {labels.toggle}
+            <Icon
+              name="caret-down"
+              className="transition-transform group-open:rotate-180 motion-reduce:transition-none"
+            />
+          </span>
+          <span className="min-w-0 truncate text-muted text-sm" data-testid="facet-summary">
+            {summary}
+          </span>
+        </summary>
+      </details>
+      <div className="hidden border-white/15 border-b pt-2.5 pb-2 peer-open:block lg:block lg:border-0 lg:p-0">
+        <div className="lg:flex lg:flex-wrap lg:items-end lg:justify-between lg:gap-x-6">
+          <div className="flex flex-col gap-1.5 lg:grid lg:grid-cols-[max-content_max-content] lg:gap-x-10 xl:gap-x-18">
+            {shown.map((group) => (
+              <div key={group.key}>
+                {/* The list has the name too. */}
+                <p aria-hidden="true" className="text-[13px] text-muted">
+                  {group.name}
+                </p>
+                <ul className="flex flex-wrap gap-x-5" aria-label={group.name}>
+                  {group.choices.map((choice) => (
+                    <li key={choice.key}>
+                      <FacetCheckbox
+                        href={musicHrefAt(base, choice.target)}
+                        choice={choice}
+                        count={number.format(choice.count)}
+                        checkedHint={labels.selectedHint}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
-          </ul>
-        ))}
-        {isFiltered ? (
-          <Link
-            href={musicHrefAt(base, filter.q ? { q: filter.q } : {})}
-            className="inline-flex min-h-11 items-center px-2 text-sm underline decoration-white/40 underline-offset-4 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
-            data-testid="facet-clear-all"
-          >
-            {labels.clearAll}
-          </Link>
-        ) : null}
+          </div>
+          {isFiltered ? (
+            <Link
+              href={musicHrefAt(base, filter.q ? { q: filter.q } : {})}
+              scroll={false}
+              className="inline-flex min-h-11 items-center text-sm underline lg:ml-auto decoration-white/40 underline-offset-4 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+              data-testid="facet-clear-all"
+            >
+              {labels.clearAll}
+            </Link>
+          ) : null}
+        </div>
       </div>
     </nav>
+  );
+}
+
+function FacetCheckbox({
+  href,
+  choice: { key, label, checked },
+  count,
+  checkedHint,
+}: {
+  href: string;
+  choice: Choice;
+  count: string;
+  checkedHint: string;
+}) {
+  return (
+    <Link
+      href={href}
+      // Several are often chosen in a row, so the page stays where it is.
+      scroll={false}
+      rel="nofollow"
+      data-checked={checked || undefined}
+      data-testid={`facet-${key}`}
+      className="group/box inline-flex min-h-11 items-center gap-2 text-[15px] hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          'inline-flex size-4.5 flex-none items-center justify-center border-[1.5px] text-sm',
+          checked
+            ? 'border-accent bg-accent text-on-accent'
+            : 'border-white/55 group-hover/box:border-accent',
+        )}
+      >
+        {checked ? <Icon name="check" /> : null}
+      </span>
+      <span className={cn('whitespace-nowrap', checked && 'text-accent')}>{label}</span>{' '}
+      <span className="text-[13px] text-muted tabular-nums">{count}</span>
+      {checked ? <span className="sr-only"> {checkedHint}</span> : null}
+    </Link>
   );
 }

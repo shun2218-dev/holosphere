@@ -311,7 +311,7 @@ async function BranchContent({ branch, locale }: BranchProps) {
             branch: label,
             count: number.format(songs.count),
           }),
-          href: musicCatalogHref(locale, { branch }),
+          href: musicCatalogHref(locale, { branches: [branch] }),
         }}
         labels={t.songs}
       />
