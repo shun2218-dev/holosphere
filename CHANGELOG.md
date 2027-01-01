@@ -11,6 +11,8 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.42.0] - 2027-01-02
+
 ### Changed
 
 - 「よく遊ぶゲーム」 on a talent's page only has games, without cooking and other topics. The four they
@@ -21,6 +23,8 @@ Release flow: changes accumulate under **Unreleased** as they merge into
   number is that value's own. 「〜も」 and 「〜のみ」 are gone. On a phone the choices are behind a
   「絞り込み」 button with what is checked beside it. Old links keep their meaning, except that a
   karaoke Short now counts as a Short only, here and on a song's page (#708).
+
+## [1.41.1] - 2027-01-02
 
 ### Fixed
 
