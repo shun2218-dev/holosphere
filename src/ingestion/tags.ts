@@ -295,8 +295,9 @@ export const SYNONYM_GROUPS: readonly SynonymGroup[] = [
     foldOnIngest: true,
   },
   {
-    // #707: one game under two names. Read side only (no `foldOnIngest`): `ARK` is a short
-    // word, not a full title. `ARK: Survival Ascended` is another release and stays apart.
+    // #707: one game under two names. Not folded at ingest: `ARK` is a short word, not
+    // a full title. `ARK: Survival Ascended` is another release and stays apart, but a stream
+    // of it tagged only `ARK` is read as this one.
     canonical: 'ARK: Survival Evolved',
     aliases: ['ARK', 'ARK Survival Evolved'],
   },

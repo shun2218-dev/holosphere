@@ -90,6 +90,18 @@ describe('buildTalentGames (#707)', () => {
     ]);
   });
 
+  it('leaves out every video that shares the time of the last of 最近の動画', () => {
+    // The database may put either of them sixth.
+    const startedAt = '2026-12-10T00:00:00.000Z';
+    const own = [
+      ...recent().slice(1),
+      video('A0', ['game', 'RUST'], { startedAt }),
+      video('a0', ['game', 'RUST'], { startedAt }),
+      video('older', ['game', 'RUST']),
+    ];
+    expect(buildTalentGames(own).top.map((game) => game.video.id)).toEqual(['older']);
+  });
+
   it('never shows one video for two games', () => {
     const { top } = buildTalentGames([
       ...recent(),

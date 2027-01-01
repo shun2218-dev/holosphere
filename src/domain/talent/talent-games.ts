@@ -49,8 +49,8 @@ export interface TalentGameList {
 }
 
 /** Games with a picture, and games in all. */
-export const GAMES_WITH_VIDEO = 4;
-export const GAMES_LISTED = 8;
+const GAMES_WITH_VIDEO = 4;
+const GAMES_LISTED = 8;
 
 /** Tags seen on game videos that are neither a game nor a format (`format-tags.ts`). */
 const OTHER_TOPICS: readonly string[] = ['Cooking', 'Electone', 'MUSIC SPACE', '公式'];

@@ -827,7 +827,7 @@ export const STREAMS: Stream[] = [
     durationMin: 180,
     kind: 'collab',
     participantIds: ['pekora', 'marine', 'noel', 'flare'],
-    tags: ['minecraft', 'collab', 'building'],
+    tags: ['game', 'minecraft', 'collab', 'building'],
   },
   {
     id: 's-002',
@@ -897,7 +897,7 @@ export const STREAMS: Stream[] = [
     durationMin: 110,
     kind: 'collab',
     participantIds: ['miko', 'pekora'],
-    tags: ['minecraft', 'collab'],
+    tags: ['game', 'minecraft', 'collab'],
   },
   {
     id: 's-009',
@@ -947,7 +947,7 @@ export const STREAMS: Stream[] = [
     durationMin: 210,
     kind: 'collab',
     participantIds: ['flare', 'noel', 'marine', 'pekora'],
-    tags: ['minecraft', 'collab', 'event'],
+    tags: ['game', 'minecraft', 'collab', 'event'],
   },
   {
     id: 's-014',
