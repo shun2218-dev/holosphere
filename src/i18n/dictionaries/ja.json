@@ -31,6 +31,7 @@
   },
   "nav": {
     "home": "HoloSphere ホーム",
+    "homeCrumb": "ホーム",
     "music": "歌",
     "menu": "メニュー",
     "main": "メインメニュー",
@@ -226,7 +227,6 @@
       "caveat": "「この曲の動画を見る」は、曲名のタグが付いた動画（カタログの約98%）を曲ごとにまとめたリンクです。タグのない動画もカタログには表示されますが、このリンクは付きません。"
     },
     "songHub": {
-      "backToMusic": "歌に戻る",
       "videoCountOne": "動画1本",
       "videoCountOther": "動画{count}本",
       "talentCountOne": "1人のタレント",
@@ -277,7 +277,6 @@
       }
     },
     "talent": {
-      "backToTalent": "{name}",
       "title": "{name}の歌",
       "countUnit": "本",
       "note": "Shorts、歌枠、歌のない踊ってみたは除き、ほかのチャンネルで参加した歌も含みます。",
@@ -364,7 +363,7 @@
       "sub": "各曲の最新の記録までの、最大7日間に増えた再生数です。",
       "empty": "この期間に再生数が増えた曲はありません。",
       "listAria": "いま伸びている歌",
-      "viewsGained": "{count}回再生",
+      "viewsGained": "+{count}回",
       "since": "{date}から計測",
       "computedAt": "{date}に集計"
     },
@@ -373,8 +372,6 @@
       "sub": "動画が多い順。名前は最初に投稿した3人です。",
       "empty": "2本以上の動画がある曲はまだありません。",
       "listAria": "歌い継がれた曲（動画が多い順）",
-      "versions": "{count}本",
-      "singers": "{count}人",
       "moreSingers": "ほか{count}人"
     },
     "results": {
@@ -387,7 +384,6 @@
     }
   },
   "talent": {
-    "backToTalents": "タレント一覧に戻る",
     "frame": {
       "toc": {
         "aria": "このページの目次",
@@ -739,7 +735,6 @@
     "hostOne": "配信者1人",
     "hostOther": "配信者{count}人",
     "empty": "このタグが付いた配信はまだありません。",
-    "backToTags": "タグの一覧に戻る",
     "videos": {
       "heading": "最近の配信",
       "separator": "、",
@@ -764,7 +759,6 @@
     "membersAria": "{branch} 所属のタレント",
     "airtimeNote": "歌ってみたや MV、Shorts も含みます。",
     "empty": "このブランチに登録されているタレントはまだいません。",
-    "backToTalents": "タレント一覧に戻る",
     "switchAria": "ブランチ",
     "toc": {
       "aria": "このページの目次",
@@ -865,7 +859,6 @@
     "empty": "この条件に合う公演はありません。",
     "clearAll": "絞り込みを外す",
     "detail": {
-      "back": "ライブ",
       "description": "{title}（{date}）の会場、出演者、セットリスト。",
       "header": {
         "date": "日付",

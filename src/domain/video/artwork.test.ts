@@ -44,6 +44,13 @@ describe('phoneArtworkSources', () => {
   });
 });
 
+describe('the smallest size', () => {
+  it('starts with the smallest file whatever the screen, and ends on the same ones', () => {
+    expect(artworkSources('abc', 'xs')).toEqual(phoneArtworkSources('abc', 'sm'));
+    expect(artworkSources('', 'xs')).toEqual([]);
+  });
+});
+
 describe('the small size', () => {
   const files = (sources: { url: string }[]) => sources.map(({ url }) => url.split('/').pop());
 

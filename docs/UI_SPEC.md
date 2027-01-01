@@ -91,9 +91,18 @@ the list. All are as wide as the page (40px from the window's edges at 1280px, 2
 phone), and at the same heights on every page.
 
 - **`PageHeader`** is the row: the page's only `<h1>` (56px on 68, 34 on 46 on a phone) and the
-  view switch at the right end. The switch goes to a second row when it doesn't fit. A page that
-  is inside a list has its `Breadcrumb` in the space above the title, so the title doesn't
-  move. A line of introduction can go under the row.
+  view switch at the right end. The switch goes to a second row when it doesn't fit. The lists'
+  titles start at one height; a page inside a list has its `Breadcrumb` in the space above the
+  title, which is 8px lower. A line of introduction can go under the row.
+- **`SongRow`** (#652) is one song in a list: a 16:9 picture (112px wide, 96 on a phone), its name on
+  up to two lines, and what is known of it. A line above each row, no box and no place number. The
+  picture is the one at the top of the song's page (`pickSongHero`); a Short's vertical picture is
+  zoomed to fill the box. `/music/songs` has three columns (two from `md`, one on a phone), and
+  `SongBoard` uses the same row for the two lists under `/music`'s videos.
+- **`Breadcrumb`** (#701) is on every page below a list, and not on home or the lists in the nav. It
+  is the first thing under the nav, at the page's left edge, 20px high (36px from `md`), before any
+  picture. Steps above the page are white and underlined; the page itself is muted. It keeps to one
+  line: the page's own name is cut first, then a parent's name, never home or the list.
 - **`SectionTitle`** is the title of the four main sections (#650): Music, Talents, Lives and Tags,
   in Archivo at its widest (`wdth` 125, weight 600, 54px, 33 on a phone). The Japanese site has its
   own word small beside it, 「Music 歌」, in the same `<h1>`, with `lang="en"` on the English

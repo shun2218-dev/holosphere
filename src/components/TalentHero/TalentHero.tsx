@@ -3,7 +3,6 @@ import { Fragment, type ReactNode } from 'react';
 
 import { SectionLink } from '@/components/SectionLink/SectionLink';
 import { BrandLogo } from '@/components/ui/BrandLogo';
-import { Breadcrumb } from '@/components/ui/Breadcrumb/Breadcrumb';
 import { Icon } from '@/components/ui/Icon';
 import { SummaryText } from '@/components/ui/SummaryText';
 import { VideoArt } from '@/components/VideoArt/VideoArt';
@@ -40,8 +39,8 @@ export interface TalentHeroProps {
    * viewer's clock (`CelebrationLocalTime`, #431). Filled in by the browser.
    */
   celebrationLocal?: ReactNode;
-  /** `navLabel` names the landmark for screen readers. */
-  back: { label: string; href: string; navLabel: string };
+  /** The page's `Breadcrumb`. */
+  trail: ReactNode;
   /**
    * Their songs: the music page, or `#songs` on this page for someone who so far only
    * sings in karaoke streams (#427). Null when they sing nowhere.
@@ -91,7 +90,7 @@ export function TalentHero({
   penlight,
   celebration = null,
   celebrationLocal = null,
-  back,
+  trail,
   songs,
   channel = null,
   x = null,
@@ -104,15 +103,13 @@ export function TalentHero({
   return (
     <div
       data-testid="talent-hero"
-      className="-mx-5 -mt-8 sm:-mt-12 md:-mx-10 flex flex-col lg:flex-row lg:justify-between"
+      className="relative -mx-5 -mt-8 sm:-mt-12 md:-mx-10 flex flex-col lg:flex-row lg:justify-between"
     >
-      <header className="flex min-w-0 flex-1 flex-col items-start justify-between gap-10 px-5 pt-4 pb-7 md:px-10 lg:pb-12">
-        <Breadcrumb
-          href={back.href}
-          label={back.label}
-          navLabel={back.navLabel}
-          testId="back-to-talents"
-        />
+      {/* Before the pictures on a phone, and beside them from lg. */}
+      <div className="-order-2 px-5 md:px-10 lg:absolute lg:top-0 lg:right-[44%] lg:left-0 lg:pr-6 xl:right-[670px]">
+        {trail}
+      </div>
+      <header className="flex min-w-0 flex-1 flex-col items-start justify-end px-5 pt-4 pb-7 md:px-10 lg:pt-19 lg:pb-12">
         <div className="min-w-0 max-w-full">
           <h1
             className={cn(
@@ -236,7 +233,7 @@ export function TalentHero({
         <div
           aria-hidden="true"
           data-testid="talent-hero-portrait"
-          className="order-first w-full shrink-0 lg:order-none lg:w-[36%] xl:w-[450px]"
+          className="-order-1 w-full shrink-0 max-lg:mt-6 lg:order-none lg:w-[36%] xl:w-[450px]"
         >
           <VideoArt
             videoId={portrait.videoId}

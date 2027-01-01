@@ -25,7 +25,7 @@ async function checkLayout(page: Page) {
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
   ).toBeLessThanOrEqual(0);
   const targets = page.locator(
-    '[data-testid="back-to-tags"], [data-testid="tag-talents"] a, [data-testid="tag-talents"] summary, [data-testid^="tag-video-"] a[href^="/"]',
+    '[data-testid="breadcrumb"] a, [data-testid="tag-talents"] a, [data-testid="tag-talents"] summary, [data-testid^="tag-video-"] a[href^="/"]',
   );
   for (const box of await targets.evaluateAll((elements) =>
     elements.map((el) => {
@@ -53,7 +53,7 @@ test.describe('Tag view', () => {
 
   test('leads back to the tag list', async ({ page }) => {
     await page.goto('/ja/tags/zz-no-such-tag');
-    await page.getByTestId('back-to-tags').click();
+    await page.getByTestId('breadcrumb').getByRole('link').last().click();
     await expect(page).toHaveURL(/\/ja\/tags$/);
     await expect(page.getByTestId('tags-category-trends')).toBeVisible();
   });

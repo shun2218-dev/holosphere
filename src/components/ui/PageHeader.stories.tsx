@@ -80,9 +80,9 @@ const PHONE = { viewport: { value: 'mobile1' } };
 const isPhone = () => window.innerWidth < 768;
 
 /** The title always starts at the same height, and nothing is wider than the page. */
-const checkRow = async (canvasElement: HTMLElement) => {
+const checkRow = async (canvasElement: HTMLElement, lower = 0) => {
   const title = within(canvasElement).getByRole('heading', { level: 1 });
-  await expect(title.getBoundingClientRect().top).toBe(isPhone() ? 20 : 36);
+  await expect(title.getBoundingClientRect().top).toBe((isPhone() ? 20 : 36) + lower);
   const root = canvasElement.ownerDocument.documentElement;
   await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
 };
@@ -152,29 +152,31 @@ export const TitleAndIntro: Story = {
   play: async ({ canvasElement }) => checkRow(canvasElement),
 };
 
-/** A page inside a list: the way back is above the title, which doesn't move down. */
-export const WithAWayBack: Story = {
+/** A page inside a list: the trail is at the top, and the title 8px lower than a list's. */
+export const WithATrail: Story = {
   args: {
     title: 'hololive EN',
     // A branch's page (#651) has text links there, not a `ViewSwitch`.
     views: <BranchSwitch current="EN" locale="ja" label={ja.branch.switchAria} />,
-    back: (
+    trail: (
       <Breadcrumb
-        href="/ja/talents"
-        label={ja.branch.backToTalents}
+        crumbs={[
+          { name: ja.nav.homeCrumb, path: '/ja' },
+          { name: ja.meta.talentsTitle, path: '/ja/talents' },
+          { name: 'hololive EN', path: '/ja/branches/en' },
+        ]}
         navLabel={ja.nav.breadcrumb}
-        testId="back"
       />
     ),
   },
   play: async ({ canvasElement }) => {
-    await checkRow(canvasElement);
-    const back = within(canvasElement).getByTestId('back');
-    await expect(back.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    await checkRow(canvasElement, 8);
+    const trail = within(canvasElement).getByTestId('breadcrumb');
+    await expect(trail.getBoundingClientRect().top).toBe(0);
   },
 };
 
-export const WithAWayBackPhone: Story = { ...WithAWayBack, globals: PHONE };
+export const WithATrailPhone: Story = { ...WithATrail, globals: PHONE };
 
 /** The longest tags wrap, even one word wider than the page. */
 export const LongTitle: Story = {

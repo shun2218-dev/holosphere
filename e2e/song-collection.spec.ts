@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test';
  * Data-independence: the CI seed has no music streams, so the nightly-derived
  * `music_songs` table is empty there and the page renders its empty state —
  * itself the QA edge case "no songs derived yet". The populated grid is covered
- * by the `SongCard` unit + story tests.
+ * by the `SongRow` unit + story tests.
  */
 test.describe('Song collection', () => {
   test('renders (populated or encouraging) and leads back to the video catalog', async ({

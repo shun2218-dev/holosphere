@@ -12,7 +12,8 @@
  * videos of it (ほかの視点) under it. Shorts are listed apart, as videos (本).
  *
  * **Either order.** The URL's first id is the person whose page you came from: their
- * name first, the page in their colours, the way back to them (owner, 2026-12-03).
+ * name first, the page in their colours (owner, 2026-12-03). The breadcrumb is the same
+ * in both orders (owner, 2027-01-01, #701).
  * Both orders show the same streams and numbers, read once per pair in code-unit
  * order (`canonicalPair`), and name that order as the canonical URL, so search
  * engines see one page.

@@ -122,7 +122,7 @@ test.describe('Lives', () => {
     await expect(page.getByTestId('live-setlist-chosen')).toHaveCount(0);
     await expect(heading).not.toBeFocused();
 
-    await page.getByTestId('back-to-lives').click();
+    await page.getByTestId('breadcrumb').getByRole('link').last().click();
     await expect(page).toHaveURL(/\/ja\/lives$/);
   });
 
@@ -130,7 +130,7 @@ test.describe('Lives', () => {
     page,
   }) => {
     await page.goto('/ja/lives/6th-fes');
-    await page.getByTestId('back-to-lives').click();
+    await page.getByTestId('breadcrumb').getByRole('link').last().click();
     await expect(page).toHaveURL(/\/ja\/lives$/);
     await page.getByRole('link', { name: 'hololive English 4th Concert -Serendipity-' }).click();
     await expect(page).toHaveURL(/\/ja\/lives\/serendipity$/);

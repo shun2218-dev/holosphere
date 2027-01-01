@@ -1,11 +1,13 @@
 import type { Metadata } from 'next';
+import { Backdrop } from '@/components/Backdrop/Backdrop';
 import { MusicPagination } from '@/components/MusicPagination/MusicPagination';
 import { PageSuspense } from '@/components/PageLoading/PageSuspense';
-import { SongCard } from '@/components/SongCard/SongCard';
-import { Card } from '@/components/ui/Card';
+import { SongRow } from '@/components/SongRow/SongRow';
 import { ListCount } from '@/components/ui/ListCount';
 import { LIST_AFTER_COUNT, LIST_PAGE, LIST_SEARCH } from '@/components/ui/list-page';
+import { getSongArts } from '@/db/music-pages';
 import { listSongs } from '@/db/song-list';
+import { songReach } from '@/domain/song/song-reach';
 import { songHubHref } from '@/domain/song/song-url';
 import { paginate } from '@/domain/video/music';
 import { parseMusicSearchParams } from '@/domain/video/video-url';
@@ -15,7 +17,8 @@ import { getDictionary } from '@/i18n/get-dictionary';
 import { JsonLd } from '@/seo/JsonLd';
 import { buildBreadcrumbJsonLd, buildItemListJsonLd } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
-import { getSiteUrl, SITE_NAME } from '@/site';
+import { pageTrail } from '@/seo/page-trail';
+import { getSiteUrl } from '@/site';
 import { cn } from '@/utils/cn';
 
 import { MusicHeader } from '../music-header';
@@ -53,8 +56,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  * named or ordered here; that is the hub's job, in first-sung order.
  *
  * Reads the nightly-derived `music_songs` summary (no `videos` JSONB, so the
- * payload stays small) through one cached query. It reads the catalog too only
- * while some rows still have old keys (`listSongs`).
+ * payload stays small) through one cached query, and each song's picture through
+ * another (`getSongArts`, #652). It reads the catalog itself only while some rows
+ * still have old keys (`listSongs`).
  */
 export default async function SongsPage({ params, searchParams }: PageProps) {
   const { lang } = await params;
@@ -65,11 +69,15 @@ export default async function SongsPage({ params, searchParams }: PageProps) {
   return (
     <main className={LIST_PAGE}>
       <JsonLd
-        data={buildBreadcrumbJsonLd(getSiteUrl(), [
-          { name: SITE_NAME, path: `/${locale}` },
-          { name: dict.meta.musicTitle, path: `/${locale}/music` },
-          { name: t.title, path: `/${locale}/music/songs` },
-        ])}
+        data={buildBreadcrumbJsonLd(
+          getSiteUrl(),
+          pageTrail(
+            locale,
+            dict,
+            { name: dict.meta.musicTitle, path: `/${locale}/music` },
+            { name: t.title, path: `/${locale}/music/songs` },
+          ),
+        )}
       />
       <MusicHeader locale={locale} dict={dict} view="songs" />
       <PageSuspense>
@@ -101,14 +109,21 @@ async function SongCollection({
 
   if (songs.length === 0) {
     return (
-      <Card as="p" className="mt-6 text-sm text-muted" data-testid="songs-empty">
+      <p className="mt-6 text-muted" data-testid="songs-empty">
         {t.empty}
-      </Card>
+      </p>
     );
   }
 
+  // After the URL, so it isn't saved with the prerendered page (#697).
+  const arts = await getSongArts();
+  const artOf = (songKey: string) => (Object.hasOwn(arts, songKey) ? arts[songKey] : null);
+  const backdrop = items[0] && artOf(items[0].songKey);
+
   return (
     <>
+      {/* The first song's picture, as `/music` does with its first video. */}
+      {backdrop ? <Backdrop art={[backdrop]} /> : null}
       <ListCount
         count={songs.length}
         one={t.countLineOne}
@@ -131,20 +146,13 @@ async function SongCollection({
         />
       ) : null}
       <div className={cn(LIST_AFTER_COUNT, 'flex flex-col gap-4')}>
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid gap-x-8 md:grid-cols-2 lg:grid-cols-3">
           {items.map((song) => (
-            <li key={song.songKey}>
-              <SongCard
+            <li key={song.songKey} className="min-w-0 border-line border-t">
+              <SongRow
                 song={songRef(song.songKey, song.displayName, songHubHref(locale, song.songKey))}
-                versionCount={song.videoCount}
-                singerCount={song.talentCount}
-                labels={{
-                  versions: t.versions,
-                  versionsOne: t.versionsOne,
-                  singers: t.singers,
-                  singersOne: t.singersOne,
-                  reachJoin: t.reachJoin,
-                }}
+                art={artOf(song.songKey)}
+                reach={songReach(t, song.videoCount, song.talentCount)}
               />
             </li>
           ))}

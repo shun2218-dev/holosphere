@@ -102,7 +102,7 @@ test.describe('Unknown URLs', () => {
   }
 
   for (const [lang, heading, home] of [
-    ['ja', 'ページが見つかりません。', 'ホームに戻る'],
+    ['ja', 'ページが見つかりませんでした。', 'ホームに戻る'],
     ['en', 'This page could not be found.', 'Back to home'],
   ]) {
     for (const path of [`/${lang}/no-such-page`, `/${lang}/no/such/page`]) {
@@ -121,7 +121,7 @@ test.describe('Unknown URLs', () => {
   }
 
   for (const [lang, heading] of [
-    ['ja', 'ページが見つかりません。'],
+    ['ja', 'ページが見つかりませんでした。'],
     ['en', 'This page could not be found.'],
   ]) {
     // The HTML itself must show the page. Text in an inline script doesn't count.
@@ -228,7 +228,9 @@ test.describe('Unknown ids on dynamic routes are real 404s', () => {
       for (const path of UNKNOWN_IDS) {
         await page.goto(path);
         await expect(page.getByRole('heading', { level: 1 }), path).toHaveText(
-          path.startsWith('/ja') ? 'ページが見つかりません。' : 'This page could not be found.',
+          path.startsWith('/ja')
+            ? 'ページが見つかりませんでした。'
+            : 'This page could not be found.',
         );
         await expect(page, path).toHaveTitle(/HoloSphere/);
       }

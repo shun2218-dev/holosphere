@@ -342,3 +342,19 @@ it.each([
   expect(html).toContain('data-testid="song-videos"');
   expect(html).not.toContain('data-testid="song-lives"');
 });
+
+it('is under the list of songs, and tells search engines the same (#701)', async () => {
+  const html = await htmlFor('ja', encodeURIComponent('フォニイ'));
+  const trail = /<nav[^>]*data-testid="breadcrumb"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? '';
+  expect([...trail.matchAll(/href="([^"]+)"/g)].map((match) => match[1])).toEqual([
+    '/ja',
+    '/ja/music',
+    '/ja/music/songs',
+  ]);
+  const names = [...trail.matchAll(/<span[^>]*truncate[^>]*>([^<]+)</g)].map((match) => match[1]);
+  expect(names).toEqual(['ホーム', '歌', '曲の一覧', 'フォニイ']);
+  const described = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
+    .map((match) => JSON.parse(match[1]))
+    .find((data) => data['@type'] === 'BreadcrumbList');
+  expect(described.itemListElement.map(({ name }: { name: string }) => name)).toEqual(names);
+});

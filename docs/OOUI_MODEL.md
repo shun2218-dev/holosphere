@@ -266,8 +266,9 @@ Rules the graph implies:
 2. **Selection is not navigation.** Where selection means "scope this view" (the orbit's node
    toggle, a facet chip), it keeps that meaning — and a separate, explicit affordance
    navigates to the object.
-3. **Every single view names its parent collection** through a shared `Breadcrumb`, so "back"
-   returns to the list the visitor came from. Views of one collection, such as `/music` and
+3. **Every single view names its parent collection** through a shared `Breadcrumb`: the steps
+   from home down to the page, a link for each one above it (#701). `pageTrail` makes one list for it and for
+   the `BreadcrumbList` that search engines read. Views of one collection, such as `/music` and
    `/music/songs`, are joined by `ViewSwitch` instead (#641).
 4. **Cross-object arrows are symmetric.** If a Talent links to its Songs, the Song hub links
    back to its singers.
@@ -277,7 +278,6 @@ Gaps found while preparing v1.20.0 (there may be others):
 - **Rule 1:** the branches in `BranchMatrix`, in the headings on `/talents` and in a song
   page's "By branch" section aren't links.
   A video title on a talent's page opens YouTube, but only their music page links to songs.
-- **Rule 3:** a song page's breadcrumb goes to `/music`, not `/music/songs`.
 
 ---
 

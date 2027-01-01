@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
-import { Card } from './Card';
+import { Breadcrumb } from './Breadcrumb/Breadcrumb';
 import { PageContainer } from './PageContainer';
 
 // Only the children have content, so there is no empty state.
@@ -13,8 +13,8 @@ const meta = {
     'data-testid': 'page',
     children: (
       <>
-        <Card>1つ目のセクション</Card>
-        <Card>2つ目のセクション</Card>
+        <section>1つ目のセクション</section>
+        <section>2つ目のセクション</section>
       </>
     ),
   },
@@ -35,6 +35,31 @@ export const MediumGap: Story = {
   args: { gap: 'md' },
   play: async ({ canvasElement }) => {
     await expect(getComputedStyle(within(canvasElement).getByTestId('page')).rowGap).toBe('32px');
+  },
+};
+
+/** With a breadcrumb: it starts at the very top, where the space under the nav would be. */
+export const Trail: Story = {
+  args: {
+    trail: (
+      <Breadcrumb
+        navLabel="現在地"
+        crumbs={[
+          { name: 'ホーム', path: '/ja' },
+          { name: '歌', path: '/ja/music' },
+          { name: 'アイドル', path: '/ja/music/songs/アイドル' },
+        ]}
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = canvas.getByTestId('page');
+    await expect(getComputedStyle(page).paddingTop).toBe('0px');
+    const trail = canvas.getByRole('navigation', { name: '現在地' });
+    await expect(trail.getBoundingClientRect().bottom).toBeLessThan(
+      canvas.getByText('1つ目のセクション').getBoundingClientRect().top,
+    );
   },
 };
 

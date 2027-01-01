@@ -53,10 +53,10 @@ test.describe('Talents — activity view', () => {
 
     await expect(page).toHaveURL(/\/talents\/.+/);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.getByTestId('back-to-talents')).toBeVisible();
+    await expect(page.getByTestId('breadcrumb').getByRole('link').last()).toBeVisible();
 
     // The parent of a talent page is the Talents directory, not this view.
-    await page.getByTestId('back-to-talents').click();
+    await page.getByTestId('breadcrumb').getByRole('link').last().click();
     await expect(page.getByTestId('talent-view-switch')).toBeVisible();
   });
 

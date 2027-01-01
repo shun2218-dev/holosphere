@@ -24,7 +24,10 @@ test.describe('Tag overview', () => {
       expect(href).toMatch(/^\/en\/tags\/./);
       await links.first().click();
       await expect(page.getByTestId('tag-summary')).toBeVisible();
-      await expect(page.getByTestId('back-to-tags')).toHaveAttribute('href', '/en/tags');
+      await expect(page.getByTestId('breadcrumb').getByRole('link').last()).toHaveAttribute(
+        'href',
+        '/en/tags',
+      );
     }
   });
 
@@ -218,7 +221,7 @@ test.describe('Tag overview', () => {
 
   test('is closed after going back and forward', async ({ page }) => {
     await page.goto('/en/tags/collab');
-    await page.getByTestId('back-to-tags').click();
+    await page.getByTestId('breadcrumb').getByRole('link').last().click();
     await expect(page).toHaveURL(/\/en\/tags$/);
     const week = page.getByTestId('trends-granularity-week');
     await week.click();

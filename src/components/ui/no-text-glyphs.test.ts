@@ -6,7 +6,7 @@ import { stripComments, uiFiles } from './source-files';
 
 /**
  * Guard for issues #231 and #234: UI symbols come from the shared `Icon` SVGs
- * (`arrow-right`, `check`, `caret-up`, …), never from raw text glyphs.
+ * (`arrow-right`, `check`, `caret-down`, …), never from raw text glyphs.
  *
  * Why a lint-style test rather than a rendering one: the failure mode is a
  * *future* component typing `<span aria-hidden>→</span>` because that is the
