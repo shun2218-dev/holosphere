@@ -126,10 +126,10 @@ describe('groupMusicSongs', () => {
       likeCount: null,
       commentCount: null,
     }));
-    const songs = groupMusicSongs(videos, stoplistOf(), canonical);
+    const songs = groupMusicSongs(videos, stoplistOf('singing_stream'), canonical);
     expect(songs).toHaveLength(4);
     for (const { songKey, art } of songs) {
-      const hub = collectSongHub(catalog, stoplistOf(), songKey, canonical);
+      const hub = collectSongHub(catalog, stoplistOf('singing_stream'), songKey, canonical);
       expect(art, songKey).toEqual(heroArtOf(pickSongHero(hub ? hubVideos(hub) : [])));
     }
   });
