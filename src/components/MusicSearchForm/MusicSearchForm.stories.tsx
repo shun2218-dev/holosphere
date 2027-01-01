@@ -25,7 +25,12 @@ type Story = StoryObj<typeof meta>;
 /** Populated: active facets ride along as hidden inputs; `page` never does. */
 export const Default: Story = {
   args: {
-    filter: { q: 'phony', type: 'cover', branch: 'EN', karaoke: true },
+    filter: {
+      q: 'phony',
+      types: ['cover'],
+      branches: ['JP', 'EN'],
+      formats: ['karaoke'],
+    },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -38,7 +43,8 @@ export const Default: Story = {
     await expect(input).toHaveValue('phony');
     // Facets are preserved as hidden inputs…
     await expect(form.querySelector('input[type="hidden"][name="type"]')).toHaveValue('cover');
-    await expect(form.querySelector('input[type="hidden"][name="branch"]')).toHaveValue('en');
+    await expect(form.querySelector('input[type="hidden"][name="branch"]')).toHaveValue('jp,en');
+    await expect(form.querySelector('input[type="hidden"][name="video"]')).toHaveValue('0');
     await expect(form.querySelector('input[type="hidden"][name="karaoke"]')).toHaveValue('1');
     // …but q is not duplicated and page is never preserved (page-reset rule).
     await expect(form.querySelector('input[type="hidden"][name="q"]')).toBeNull();
@@ -56,9 +62,9 @@ export const Empty: Story = {
   },
 };
 
-/** Edge case: only "default" facet values (shorts=exclude) — still zero hidden inputs. */
+/** Edge case: only "default" facet values (regular videos) — still zero hidden inputs. */
 export const EdgeCaseDefaultsOmitted: Story = {
-  args: { filter: { shorts: 'exclude', karaoke: false, q: '   ' } },
+  args: { filter: { formats: ['video'], types: [], q: '   ' } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const form = canvas.getByTestId('music-search-form');

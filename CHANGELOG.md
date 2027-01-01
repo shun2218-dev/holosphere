@@ -11,6 +11,14 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+### Changed
+
+- The filter of the music page is groups of checkboxes: kind of video, kind of song, people and
+  branch. Several values can be checked in each, a video shows when it is any of them, and every
+  number is that value's own. 「〜も」 and 「〜のみ」 are gone. On a phone the choices are behind a
+  「絞り込み」 button with what is checked beside it. Old links keep their meaning, except that a
+  karaoke Short now counts as a Short only (#708).
+
 ### Fixed
 
 - The list of songs is fast again. Since 1.41.0 every visit read the whole music catalog for the

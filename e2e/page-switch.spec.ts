@@ -111,7 +111,7 @@ const LINKS: { name: string; from: string; link: string; shows: string }[] = [
     name: 'a filter on the music page',
     from: '/ja/music',
     link: 'main a[href="/ja/music?karaoke=1"]',
-    shows: testId('facet-karaoke'),
+    shows: testId('facet-format-karaoke'),
   },
   {
     name: 'the songs',

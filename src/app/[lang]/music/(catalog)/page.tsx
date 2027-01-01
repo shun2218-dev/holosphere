@@ -39,6 +39,7 @@ import { talentPath } from '@/domain/talent/talent-url';
 import {
   buildFacetCounts,
   buildSongTagStoplist,
+  DEFAULT_FORMATS,
   filterMusicItems,
   isDance,
   isShorts,
@@ -106,7 +107,7 @@ const formatMusicDay = (iso: string, locale: Locale): string =>
 
 /**
  * `/music` — the catalog page (epic #153, issue #155). The URL is the single
- * source of truth (`?q= ?type= ?mode= ?shorts= ?karaoke= ?branch= ?page=`), so
+ * source of truth (`?q= ?type= ?mode= ?video= ?shorts= ?karaoke= ?branch= ?page=`), so
  * the whole pipeline is: parse URL → cached reads → pure in-memory derivation.
  *
  * Rendering: the header/shell prerenders statically (locale params come from
@@ -271,16 +272,18 @@ async function MusicCatalog({ locale, dict, searchParams }: CatalogProps) {
   const emptyShortcuts: VideoGridShortcut[] = [];
   if (totalCount === 0) {
     emptyShortcuts.push({ label: dict.music.grid.resetAll, href: musicCatalogHref(locale) });
-    if ((filter.shorts ?? 'exclude') === 'exclude') {
+    // With nothing chosen every format shows already.
+    const formats = filter.formats ?? DEFAULT_FORMATS;
+    if (formats.length > 0 && !formats.includes('shorts')) {
       emptyShortcuts.push({
         label: dict.music.grid.includeShorts,
-        href: musicCatalogHref(locale, { ...filter, shorts: 'include' }),
+        href: musicCatalogHref(locale, { ...filter, formats: [...formats, 'shorts'] }),
       });
     }
-    if (!filter.karaoke) {
+    if (formats.length > 0 && !formats.includes('karaoke')) {
       emptyShortcuts.push({
         label: dict.music.grid.includeKaraoke,
-        href: musicCatalogHref(locale, { ...filter, karaoke: true }),
+        href: musicCatalogHref(locale, { ...filter, formats: [...formats, 'karaoke'] }),
       });
     }
     if (filter.q) {

@@ -82,5 +82,16 @@ test.describe('Music catalog', () => {
       await expect(page).toHaveURL(/q=cover/);
       await expect(page).not.toHaveURL(/type=/);
     });
+
+    test('the filter stays open on a phone while choosing (#708)', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto('/ja/music?type=cover&mode=solo');
+      const solo = page.getByTestId('facet-mode-solo');
+      await expect(solo).toBeHidden();
+      await page.getByTestId('facet-toggle').locator('summary').click();
+      await page.getByTestId('facet-type-cover').click();
+      await expect(page).toHaveURL(/\/ja\/music\?mode=solo$/);
+      await expect(solo).toBeVisible();
+    });
   });
 });

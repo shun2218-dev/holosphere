@@ -6,6 +6,7 @@
  * where whichever of the two isn't asked for stays hidden.
  */
 
+import { formatsOfParams } from '../search-params';
 import type { MusicDisplayKind, MusicVideo } from '../video/music';
 import { filterMusicItems, songDisplayKindOf } from '../video/music';
 import { sortLineage } from './song-lineage';
@@ -27,7 +28,7 @@ export function listSongVideos(group: readonly MusicVideo[], view: SongHubView):
   const base =
     view.shorts || view.karaoke
       ? // No search text or branch here, so the roster isn't needed.
-        filterMusicItems(group, { shorts: view.shorts, karaoke: view.karaoke }, [])
+        filterMusicItems(group, { formats: formatsOfParams(view.shorts, view.karaoke) }, [])
       : group;
 
   const counts = { original: 0, cover: 0, dance: 0 };

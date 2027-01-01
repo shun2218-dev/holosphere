@@ -3,15 +3,14 @@
  * place where the catalog's URL state is parsed and generated. The song hub has
  * its own codec (`../song/song-url.ts`); the `?shorts=` / `?karaoke=` grammar
  * both share lives in `../search-params.ts`. The URL is the *only*
- * source of truth for the catalog view (`?q= ?type= ?mode= ?shorts= ?karaoke=
- * ?branch= ?page=`), so every component builds its links through these helpers
+ * source of truth for the catalog view (`?q= ?type= ?mode= ?video= ?shorts=
+ * ?karaoke= ?branch= ?page=`), so every component builds its links through these helpers
  * instead of hand-assembling query strings.
  *
  * Two invariants live here, pinned by unit tests:
  *
- *   1. **Defaults are absent.** The default view (`shorts` excluded, karaoke
- *      excluded, page 1) serializes to a *bare* `/{lang}/music` — no
- *      `?shorts=exclude&page=1` noise, so canonical URLs stay shareable and
+ *   1. **Defaults are absent.** The default view (regular videos only, page 1)
+ *      serializes to a *bare* `/{lang}/music`, so canonical URLs stay shareable and
  *      cache-friendly.
  *   2. **Changing a facet resets the page.** `musicCatalogHref` only appends
  *      `page` when explicitly asked (pagination links); facet/search links call
@@ -23,14 +22,38 @@
  */
 
 import { BRANCH_PARAM, parseBranchParam } from '../branch/branch-param';
-import { first, parseKaraokeParam, parseShortsParam, type RawSearchParams } from '../search-params';
-import type { MusicFilter } from './music';
+import {
+  first,
+  formatsOfParams,
+  parseKaraokeParam,
+  parseShortsParam,
+  type RawSearchParams,
+} from '../search-params';
+import { BRANCHES } from '../types';
+import { DEFAULT_FORMATS, MUSIC_CATEGORIES, type MusicFilter } from './music';
 
 /** Parsed URL state: the facet/search filter plus the requested 1-based page. */
 export interface MusicCatalogQuery {
   filter: MusicFilter;
   /** ≥ 1; malformed/absent input parses to 1 (final clamping is `paginate`'s job). */
   page: number;
+}
+
+/** The modes in the order the filter offers them. */
+export const MUSIC_MODES = ['solo', 'collab'] as const;
+
+/**
+ * A comma list (`?branch=jp,en`) as the known values in it, in the order of `known`, so a
+ * state has one URL. Nothing known means the group isn't filtered.
+ */
+function parseList<T>(
+  value: string | undefined,
+  known: readonly T[],
+  parse: (part: string) => T | undefined,
+): T[] | undefined {
+  const asked = new Set(value?.split(',').map(parse));
+  const found = known.filter((item) => asked.has(item));
+  return found.length > 0 ? found : undefined;
 }
 
 /**
@@ -44,20 +67,26 @@ export function parseMusicSearchParams(searchParams: RawSearchParams): MusicCata
   const q = first(searchParams.q)?.trim();
   if (q) filter.q = q;
 
-  const type = first(searchParams.type);
-  if (type === 'cover' || type === 'original') filter.type = type;
+  const types = parseList(first(searchParams.type), MUSIC_CATEGORIES, (part) =>
+    MUSIC_CATEGORIES.find((type) => type === part),
+  );
+  if (types) filter.types = types;
 
-  const mode = first(searchParams.mode);
-  if (mode === 'solo' || mode === 'collab') filter.mode = mode;
+  const modes = parseList(first(searchParams.mode), MUSIC_MODES, (part) =>
+    MUSIC_MODES.find((mode) => mode === part),
+  );
+  if (modes) filter.modes = modes;
 
-  // Absent/unknown → the default 'exclude' (left unset so hrefs stay minimal).
-  const shorts = parseShortsParam(first(searchParams.shorts));
-  if (shorts) filter.shorts = shorts;
+  const formats = formatsOfParams(
+    parseShortsParam(first(searchParams.shorts)),
+    parseKaraokeParam(first(searchParams.karaoke)),
+    first(searchParams.video) !== '0',
+  );
+  // The default stays unset so hrefs stay minimal.
+  if (!isDefaultFormats(formats)) filter.formats = formats;
 
-  if (parseKaraokeParam(first(searchParams.karaoke))) filter.karaoke = true;
-
-  const branchId = parseBranchParam(first(searchParams.branch));
-  if (branchId) filter.branch = branchId;
+  const branches = parseList(first(searchParams.branch), BRANCHES, parseBranchParam);
+  if (branches) filter.branches = branches;
 
   const rawPage = Number(first(searchParams.page));
   const page = Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
@@ -65,22 +94,42 @@ export function parseMusicSearchParams(searchParams: RawSearchParams): MusicCata
   return { filter, page };
 }
 
+const isDefaultFormats = (formats: MusicFilter['formats'] = DEFAULT_FORMATS): boolean =>
+  formats.length === DEFAULT_FORMATS.length &&
+  DEFAULT_FORMATS.every((format) => formats.includes(format));
+
+/**
+ * The formats as params. Links from before #708 keep their meaning: `shorts=include` and
+ * `karaoke=1` add to the regular videos, and `shorts=only` is Shorts alone. `video=0`
+ * takes the regular videos out, and by itself means that nothing is chosen.
+ */
+function formatParams(formats: NonNullable<MusicFilter['formats']>): [string, string][] {
+  const [regular, shorts, karaoke] = (['video', 'shorts', 'karaoke'] as const).map((format) =>
+    formats.includes(format),
+  );
+  if (shorts && !regular && !karaoke) return [['shorts', 'only']];
+  const params: [string, string][] = [];
+  if (!regular) params.push(['video', '0']);
+  if (shorts) params.push(['shorts', 'include']);
+  if (karaoke) params.push(['karaoke', '1']);
+  return params;
+}
+
 /**
  * The filter's non-default params as ordered `[name, value]` pairs — the shared
  * currency between href generation and the search form's hidden inputs. Default
- * values (`shorts` exclude, `karaoke` off, empty `q`) are omitted entirely.
+ * values (regular videos only, empty lists, empty `q`) are omitted entirely.
  */
 export function musicFilterParams(filter: MusicFilter): [string, string][] {
   const params: [string, string][] = [];
   const q = filter.q?.trim();
   if (q) params.push(['q', q]);
-  if (filter.type) params.push(['type', filter.type]);
-  if (filter.mode) params.push(['mode', filter.mode]);
-  if (filter.shorts === 'only' || filter.shorts === 'include') {
-    params.push(['shorts', filter.shorts]);
+  if (filter.types?.length) params.push(['type', filter.types.join(',')]);
+  if (filter.modes?.length) params.push(['mode', filter.modes.join(',')]);
+  params.push(...formatParams(filter.formats ?? DEFAULT_FORMATS));
+  if (filter.branches?.length) {
+    params.push(['branch', filter.branches.map((branch) => BRANCH_PARAM[branch]).join(',')]);
   }
-  if (filter.karaoke) params.push(['karaoke', '1']);
-  if (filter.branch) params.push(['branch', BRANCH_PARAM[filter.branch]]);
   return params;
 }
 
@@ -94,16 +143,15 @@ export function musicHiddenFormParams(filter: MusicFilter): [string, string][] {
 }
 
 /**
- * Catalog-grammar href rooted at an arbitrary base path. The talent's music page
- * (#428) has its own grammar (`talent-music.ts`) but still reads the `?shorts=` /
- * `?karaoke=` links this writes. Facet/search links pass only the
+ * Catalog-grammar href rooted at an arbitrary base path. Facet/search links pass only the
  * new filter — no `page` — so changing any dimension resets to page 1;
  * pagination links pass their explicit target page (page 1 serializes bare).
  */
 export function musicHrefAt(basePath: string, filter: MusicFilter = {}, page = 1): string {
   const params = musicFilterParams(filter);
   if (Number.isInteger(page) && page > 1) params.push(['page', String(page)]);
-  const query = new URLSearchParams(params).toString();
+  // A comma is allowed in a query, and `branch=jp,en` is easier to read.
+  const query = new URLSearchParams(params).toString().replaceAll('%2C', ',');
   return `${basePath}${query ? `?${query}` : ''}`;
 }
 
