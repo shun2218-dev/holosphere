@@ -11,6 +11,8 @@ Release flow: changes accumulate under **Unreleased** as they merge into
 
 ## [Unreleased]
 
+## [1.41.0] - 2027-01-01
+
 ### Changed
 
 - The list of songs and the two song lists under the music page show each song with a picture, in rows
