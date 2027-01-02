@@ -7,7 +7,7 @@
     "orbitDescription": "Who each hololive talent streams with most: a map around one talent, collabs across branches, and the share of collabs each year.",
     "analyticsTitle": "Activity",
     "analyticsDescription": "What's happening across hololive: this week's celebrations, videos picking up, milestones, how fast views are growing, and when streams start.",
-    "talentDescription": "{name} ({affiliation}): their songs and originals, how fast their views are growing, standout videos, the games and topics they stream most, and who they stream with most.",
+    "talentDescription": "{name} ({affiliation}): their songs and originals, how fast their views are growing, standout videos, the games they play most, and who they stream with most.",
     "musicTitle": "Music",
     "musicPageTitle": "Music",
     "musicDescription": "The Hololive music catalog: covers and original songs from across the roster, searchable by song or talent.",
@@ -178,21 +178,21 @@
     },
     "facets": {
       "filtersAria": "Music filters",
-      "typeGroup": "Type",
-      "modeGroup": "Format",
+      "toggle": "Filter",
+      "nothingChosen": "All",
+      "formatGroup": "Video type",
+      "typeGroup": "Song type",
+      "modeGroup": "People",
       "branchGroup": "Branch",
-      "extrasGroup": "Usually hidden",
+      "formatVideo": "Regular videos",
+      "formatShorts": "Shorts",
+      "formatKaraoke": "Karaoke streams",
       "typeCover": "Covers",
       "typeOriginal": "Originals",
       "modeSolo": "Solo",
       "modeCollab": "Collab",
-      "shortsOnly": "Shorts only",
-      "shortsInclude": "Include Shorts +{count}",
-      "karaokeInclude": "Include karaoke streams +{count}",
-      "withCount": "{label} {count}",
       "selectedHint": "Selected — select again to remove",
-      "clearAll": "Clear all filters",
-      "bothInclude": "Include karaoke Shorts +{count}"
+      "clearAll": "Clear all filters"
     },
     "card": {
       "cover": "Cover",
@@ -460,8 +460,10 @@
       "separator": " · "
     },
     "games": {
-      "heading": "Games and topics they play most",
-      "empty": "No videos with a known game or topic yet.",
+      "heading": "Games they play most",
+      "others": "Other games",
+      "empty": "No game streams yet.",
+      "separator": " · ",
       "countOne": "1 video",
       "countOther": "{count} videos"
     },

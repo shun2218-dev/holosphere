@@ -294,6 +294,13 @@ export const SYNONYM_GROUPS: readonly SynonymGroup[] = [
     aliases: ['Corpse Party (2021)'],
     foldOnIngest: true,
   },
+  {
+    // #707: one game under two names. Not folded at ingest: `ARK` is a short word, not
+    // a full title. `ARK: Survival Ascended` is another release and stays apart, but a stream
+    // of it tagged only `ARK` is read as this one.
+    canonical: 'ARK: Survival Evolved',
+    aliases: ['ARK', 'ARK Survival Evolved'],
+  },
   // ---- Song titles (epic #198, issue #200) --------------------------------
   // The same folding serves song-name tags: the extraction model sometimes
   // romanizes a title, drifts between kana spellings, or tags a song by its

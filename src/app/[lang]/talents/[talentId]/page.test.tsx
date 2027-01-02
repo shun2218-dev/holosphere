@@ -3,10 +3,12 @@ import { renderToReadableStream } from 'react-dom/server.edge';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { TALENTS } from '@/data/hololive';
+import { isOwnVideo } from '@/data/shared-channel';
 import type { TalentMilestone } from '@/db/mappers';
 import type { TalentDirection } from '@/domain/talent/direction';
 import type { GrowthPoint } from '@/domain/talent/growth';
 import type { MomentVideo } from '@/domain/talent/moments';
+import { buildTalentGames } from '@/domain/talent/talent-games';
 import { buildTalentProfile } from '@/domain/talent/talent-profile';
 import type { Stream } from '@/domain/types';
 import type { MusicVideo } from '@/domain/video/music';
@@ -46,7 +48,11 @@ vi.mock('@/db/queries', async () => {
     getTalentPageData: async (talentId: string) => {
       const talent = TALENTS.find(({ id }) => id === talentId);
       return talent
-        ? { profile: buildTalentProfile(talent, TALENTS, data.streams), direction: data.direction }
+        ? {
+            profile: buildTalentProfile(talent, TALENTS, data.streams),
+            direction: data.direction,
+            games: buildTalentGames(data.streams.filter((stream) => isOwnVideo(stream, talentId))),
+          }
         : null;
     },
     // The real picking, over the videos a test gives.

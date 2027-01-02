@@ -370,24 +370,47 @@ export function normalizeForSearch(text: string): string {
     .trim();
 }
 
-/** Shorts facet: excluded by default, or the only thing shown, or mixed in. */
-export type ShortsFacet = 'exclude' | 'only' | 'include';
+/**
+ * What a music video is, in the order the filter offers it. Every video is exactly one:
+ * a Short first, then karaoke, and a regular video otherwise (#708).
+ */
+export const MUSIC_FORMATS = ['video', 'shorts', 'karaoke'] as const;
+
+export type MusicFormat = (typeof MUSIC_FORMATS)[number];
+
+export function musicFormatOf(
+  video: Pick<MusicVideo, 'tags' | 'durationMin' | 'title'>,
+): MusicFormat {
+  if (isShorts(video)) return 'shorts';
+  return isKaraoke(video) ? 'karaoke' : 'video';
+}
+
+/** Alone or with others, in the order the filter offers them. */
+export const MUSIC_MODES = ['solo', 'collab'] as const satisfies StreamKind[];
+
+/** Without a choice, only regular videos show (rulings D5/D6). */
+export const DEFAULT_FORMATS: readonly MusicFormat[] = ['video'];
 
 /**
- * The full facet/search state of the catalog — the URL is the single source of
+ * The full filter/search state of the catalog — the URL is the single source of
  * truth for this object; every field optional so `{}` is the default view.
+ *
+ * Each list is one group of checkboxes: a video passes when it is any of the chosen
+ * values, and a group with nothing chosen lets every video through (#708).
  */
 export interface MusicFilter {
   /** Free-text search over title, tags, and participant talent names. */
   q?: string;
-  type?: MusicKind;
-  mode?: StreamKind;
-  /** Default 'exclude' (D6). */
-  shorts?: ShortsFacet;
-  /** Include karaoke lives (default false — excluded, D5). */
-  karaoke?: boolean;
-  branch?: BranchId;
+  /** Absent means {@link DEFAULT_FORMATS}; an empty list means nothing is chosen. */
+  formats?: readonly MusicFormat[];
+  types?: readonly MusicKind[];
+  modes?: readonly StreamKind[];
+  branches?: readonly BranchId[];
 }
+
+/** Whether a group lets this value through. */
+const passes = <T>(chosen: readonly T[] | undefined, value: T | null | undefined): boolean =>
+  !chosen?.length || (value != null && chosen.includes(value));
 
 const branchOfTalent = (talent: Talent | undefined): BranchId | undefined =>
   talent ? GENERATION_BRANCH[talent.generation] : undefined;
@@ -449,28 +472,18 @@ export function filterMusicItems(
 ): MusicVideo[] {
   const byId = new Map(roster.map((talent) => [talent.id, talent]));
   const matchesQuery = createQueryMatcher(filter.q, byId, songVideoIds);
-  const shorts = filter.shorts ?? 'exclude';
+  const formats = filter.formats ?? DEFAULT_FORMATS;
 
-  return videos.filter((video) => {
-    if (filter.type && musicKindOf(video.tags) !== filter.type) return false;
-    if (filter.mode && video.kind !== filter.mode) return false;
-
-    const short = isShorts(video);
-    if (shorts === 'exclude' && short) return false;
-    if (shorts === 'only' && !short) return false;
-
-    if (!filter.karaoke && isKaraoke(video)) return false;
-
-    if (filter.branch) {
-      const branch = branchOfTalent(byId.get(video.hostId));
-      if (branch !== filter.branch) return false;
-    }
-
-    return matchesQuery(video);
-  });
+  return videos.filter(
+    (video) =>
+      passes(filter.types, musicKindOf(video.tags)) &&
+      passes(filter.modes, video.kind) &&
+      passes(formats, musicFormatOf(video)) &&
+      passes(filter.branches, branchOfTalent(byId.get(video.hostId))) &&
+      matchesQuery(video),
+  );
 }
 
-/** Catalog page size (UI spec §3.1). */
 /**
  * The songs in one view of a talent's videos: everything that view shows except dance
  * covers without singing. The default view also leaves out Shorts and karaoke. Their
@@ -490,9 +503,12 @@ export function listBranchSongs(
   branch: BranchId,
   roster: readonly Talent[],
 ): MusicVideo[] {
-  return filterMusicItems(videos, { branch }, roster).filter((video) => !isDance(video));
+  return filterMusicItems(videos, { branches: [branch] }, roster).filter(
+    (video) => !isDance(video),
+  );
 }
 
+/** Catalog page size (UI spec §3.1). */
 export const MUSIC_PAGE_SIZE = 24;
 
 export interface Paged<T> {
@@ -532,31 +548,20 @@ export function paginate<T>(
 }
 
 /**
- * Counts the facet bar shows next to each choice — each figure answers "how
- * many results if I set *this* dimension to *that value*, keeping everything
- * else as-is". `karaokeAdditional`/`shortsAdditional` are deltas ("include
- * karaoke lives (+N)"), matching the toggle copy in the UI spec.
+ * The number next to each choice: how many videos are that value, given the search and
+ * the *other* groups' choices. So the chosen values of a group add up to the list.
  */
 export interface MusicFacetCounts {
+  format: Record<MusicFormat, number>;
   type: Record<MusicKind, number>;
   mode: Record<StreamKind, number>;
   branch: Record<BranchId, number>;
-  shortsOnly: number;
-  /** How many more items appear when Shorts are mixed in. */
-  shortsAdditional: number;
-  /** How many more items appear when karaoke lives are included. */
-  karaokeAdditional: number;
-  /**
-   * How many more items appear only when Shorts *and* karaoke lives are both
-   * included: karaoke Shorts, which neither choice reveals by itself.
-   */
-  bothAdditional: number;
 }
 
 /**
  * Count every facet choice in **one pass**. A video counts toward a choice when it passes
- * every *other* active dimension, so each video needs its failing dimensions only: none
- * means it counts everywhere, exactly one means it counts in that dimension alone. The
+ * every *other* group, so each video needs its failing groups only: none means it counts
+ * everywhere, exactly one means it counts in that group alone. The
  * text match is the costly part; it runs last and at most once per video.
  */
 export function buildFacetCounts(
@@ -565,53 +570,34 @@ export function buildFacetCounts(
 ): MusicFacetCounts {
   const byId = new Map(roster.map((talent) => [talent.id, talent]));
   const matchesQuery = createQueryMatcher(filter.q, byId, songVideoIds);
-  const shorts = filter.shorts ?? 'exclude';
+  const formats = filter.formats ?? DEFAULT_FORMATS;
 
   const counts: MusicFacetCounts = {
+    format: { video: 0, shorts: 0, karaoke: 0 },
     type: { cover: 0, original: 0 },
     mode: { solo: 0, collab: 0 },
     branch: { JP: 0, EN: 0, ID: 0 },
-    shortsOnly: 0,
-    shortsAdditional: 0,
-    karaokeAdditional: 0,
-    bothAdditional: 0,
   };
 
   for (const video of videos) {
-    const kind = musicKindOf(video.tags);
+    const format = musicFormatOf(video);
+    const type = musicKindOf(video.tags);
     const branch = branchOfTalent(byId.get(video.hostId));
-    const short = isShorts(video);
-    const karaoke = isKaraoke(video);
 
-    const typeFails = filter.type !== undefined && kind !== filter.type;
-    const modeFails = filter.mode !== undefined && video.kind !== filter.mode;
-    const branchFails = filter.branch !== undefined && branch !== filter.branch;
-    const shortsFails = (shorts === 'exclude' && short) || (shorts === 'only' && !short);
-    const karaokeFails = !filter.karaoke && karaoke;
+    const formatFails = !passes(formats, format);
+    const typeFails = !passes(filter.types, type);
+    const modeFails = !passes(filter.modes, video.kind);
+    const branchFails = !passes(filter.branches, branch);
 
     const failures =
-      Number(typeFails) +
-      Number(modeFails) +
-      Number(branchFails) +
-      Number(shortsFails) +
-      Number(karaokeFails);
-    const bothHidden = failures === 2 && short && shortsFails && karaokeFails;
-    if ((failures > 1 && !bothHidden) || !matchesQuery(video)) continue;
-    if (bothHidden) {
-      counts.bothAdditional += 1;
-      continue;
-    }
+      Number(formatFails) + Number(typeFails) + Number(modeFails) + Number(branchFails);
+    if (failures > 1 || !matchesQuery(video)) continue;
 
     const passesAll = failures === 0;
-    if (kind && (passesAll || typeFails)) counts.type[kind] += 1;
+    if (passesAll || formatFails) counts.format[format] += 1;
+    if (type && (passesAll || typeFails)) counts.type[type] += 1;
     if (passesAll || modeFails) counts.mode[video.kind] += 1;
     if (branch && (passesAll || branchFails)) counts.branch[branch] += 1;
-    if (short && (passesAll || shortsFails)) {
-      // Including Shorts adds exactly the Shorts, so both figures are the same set.
-      counts.shortsOnly += 1;
-      counts.shortsAdditional += 1;
-    }
-    if (karaoke && (passesAll || karaokeFails)) counts.karaokeAdditional += 1;
   }
 
   return counts;

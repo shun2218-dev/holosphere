@@ -7,15 +7,7 @@ import { isOwnVideo } from '@/data/shared-channel';
 
 import { buildTopSongs } from '../song/top-songs';
 import { nextViewMilestone } from '../song/view-milestones';
-import {
-  isDance,
-  isShorts,
-  listSongs,
-  type MusicFilter,
-  type MusicVideo,
-  type MusicView,
-  musicKindOf,
-} from '../video/music';
+import { isDance, isShorts, listSongs, type MusicVideo, musicKindOf } from '../video/music';
 import { musicTabOf } from './talent-music';
 
 export interface HighlightVideo {
@@ -26,11 +18,6 @@ export interface HighlightVideo {
 }
 
 export interface TalentMusicHighlights {
-  /**
-   * The narrowest view of their music page that lists a song. A dance cover without
-   * singing isn't one. Null when no view would list any.
-   */
-  songsFilter: MusicFilter | null;
   /** Their most viewed songs with a known view count. No Shorts, karaoke or dance covers without singing. */
   top: HighlightVideo[];
   /** Newest first. The same videos are left out. */
@@ -104,14 +91,6 @@ const ORIGINALS = 4;
 const NEAR = 3;
 const VERTICAL_ART = 2;
 
-/** Their music page's views, the default first, then each adding what it leaves out. */
-const SONG_VIEWS: readonly MusicView[] = [
-  {},
-  { shorts: 'include' },
-  { karaoke: true },
-  { shorts: 'include', karaoke: true },
-];
-
 const pick = ({ id, title, startedAt, viewCount }: MusicVideo): HighlightVideo => ({
   id,
   title,
@@ -154,7 +133,6 @@ export function buildMusicHighlights(
     .map(({ video }) => pick(video));
 
   return {
-    songsFilter: SONG_VIEWS.find((view) => listSongs(videos, view).length > 0) ?? null,
     top,
     originals,
     near,

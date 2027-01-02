@@ -7,7 +7,7 @@
     "orbitDescription": "ホロライブのタレントが、誰とよく一緒に配信しているか。タレント1人を真ん中にした図と、ブランチを越えたコラボ、年ごとのコラボの割合。",
     "analyticsTitle": "アクティビティ",
     "analyticsDescription": "ホロライブ全体でいま何が起きているか：誕生日・記念日、伸びている動画、もうすぐ大台、全体の再生の増え方、配信の時間帯。",
-    "talentDescription": "{name}（{affiliation}）の歌とオリジナル曲、最近の再生数の伸び、盛り上がった動画、よく配信するゲームとトピック、よく一緒に配信する相手。",
+    "talentDescription": "{name}（{affiliation}）の歌とオリジナル曲、最近の再生数の伸び、盛り上がった動画、よく遊ぶゲーム、よく一緒に配信する相手。",
     "musicTitle": "歌",
     "musicPageTitle": "ホロライブの歌",
     "musicDescription": "ホロライブの歌のカタログ。歌ってみたとオリジナル曲を、曲名やタレント名から探せます。",
@@ -178,21 +178,21 @@
     },
     "facets": {
       "filtersAria": "歌の絞り込み",
-      "typeGroup": "種類",
-      "modeGroup": "ソロ・コラボ",
+      "toggle": "絞り込み",
+      "nothingChosen": "すべて",
+      "formatGroup": "動画の種類",
+      "typeGroup": "曲の種類",
+      "modeGroup": "人数",
       "branchGroup": "ブランチ",
-      "extrasGroup": "最初は表示していない動画",
+      "formatVideo": "通常の動画",
+      "formatShorts": "Shorts",
+      "formatKaraoke": "歌枠",
       "typeCover": "歌ってみた",
       "typeOriginal": "オリジナル曲",
       "modeSolo": "ソロ",
       "modeCollab": "コラボ",
-      "shortsOnly": "Shorts のみ",
-      "shortsInclude": "Shorts も +{count}",
-      "karaokeInclude": "歌枠も +{count}",
-      "withCount": "{label} {count}",
       "selectedHint": "選択中。もう一度選ぶと外れます",
-      "clearAll": "絞り込みを外す",
-      "bothInclude": "歌枠の Shorts も +{count}"
+      "clearAll": "絞り込みを外す"
     },
     "card": {
       "cover": "歌ってみた",
@@ -460,8 +460,10 @@
       "separator": "・"
     },
     "games": {
-      "heading": "よく配信するゲームとトピック",
-      "empty": "ゲームやトピックが確認できた動画はまだありません。",
+      "heading": "よく遊ぶゲーム",
+      "others": "ほかのゲーム",
+      "empty": "ゲームの配信はまだありません。",
+      "separator": "・",
       "countOne": "{count}本",
       "countOther": "{count}本"
     },

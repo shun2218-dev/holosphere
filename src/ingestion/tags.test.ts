@@ -192,6 +192,16 @@ describe('canonicalizeTag', () => {
     expect(canonicalizeTag('テトリス')).toBe('テトリス');
   });
 
+  it('reads ARK and ARK: Survival Evolved as one game, but not another release (#707)', () => {
+    for (const spelling of ['ARK', 'ark', 'ARK Survival Evolved', 'ARK: Survival Evolved']) {
+      expect(canonicalizeTag(spelling)).toBe('ARK: Survival Evolved');
+    }
+    expect(canonicalTagRedirect('ARK')).toBe('ARK: Survival Evolved');
+    expect(canonicalizeTag('ARK: Survival Ascended')).toBe('ARK: Survival Ascended');
+    // Stored as the model wrote it: `ARK` is too short to rewrite at ingest.
+    expect(canonicalizeIngestTag('ARK')).toBe('ARK');
+  });
+
   it('at ingest folds only the #383 game aliases and leaves every other tag as given', () => {
     expect(canonicalizeIngestTag('テトリス99')).toBe('Tetris 99');
     expect(canonicalizeIngestTag('テトリス９９')).toBe('Tetris 99');

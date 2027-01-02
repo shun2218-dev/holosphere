@@ -98,7 +98,7 @@ describe.each(Object.entries(CASES))('%s', (_name, videos) => {
       expect(filterMusicItems(own, { q }, [], ids)).toEqual(own);
       expect(buildFacetCounts(own, { q }, [], ids).type.cover).toBe(2);
       // The other filters still apply.
-      expect(filterMusicItems(videos, { q, type: 'original' }, [], ids)).toEqual([]);
+      expect(filterMusicItems(videos, { q, types: ['original'] }, [], ids)).toEqual([]);
     }
   });
 

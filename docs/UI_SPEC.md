@@ -511,6 +511,23 @@ The tests check IDs, names and counts, so they miss two people with swapped colo
 - A live's page and a song's page decide with the same function (`songKeyOfTitle`) which song
   a title is, so a link one way always has one back.
 
+### 1.4.2.1 The games on a talent's page (#707)
+
+`TalentGames`, under 「よく遊ぶゲーム」. The choice is `buildTalentGames` (`domain/talent/talent-games.ts`).
+
+- **What counts:** tags on the talent's own videos that have the `game` category. Categories,
+  formats (「初見」), hashtags, talents' names and a short list of other topics (`Cooking`) don't.
+  The categories and tags are automatic, so a few mistakes remain.
+- **Spellings** that share a tag page are one game (`SYNONYM_GROUPS`, #383): `ARK` and
+  `ARK: Survival Evolved`. The tag page also lists other talents' videos, and those without the
+  `game` category, so its numbers can be higher.
+- **Up to four games with their newest stream:** the picture and title go to YouTube, the name and
+  count to the tag page. Never a Short, a video that 「最近の動画」 shows, or the same video twice.
+  A game without such a stream goes to the text links, and the next one takes its place.
+- **「ほかのゲーム」:** the rest of the eight most played, as text links.
+- Four columns from `lg`, two below. Fewer games keep the width of their column.
+- The order is one person's own. Never compare talents by a game.
+
 ### 1.4.3 The one video at the top of a song's page (#616)
 
 A song's page is about one video. Its picture, the backdrop, the button and the summary all use
@@ -1140,6 +1157,22 @@ each music video they hosted or took part in into exactly one tab:
   milestone, and 「もうすぐ大台」 lists up to three of their songs from 90% of the way,
   closest first, leaving out the cards above it. With none left, it says so, and says
   「ほかに」 when one of those cards is itself from 90% of the way.
+
+### 3.10 The filter of the music page (#708)
+
+- Four groups of checkboxes: 動画の種類, 曲の種類, 人数, ブランチ. Checked means included, and a
+  video shows when it is any of a group's checked values. A group with nothing checked lets
+  every video through. No 「〜も」 or 「〜のみ」.
+- Each video has one kind: a Short first, then 歌枠, and 通常の動画 otherwise. The page opens with
+  only 通常の動画 checked, at the bare URL.
+- A number is that value's own, under the search and the other groups' choices. So a group's
+  checked values add up to the list.
+- 「絞り込みを外す」 goes back to the first view and keeps the search. It shows only when
+  something differs from the first view.
+- From `lg` the groups are in two columns. Below it they are behind a 「絞り込み」 button, with
+  what is checked beside it. The panel stays open after a choice.
+- Every choice is a link and the button is a `<details>`, so the filter has no client code.
+  The links are `nofollow`.
 
 ---
 

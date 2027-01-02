@@ -98,17 +98,17 @@ export default async function Home({ params }: PageParams) {
   );
   const groups = [
     {
-      href: musicCatalogHref(locale, { type: 'cover' }),
+      href: musicCatalogHref(locale, { types: ['cover'] }),
       text: t.cover,
       count: counts.type.cover,
     },
     {
-      href: musicCatalogHref(locale, { type: 'original' }),
+      href: musicCatalogHref(locale, { types: ['original'] }),
       text: t.original,
       count: counts.type.original,
     },
     {
-      href: musicCatalogHref(locale, { mode: 'collab' }),
+      href: musicCatalogHref(locale, { modes: ['collab'] }),
       text: t.collab,
       count: counts.mode.collab,
     },

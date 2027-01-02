@@ -1,11 +1,12 @@
 import { VideoArt } from '@/components/VideoArt/VideoArt';
 import { primaryCategory } from '@/domain/tag/category-trends';
 import type { StreamCategory } from '@/domain/tag/tags';
+import { RECENT_VIDEOS_SHOWN } from '@/domain/talent/recent-videos';
 import { watchUrl } from '@/domain/view/refs';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { cn } from '@/utils/cn';
-import { formatDuration } from '@/utils/format';
+import { formatDuration, formatRecentDate } from '@/utils/format';
 
 /**
  * A talent's newest videos (#226, redrawn in #388): pictures in a grid like the
@@ -45,34 +46,8 @@ export interface RecentVideosProps {
   className?: string;
 }
 
-/** Six on wider screens, four on phones. */
-const SHOWN = 6;
+/** Of the `RECENT_VIDEOS_SHOWN` on wider screens. */
 const SHOWN_ON_PHONES = 4;
-
-/** Japanese time, like the rest of the site's dates for hololive. */
-const TIME_ZONE = 'Asia/Tokyo';
-
-function yearOf(iso: string): string {
-  return new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: TIME_ZONE }).format(
-    new Date(iso),
-  );
-}
-
-/**
- * Month and day. The year too when it isn't this year in Japan, so a video from
- * an earlier year never looks recent.
- */
-function formatDate(iso: string, thisYear: string, locale: Locale): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  const withYear = yearOf(iso) !== thisYear;
-  return new Intl.DateTimeFormat(locale, {
-    year: withYear ? 'numeric' : undefined,
-    month: locale === 'ja' ? 'long' : 'short',
-    day: 'numeric',
-    timeZone: TIME_ZONE,
-  }).format(date);
-}
 
 export function RecentVideos({
   videos,
@@ -83,8 +58,7 @@ export function RecentVideos({
   today,
   className,
 }: RecentVideosProps) {
-  const shown = videos.slice(0, SHOWN);
-  const thisYear = today.slice(0, 4);
+  const shown = videos.slice(0, RECENT_VIDEOS_SHOWN);
 
   return (
     <div className={className} data-testid="recent-videos-section">
@@ -106,7 +80,7 @@ export function RecentVideos({
           {shown.map((video, index) => {
             const meta = [
               categoryLabels[primaryCategory(video)],
-              formatDate(video.startedAt, thisYear, locale),
+              formatRecentDate(video.startedAt, today, locale),
               video.durationMin > 0 ? formatDuration(video.durationMin, locale) : null,
             ].filter((part): part is string => part !== null);
             return (

@@ -1,4 +1,4 @@
-import type { ShortsFacet } from './video/music';
+import type { MusicFormat } from './video/music';
 
 /**
  * The URL-parameter grammar the object codecs share.
@@ -35,10 +35,30 @@ export function rawSearchParamsOf(params: URLSearchParams): RawSearchParams {
 export const first = (value: string | string[] | undefined): string | undefined =>
   Array.isArray(value) ? value[0] : value;
 
-/** `?shorts=only|include`; anything else (including absence) means the default, excluded. */
-export const parseShortsParam = (value: string | undefined): ShortsFacet | undefined =>
+/** `?shorts=`: Shorts alone, or together with what else shows. */
+export type ShortsParam = 'only' | 'include';
+
+/** `?shorts=only|include`; anything else (including absence) means no Shorts. */
+export const parseShortsParam = (value: string | undefined): ShortsParam | undefined =>
   value === 'only' || value === 'include' ? value : undefined;
 
-/** `?karaoke=1`; anything else (including absence) means the default, excluded. */
+/** `?karaoke=1`; anything else (including absence) means no karaoke. */
 export const parseKaraokeParam = (value: string | undefined): true | undefined =>
   value === '1' ? true : undefined;
+
+/**
+ * The formats `?shorts=` and `?karaoke=` ask for. Regular videos show unless the link
+ * asks for Shorts only, or `regular` is off (`?video=0`, the catalog only).
+ */
+export function formatsOfParams(
+  shorts: ShortsParam | undefined,
+  karaoke: boolean | undefined,
+  regular = true,
+): MusicFormat[] {
+  if (shorts === 'only') return ['shorts'];
+  return [
+    ...(regular ? (['video'] as const) : []),
+    ...(shorts ? (['shorts'] as const) : []),
+    ...(karaoke ? (['karaoke'] as const) : []),
+  ];
+}
