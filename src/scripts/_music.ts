@@ -38,6 +38,7 @@
  * ({@link musicKindOf}, ruling D8), so `videoCount` / `totalViews` never double-count it.
  */
 
+import { heroArtOf, pickSongHero, type SongArt } from '@/domain/song/song-hero';
 import { type CanonicalTag, songsOf } from '@/domain/song/song-tags';
 import { buildGrowthSeries, type GrowthSample } from '@/domain/talent/growth';
 import { type MusicDisplayKind, musicKindOf, songDisplayKindOf } from '@/domain/video/music';
@@ -55,6 +56,7 @@ export interface MusicSongVideo {
   participantIds: readonly string[];
   /** ISO-8601 datetime the video went live. */
   startedAt: string;
+  durationMin: number;
   /** The canonical tags (mutable to match the domain `MusicVideo` the shared predicates read). */
   tags: string[];
   /** Latest `video_stats.view_count`; `null` when hidden/absent or not yet swept. */
@@ -98,6 +100,8 @@ export interface MusicSong {
   coverCount: number;
   /** The group's videos, chronologically ascending — the bounded ref list for the future hub. */
   videos: SongVideoRef[];
+  /** The picture at the top of the song's page, chosen by the page's own rule (#706). */
+  art: SongArt | null;
 }
 
 /** Ascending chronological order: `startedAt` then `videoId` — deterministic, matches the catalog. */
@@ -115,6 +119,7 @@ interface SongAccumulator {
   seen: Set<string>;
   talents: Set<string>;
   refs: SongVideoRef[];
+  members: MusicSongVideo[];
   totalViews: number | null;
   originalCount: number;
   coverCount: number;
@@ -186,6 +191,7 @@ export function groupMusicSongs(
           seen: new Set(),
           talents: new Set(),
           refs: [],
+          members: [],
           totalViews: null,
           originalCount: 0,
           coverCount: 0,
@@ -201,6 +207,7 @@ export function groupMusicSongs(
       acc.seen.add(video.videoId);
 
       acc.refs.push(ref);
+      acc.members.push(video);
       acc.talents.add(video.hostId);
       for (const id of video.participantIds) acc.talents.add(id);
       if (video.viewCount !== null) acc.totalViews = (acc.totalViews ?? 0) + video.viewCount;
@@ -221,6 +228,7 @@ export function groupMusicSongs(
       originalCount: acc.originalCount,
       coverCount: acc.coverCount,
       videos: acc.refs,
+      art: heroArtOf(pickSongHero(acc.members.map((video) => ({ ...video, id: video.videoId })))),
     });
   }
 

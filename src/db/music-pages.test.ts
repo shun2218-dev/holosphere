@@ -2,16 +2,9 @@ import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TALENTS } from '@/data/hololive';
-import { heroArtOf, pickSongHero } from '@/domain/song/song-hero';
-import { hubVideos } from '@/domain/song/song-hub';
 import type { MusicVideo } from '@/domain/video/music';
 
-import {
-  getBranchSongs,
-  getSongArts,
-  getSongPageData,
-  getTalentMusicPageData,
-} from './music-pages';
+import { getBranchSongs, getSongPageData, getTalentMusicPageData } from './music-pages';
 
 vi.mock('server-only', () => ({}));
 // Outside Next there is no cache to configure.
@@ -74,17 +67,6 @@ describe('getSongPageData', () => {
   });
 });
 
-describe('getSongArts', () => {
-  it('has the picture of every song’s page, under its key', async () => {
-    const arts = await getSongArts();
-    expect(Object.keys(arts).sort()).toEqual(['アイドル', 'ビビデバ', 'フォニイ']);
-    for (const [key, art] of Object.entries(arts)) {
-      const song = await getSongPageData(key);
-      expect(art, key).toEqual(heroArtOf(pickSongHero(song ? hubVideos(song.hub) : [])));
-    }
-  });
-});
-
 describe('getTalentMusicPageData', () => {
   it('holds their own videos, and how many videos each of those songs has in all', async () => {
     const data = await getTalentMusicPageData('miko');
@@ -114,6 +96,7 @@ it('getBranchSongs counts all of a branch’s songs and holds only the newest', 
 // Read there, the whole catalog would be saved with every one of these pages (#697). No
 // other test would notice: the pages look the same.
 it.each([
+  'music/songs/page.tsx',
   'music/songs/[songKey]/page.tsx',
   'talents/[talentId]/music/page.tsx',
   'talents/[talentId]/music/song-rows.ts',

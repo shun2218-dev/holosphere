@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { heroArtOf, pickSongHero } from '@/domain/song/song-hero';
+import { collectSongHub, hubVideos } from '@/domain/song/song-hub';
 import type { GrowthSample } from '@/domain/talent/growth';
-import { normalizeForSearch } from '@/domain/video/music';
+import { type MusicVideo, normalizeForSearch } from '@/domain/video/music';
 
 import {
   buildMusicRankings,
@@ -31,6 +33,7 @@ function video(
     hostId: 'pekora',
     participantIds: overrides.participantIds ?? [overrides.hostId ?? 'pekora'],
     startedAt: '2026-01-01T00:00:00.000Z',
+    durationMin: 4,
     tags: ['cover', 'フォニイ'],
     viewCount: 1000,
     ...overrides,
@@ -63,6 +66,72 @@ describe('groupMusicSongs', () => {
       same,
     );
     expect(songs).toEqual([]);
+  });
+
+  // The page's own rule (`pickSongHero`) is tested with it. This checks that its input is whole.
+  it('chooses the picture at the top of the song’s page (#706)', () => {
+    const [idol, short] = groupMusicSongs(
+      [
+        video({ videoId: 's', hostId: 'kanata', durationMin: 1, tags: ['cover', 'アイドル'] }),
+        video({
+          videoId: 'full',
+          hostId: 'kanata',
+          startedAt: '2026-02-01T00:00:00.000Z',
+          tags: ['cover', 'アイドル'],
+        }),
+        video({ videoId: 'only', durationMin: 1, tags: ['cover', 'フォニイ'] }),
+      ],
+      stoplistOf(),
+      same,
+    );
+    expect(idol.art).toEqual({ videoId: 'full', vertical: false });
+    expect(short.art).toEqual({ videoId: 'only', vertical: true });
+  });
+
+  it('chooses the same picture as the song’s page for every kind of video (#706)', () => {
+    const [fuwawa, mococo] = ['fuwawa-abyssgard', 'mococo-abyssgard'];
+    const canonical = (key: string) => (key === 'phony' ? 'フォニイ' : key);
+    const on = (day: number) => `2026-01-0${day}T00:00:00.000Z`;
+    const videos = [
+      // The shared channel: a Short by both, then the other owner's own video.
+      video({
+        videoId: 'a1',
+        hostId: fuwawa,
+        participantIds: [mococo, fuwawa],
+        durationMin: 1,
+        tags: ['cover', 'A'],
+        startedAt: on(1),
+      }),
+      video({ videoId: 'a2', hostId: mococo, tags: ['cover', 'A'], startedAt: on(2) }),
+      // Two spellings of one song.
+      video({ videoId: 'b1', tags: ['cover', 'phony'], startedAt: on(1) }),
+      video({ videoId: 'b2', tags: ['original', 'フォニイ'], startedAt: on(2) }),
+      // A dance, a karaoke stream and a Short before the original's music video.
+      video({ videoId: 'c1', tags: ['dance', 'C'], startedAt: on(1) }),
+      video({
+        videoId: 'c2',
+        tags: ['original', 'singing_stream', 'C'],
+        durationMin: 90,
+        startedAt: on(2),
+      }),
+      video({ videoId: 'c3', tags: ['original', 'C'], durationMin: 1, startedAt: on(3) }),
+      video({ videoId: 'c4', title: '【MV】C', tags: ['original', 'C'], startedAt: on(4) }),
+      video({ videoId: 'd1', tags: ['dance', 'D'], startedAt: on(1) }),
+    ];
+    const catalog: MusicVideo[] = videos.map(({ videoId, participantIds, ...rest }) => ({
+      ...rest,
+      id: videoId,
+      participantIds: [...participantIds].sort(),
+      kind: 'solo',
+      likeCount: null,
+      commentCount: null,
+    }));
+    const songs = groupMusicSongs(videos, stoplistOf('singing_stream'), canonical);
+    expect(songs).toHaveLength(4);
+    for (const { songKey, art } of songs) {
+      const hub = collectSongHub(catalog, stoplistOf('singing_stream'), songKey, canonical);
+      expect(art, songKey).toEqual(heroArtOf(pickSongHero(hub ? hubVideos(hub) : [])));
+    }
   });
 
   it('counts a cover∩original video once, as an original (ruling D8)', () => {
@@ -207,6 +276,7 @@ function song(songKey: string, videoIds: string[], startedAt: string): MusicSong
     totalViews: 1000,
     originalCount: 0,
     coverCount: videoIds.length,
+    art: null,
     videos: videoIds.map((videoId) => ({
       videoId,
       hostId: 'pekora',
